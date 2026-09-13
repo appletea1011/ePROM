@@ -1,0 +1,294 @@
+package com.example.postopeprom.ui.staff
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.example.postopeprom.domain.StaffTourTarget
+import com.example.postopeprom.domain.StudyIds
+import com.example.postopeprom.ui.MainViewModel
+import com.example.postopeprom.ui.UiState
+import com.example.postopeprom.ui.admin.PreopStaffInstructionCard
+import com.example.postopeprom.ui.components.HospitalElevatedCard
+import com.example.postopeprom.ui.components.PrimaryBlueButton
+import com.example.postopeprom.ui.components.SecondaryOutlineButton
+import com.example.postopeprom.ui.components.StaffAbortOutlineButton
+import com.example.postopeprom.ui.components.StatusBadge
+import com.example.postopeprom.ui.components.StatusTone
+import com.example.postopeprom.ui.layout.PromFormLayout
+import com.example.postopeprom.ui.patient.PreopAlarmPreviewSection
+import com.example.postopeprom.ui.patient.PreopPromQuestionnaireSection
+
+private enum class EnrollStep {
+    Register,
+    Teach,
+    Survey
+}
+
+@Composable
+fun EnrollPreopFlowScreen(
+    vm: MainViewModel,
+    uiState: UiState,
+    onBackToHub: () -> Unit,
+    tourPhase: EnrollTourPhase? = null
+) {
+    var step by remember { mutableStateOf(EnrollStep.Register) }
+    var studyName by remember { mutableStateOf(StudyIds.STUDIES.first()) }
+    var studySerial by remember { mutableIntStateOf(StudyIds.SERIAL_MIN) }
+    var patientReg by remember { mutableStateOf("") }
+    var dndStart by remember { mutableStateOf("2300") }
+    var dndEnd by remember { mutableStateOf("0700") }
+    var dndEnabled by remember { mutableStateOf(true) }
+    var showStaffAbortConfirm by remember { mutableStateOf(false) }
+    val preop = uiState.preopSurvey
+    val fillingSurvey = tourPhase == null && (
+        preop.preparing ||
+            (!preop.assessmentId.isNullOrBlank() && !preop.submitted && !preop.declined)
+        )
+    val lockOuterScroll = PromFormLayout.lockOuterScroll(
+        hostIsSurveyStep = step == EnrollStep.Survey,
+        fillingSurvey = fillingSurvey
+    )
+
+    LaunchedEffect(tourPhase) {
+        when (tourPhase) {
+            EnrollTourPhase.Register -> step = EnrollStep.Register
+            EnrollTourPhase.Teach -> step = EnrollStep.Teach
+            null -> { }
+        }
+    }
+
+    LaunchedEffect(studyName) {
+        vm.suggestNextStudySerial(studyName) { next ->
+            studySerial = next
+        }
+    }
+
+    LaunchedEffect(preop.preparing, preop.assessmentId, preop.submitted, preop.declined, tourPhase) {
+        if (tourPhase != null) return@LaunchedEffect
+        when {
+            preop.preparing || !preop.assessmentId.isNullOrBlank() || preop.submitted || preop.declined -> {
+                step = EnrollStep.Survey
+            }
+            step == EnrollStep.Survey -> {
+                step = EnrollStep.Teach
+            }
+        }
+    }
+
+    fun finishToHub() {
+        vm.resetPreopSurveyForm()
+        vm.closePreopSurveyScreen()
+        onBackToHub()
+    }
+
+    fun startAnotherPatient() {
+        vm.resetPreopSurveyForm()
+        vm.closePreopSurveyScreen()
+        patientReg = ""
+        dndStart = "2300"
+        dndEnd = "0700"
+        dndEnabled = true
+        step = EnrollStep.Register
+        vm.suggestNextStudySerial(studyName) { next ->
+            studySerial = next
+        }
+    }
+
+    StaffScreenScaffold(
+        title = "SNUBH ePROM",
+        subtitle = "환자 등록 · 설명 · 수술전 설문",
+        onBackToHub = if (step == EnrollStep.Survey) null else ::finishToHub,
+        fillBody = lockOuterScroll,
+        message = uiState.message,
+        messageIsError = staffMessageLooksLikeError(uiState.message)
+    ) {
+        if (!fillingSurvey) {
+            EnrollStepLabel(step = step)
+        }
+        when (step) {
+            EnrollStep.Register -> {
+                Column(
+                    modifier = Modifier.staffTourTarget(StaffTourTarget.EnrollRegisterForm),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    StudyIdPicker(
+                        studyName = studyName,
+                        serial = studySerial,
+                        onStudyNameChange = { studyName = it },
+                        onSerialChange = { studySerial = it }
+                    )
+                    OutlinedTextField(
+                        value = patientReg,
+                        onValueChange = { patientReg = it },
+                        label = { Text("환자등록번호") },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    Text("방해금지 시간", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("방해금지 사용", style = MaterialTheme.typography.bodyLarge)
+                        Switch(checked = dndEnabled, onCheckedChange = { dndEnabled = it })
+                    }
+                    OutlinedTextField(
+                        value = dndStart,
+                        onValueChange = { dndStart = it },
+                        label = { Text("방해금지 시작") },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = dndEnd,
+                        onValueChange = { dndEnd = it },
+                        label = { Text("방해금지 종료") },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    PrimaryBlueButton(
+                        text = "등록하고 설명으로",
+                        enabled = tourPhase == null,
+                        onClick = {
+                            vm.runAdminSetup(
+                                studyId = StudyIds.format(studyName, studySerial),
+                                patientRegistrationNumber = patientReg,
+                                dndStartHhMm = dndStart,
+                                dndEndHhMm = dndEnd,
+                                dndEnabled = dndEnabled
+                            ) {
+                                step = EnrollStep.Teach
+                            }
+                        }
+                    )
+                    SecondaryOutlineButton(
+                        text = "이미 등록된 번호로 설명 시작",
+                        enabled = tourPhase == null,
+                        onClick = {
+                            vm.verifyEnrolledForTeach(patientReg) {
+                                step = EnrollStep.Teach
+                            }
+                        }
+                    )
+                }
+            }
+
+            EnrollStep.Teach -> {
+                PreopStaffInstructionCard(
+                    modifier = Modifier.staffTourTarget(StaffTourTarget.EnrollTeachCard)
+                )
+                PreopAlarmPreviewSection(modifier = Modifier.fillMaxWidth())
+                PrimaryBlueButton(
+                    text = "수술전 설문 시작",
+                    enabled = tourPhase == null,
+                    onClick = {
+                        val reg = patientReg.ifBlank { preop.patientRegistrationNumber }
+                        vm.beginPreopFromEnrollFlow(reg)
+                    },
+                    modifier = Modifier.staffTourTarget(StaffTourTarget.EnrollTeachStart)
+                )
+                SecondaryOutlineButton(
+                    text = "등록 정보 다시 보기",
+                    enabled = tourPhase == null,
+                    onClick = { step = EnrollStep.Register }
+                )
+            }
+
+            EnrollStep.Survey -> {
+                if (fillingSurvey && !preop.submitted && !preop.declined) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StaffAbortOutlineButton(onClick = { showStaffAbortConfirm = true })
+                    }
+                }
+                PreopPromQuestionnaireSection(
+                    vm = vm,
+                    uiState = uiState,
+                    fillHeight = lockOuterScroll,
+                    modifier = Modifier
+                        .then(if (lockOuterScroll) Modifier.weight(1f).fillMaxSize() else Modifier)
+                        .fillMaxWidth()
+                )
+                if (preop.submitted || preop.declined) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PrimaryBlueButton(
+                        text = "다음 환자 등록",
+                        onClick = { startAnotherPatient() }
+                    )
+                    SecondaryOutlineButton(
+                        text = "직원 홈",
+                        onClick = ::finishToHub
+                    )
+                }
+            }
+        }
+    }
+    if (showStaffAbortConfirm) {
+        AlertDialog(
+            onDismissRequest = { showStaffAbortConfirm = false },
+            title = { Text("설문을 종료할까요?") },
+            text = {
+                Text("아직 제출되지 않았습니다. 종료하면 이 작성 화면으로 돌아올 수 없습니다. 환자가 작성 중이면 「이어서 작성」을 누르세요.")
+            },
+            confirmButton = {
+                TextButton(onClick = { showStaffAbortConfirm = false }) { Text("이어서 작성") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showStaffAbortConfirm = false
+                        finishToHub()
+                    }
+                ) { Text("종료") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun EnrollStepLabel(step: EnrollStep) {
+    HospitalElevatedCard {
+        StatusBadge(
+            text = when (step) {
+                EnrollStep.Register -> "1 / 3 등록"
+                EnrollStep.Teach -> "2 / 3 설명"
+                EnrollStep.Survey -> "3 / 3 수술전 설문"
+            },
+            tone = StatusTone.Info
+        )
+        Text(
+            text = "등록 → 설명 → 수술전 설문",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}

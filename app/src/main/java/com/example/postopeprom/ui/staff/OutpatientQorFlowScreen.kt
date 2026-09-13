@@ -1,0 +1,627 @@
+package com.example.postopeprom.ui.staff
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.example.postopeprom.domain.StaffTourTarget
+import com.example.postopeprom.domain.IncompletePromItem
+import com.example.postopeprom.domain.OutpatientFormIncomplete
+import com.example.postopeprom.domain.OutpatientUsability
+import com.example.postopeprom.domain.OutpatientUsabilityAnswers
+import com.example.postopeprom.domain.PainControlSatisfaction
+import com.example.postopeprom.domain.SexCode
+import com.example.postopeprom.ui.MainViewModel
+import com.example.postopeprom.ui.UiState
+import com.example.postopeprom.ui.components.EmphasizedSubmitButton
+import com.example.postopeprom.ui.components.HospitalElevatedCard
+import com.example.postopeprom.ui.components.IncompleteAnswersDialog
+import com.example.postopeprom.ui.components.IncompleteQuestionFrame
+import com.example.postopeprom.ui.components.IntegerScaleAndSlider
+import com.example.postopeprom.ui.components.PrimaryBlueButton
+import com.example.postopeprom.ui.components.QuestionnairePageProgress
+import com.example.postopeprom.ui.components.SecondaryOutlineButton
+import com.example.postopeprom.ui.components.SelectableChoiceRow
+import com.example.postopeprom.ui.components.StaffAbortOutlineButton
+import com.example.postopeprom.ui.components.StatusBadge
+import com.example.postopeprom.ui.components.StatusTone
+import com.example.postopeprom.ui.components.SuccessBanner
+import com.example.postopeprom.ui.components.detectActiveFill
+import com.example.postopeprom.ui.components.rememberFormActiveFillClock
+import com.example.postopeprom.ui.UtcDatePickerMillis
+import com.example.postopeprom.ui.layout.PromFormLayout
+import com.example.postopeprom.ui.patient.Qor15PagedPage
+import com.example.postopeprom.ui.theme.HospitalBrand
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private enum class OutpatientStep {
+    Register,
+    Survey
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OutpatientQorFlowScreen(
+    vm: MainViewModel,
+    uiState: UiState,
+    onBackToHub: () -> Unit
+) {
+    val visit = uiState.outpatientQor
+    var step by remember { mutableStateOf(OutpatientStep.Register) }
+    var patientReg by remember { mutableStateOf("") }
+    var ageYears by remember { mutableStateOf("") }
+    var sex by remember { mutableStateOf<SexCode?>(null) }
+    var administeredOn by remember { mutableStateOf(LocalDate.now().toString()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val fillingSurvey = visit.preparing ||
+        (!visit.visitId.isNullOrBlank() && !visit.submitted)
+    val lockOuterScroll = PromFormLayout.lockOuterScroll(
+        hostIsSurveyStep = step == OutpatientStep.Survey,
+        fillingSurvey = fillingSurvey
+    )
+
+    LaunchedEffect(visit.preparing, visit.visitId, visit.submitted) {
+        when {
+            visit.preparing || !visit.visitId.isNullOrBlank() || visit.submitted -> {
+                step = OutpatientStep.Survey
+            }
+            step == OutpatientStep.Survey -> {
+                step = OutpatientStep.Register
+            }
+        }
+    }
+
+    fun finishToHub() {
+        vm.resetOutpatientForm()
+        onBackToHub()
+    }
+
+    fun startAnotherPatient() {
+        vm.resetOutpatientForm()
+        patientReg = ""
+        ageYears = ""
+        sex = null
+        administeredOn = LocalDate.now().toString()
+        step = OutpatientStep.Register
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = UtcDatePickerMillis.fromIsoDate(administeredOn),
+            yearRange = UtcDatePickerMillis.YEAR_RANGE
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            UtcDatePickerMillis.toIsoDate(millis)?.let { iso ->
+                                administeredOn = iso
+                            }
+                        }
+                        showDatePicker = false
+                    }
+                ) { Text("선택") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("취소") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    StaffScreenScaffold(
+        title = "SNUBH ePROM",
+        subtitle = "수술 후 외래 설문",
+        onBackToHub = if (fillingSurvey) null else ::finishToHub,
+        fillBody = lockOuterScroll,
+        message = uiState.message,
+        messageIsError = staffMessageLooksLikeError(uiState.message)
+    ) {
+        if (!fillingSurvey) {
+            HospitalElevatedCard {
+                StatusBadge(
+                    text = when (step) {
+                        OutpatientStep.Register -> "1 / 2 방문 정보"
+                        OutpatientStep.Survey -> "2 / 2 설문"
+                    },
+                    tone = StatusTone.Info
+                )
+                Text(
+                    "방문 정보 → QoR-15K · 통증 조절 만족도 · 사용성",
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
+        }
+        when (step) {
+            OutpatientStep.Register -> {
+                Column(
+                    modifier = Modifier.staffTourTarget(StaffTourTarget.OutpatientForm),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    OutlinedTextField(
+                        value = patientReg,
+                        onValueChange = { patientReg = it },
+                        label = { Text("환자등록번호") },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = ageYears,
+                        onValueChange = { ageYears = it.filter { ch -> ch.isDigit() }.take(3) },
+                        label = { Text("나이") },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    Text("성별", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SelectableChoiceRow(
+                            title = SexCode.Male.labelKo,
+                            selected = sex == SexCode.Male,
+                            onClick = { sex = SexCode.Male },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SelectableChoiceRow(
+                            title = SexCode.Female.labelKo,
+                            selected = sex == SexCode.Female,
+                            onClick = { sex = SexCode.Female },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Box {
+                        OutlinedTextField(
+                            value = formatAdministeredDate(administeredOn),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("시행일") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clickable { showDatePicker = true }
+                        )
+                    }
+                    PrimaryBlueButton(
+                        text = "설문 시작",
+                        enabled = LocalStaffTour.current?.session == null,
+                        onClick = {
+                            vm.startOutpatientVisit(
+                                registrationNumber = patientReg,
+                                ageYearsRaw = ageYears,
+                                sexCode = sex?.code,
+                                administeredOnIsoDate = administeredOn
+                            )
+                        }
+                    )
+                }
+            }
+
+            OutpatientStep.Survey -> {
+                val visitId = visit.visitId
+                if (visit.preparing || visitId.isNullOrBlank()) {
+                    Text(
+                        "설문을 준비하는 중입니다.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (visit.submitted) {
+                    SuccessBanner(message = "외래 QoR-15K가 저장되었습니다.")
+                    Text(
+                        "등록번호 ${visit.patientRegistrationNumber.ifBlank { patientReg }}",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PrimaryBlueButton(
+                        text = "다음 환자",
+                        onClick = { startAnotherPatient() }
+                    )
+                    SecondaryOutlineButton(
+                        text = "직원 홈",
+                        onClick = ::finishToHub
+                    )
+                } else {
+                    OutpatientQorSurveyForm(
+                        visitId = visitId,
+                        vm = vm,
+                        fillHeight = lockOuterScroll,
+                        onStaffAbortConfirmed = ::finishToHub,
+                        modifier = Modifier
+                            .then(if (lockOuterScroll) Modifier.weight(1f).fillMaxSize() else Modifier)
+                            .fillMaxWidth()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, FlowPreview::class)
+@Composable
+private fun OutpatientQorSurveyForm(
+    visitId: String,
+    vm: MainViewModel,
+    fillHeight: Boolean,
+    onStaffAbortConfirmed: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var qor15Scores by remember(visitId) { mutableStateOf(List(15) { null as Int? }) }
+    var satisfaction by remember(visitId) { mutableStateOf<Int?>(null) }
+    var usability by remember(visitId) { mutableStateOf(OutpatientUsabilityAnswers.EMPTY) }
+    var formPage by remember(visitId) { mutableIntStateOf(0) }
+    var showSubmitConfirm by remember(visitId) { mutableStateOf(false) }
+    var showStaffAbortConfirm by remember(visitId) { mutableStateOf(false) }
+    var showIncompleteHighlight by remember(visitId) { mutableStateOf(false) }
+    var incompleteDialogItems by remember(visitId) {
+        mutableStateOf<List<IncompletePromItem>>(emptyList())
+    }
+    val totalPages = OutpatientFormIncomplete.TOTAL_PAGES
+    val scope = rememberCoroutineScope()
+    val fillClock = rememberFormActiveFillClock(visitId)
+    val qor15Requesters = remember(visitId) { List(15) { BringIntoViewRequester() } }
+
+    fun incompleteItems(): List<IncompletePromItem> =
+        OutpatientFormIncomplete.all(qor15Scores, satisfaction, usability)
+
+    fun updateQor15Score(index: Int, score: Int) {
+        qor15Scores = qor15Scores.toMutableList().also { it[index] = score }
+    }
+
+    suspend fun persistDraft() {
+        vm.autoSaveOutpatientVisit(
+            visitId = visitId,
+            qor15Scores = qor15Scores,
+            painControlSatisfaction7 = satisfaction,
+            usability = usability,
+            activeFillMs = fillClock.snapshot()
+        )
+    }
+
+    LaunchedEffect(visitId) {
+        fillClock.onInteraction()
+        snapshotFlow { Triple(qor15Scores, satisfaction, usability) }
+            .drop(1)
+            .debounce(450)
+            .distinctUntilChanged()
+            .collect { persistDraft() }
+    }
+
+    LaunchedEffect(formPage) {
+        fillClock.onInteraction()
+    }
+
+    Column(
+        modifier = modifier
+            .then(if (fillHeight) Modifier.fillMaxSize() else Modifier)
+            .detectActiveFill(fillClock)
+    ) {
+        QuestionnairePageProgress(
+            answeredCount = OutpatientFormIncomplete.answeredCount(qor15Scores, satisfaction, usability),
+            totalCount = OutpatientFormIncomplete.REQUIRED_COUNT,
+            currentPage = formPage,
+            totalPages = totalPages
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StaffAbortOutlineButton(onClick = { showStaffAbortConfirm = true })
+        }
+        val highlightedIds = if (showIncompleteHighlight) {
+            incompleteItems().map { it.id }.toSet()
+        } else {
+            emptySet()
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (fillHeight) Modifier.weight(1f) else Modifier)
+        ) {
+            when {
+                formPage < OutpatientFormIncomplete.QOR_PAGES -> {
+                    Qor15PagedPage(
+                        pageIndex = formPage,
+                        scores = qor15Scores,
+                        onScoreChange = ::updateQor15Score,
+                        requesters = qor15Requesters,
+                        incompleteIds = highlightedIds
+                    )
+                }
+                formPage == OutpatientFormIncomplete.PAGE_SATISFACTION -> {
+                    PainControlSatisfactionPage(
+                        value = satisfaction,
+                        onValueChange = { satisfaction = it },
+                        incomplete = OutpatientFormIncomplete.ID_PAIN_SATISFACTION in highlightedIds
+                    )
+                }
+                formPage == OutpatientFormIncomplete.PAGE_BURDEN -> {
+                    GlobalBurdenPage(
+                        value = usability.burden0to10,
+                        onValueChange = { usability = usability.withBurden(it) },
+                        incomplete = OutpatientUsability.ID_GLOBAL_BURDEN in highlightedIds
+                    )
+                }
+                else -> {
+                    UsabilityLikertPage(
+                        pageOffset = formPage - OutpatientFormIncomplete.PAGE_LIKERT_FIRST,
+                        scores = usability.paddedLikert(),
+                        onScoreChange = { index, score ->
+                            usability = usability.withLikert(index, score)
+                        },
+                        incompleteIds = highlightedIds
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (formPage > 0) {
+                SecondaryOutlineButton(
+                    text = "이전",
+                    onClick = { formPage -= 1 },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (formPage < totalPages - 1) {
+                EmphasizedSubmitButton(
+                    text = "다음",
+                    onClick = {
+                        val missing = OutpatientFormIncomplete.onPage(formPage, incompleteItems())
+                        if (missing.isNotEmpty()) {
+                            showIncompleteHighlight = true
+                            incompleteDialogItems = missing
+                        } else {
+                            showIncompleteHighlight = false
+                            formPage += 1
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                EmphasizedSubmitButton(
+                    text = "제출하기",
+                    onClick = {
+                        val missing = incompleteItems()
+                        if (missing.isNotEmpty()) {
+                            showIncompleteHighlight = true
+                            incompleteDialogItems = missing
+                            val firstPage = missing.first().page
+                            if (firstPage != formPage) formPage = firstPage
+                        } else {
+                            showSubmitConfirm = true
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+
+    if (incompleteDialogItems.isNotEmpty()) {
+        IncompleteAnswersDialog(
+            items = incompleteDialogItems,
+            onDismiss = {
+                val firstPage = incompleteDialogItems.firstOrNull()?.page
+                incompleteDialogItems = emptyList()
+                if (firstPage != null && firstPage != formPage) formPage = firstPage
+            }
+        )
+    }
+    if (showSubmitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showSubmitConfirm = false },
+            title = { Text("설문을 제출할까요?") },
+            text = { Text("제출하면 이 방문 기록은 수정할 수 없습니다.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSubmitConfirm = false
+                        scope.launch {
+                            persistDraft()
+                            vm.submitOutpatientVisit(
+                                visitId = visitId,
+                                qor15Scores = qor15Scores,
+                                painControlSatisfaction7 = satisfaction,
+                                usability = usability,
+                                activeFillMs = fillClock.snapshot()
+                            )
+                        }
+                    }
+                ) { Text("제출") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSubmitConfirm = false }) { Text("취소") }
+            }
+        )
+    }
+    if (showStaffAbortConfirm) {
+        AlertDialog(
+            onDismissRequest = { showStaffAbortConfirm = false },
+            title = { Text("설문을 종료할까요?") },
+            text = {
+                Text("아직 제출되지 않았습니다. 종료하면 이 작성 화면으로 돌아올 수 없습니다. 환자가 작성 중이면 「이어서 작성」을 누르세요.")
+            },
+            confirmButton = {
+                TextButton(onClick = { showStaffAbortConfirm = false }) { Text("이어서 작성") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showStaffAbortConfirm = false
+                        scope.launch {
+                            persistDraft()
+                            onStaffAbortConfirmed()
+                        }
+                    }
+                ) { Text("종료") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PainControlSatisfactionPage(
+    value: Int?,
+    onValueChange: (Int) -> Unit,
+    incomplete: Boolean
+) {
+    IncompleteQuestionFrame(incomplete = incomplete) {
+        Text("통증 조절 만족도", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = PainControlSatisfaction.QUESTION,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = PainControlSatisfaction.HINT,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        val scores = (PainControlSatisfaction.MIN..PainControlSatisfaction.MAX).toList()
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            scores.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    pair.forEach { score ->
+                        SelectableChoiceRow(
+                            title = "$score · ${PainControlSatisfaction.labelKo(score).orEmpty()}",
+                            selected = value == score,
+                            onClick = { onValueChange(score) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GlobalBurdenPage(
+    value: Int?,
+    onValueChange: (Int) -> Unit,
+    incomplete: Boolean
+) {
+    IncompleteQuestionFrame(incomplete = incomplete) {
+        Text("A. 전반적 부담", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = OutpatientUsability.QUESTION_BURDEN,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        IntegerScaleAndSlider(
+            value = value,
+            onValueChange = onValueChange,
+            min = OutpatientUsability.BURDEN_MIN,
+            max = OutpatientUsability.BURDEN_MAX,
+            leftLabel = OutpatientUsability.LABEL_BURDEN_0,
+            rightLabel = OutpatientUsability.LABEL_BURDEN_10
+        )
+    }
+}
+
+@Composable
+internal fun UsabilityLikertPage(
+    pageOffset: Int,
+    scores: List<Int?>,
+    onScoreChange: (Int, Int) -> Unit,
+    incompleteIds: Set<String>,
+    numberItems: Boolean = false
+) {
+    val start = pageOffset * OutpatientUsability.LIKERT_PER_PAGE
+    val items = OutpatientUsability.likertItems.drop(start).take(OutpatientUsability.LIKERT_PER_PAGE)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("B. 사용성", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        items.forEachIndexed { offset, item ->
+            val index = start + offset
+            IncompleteQuestionFrame(incomplete = OutpatientUsability.likertId(index) in incompleteIds) {
+                Text(
+                    text = if (numberItems) "${index + 1}. ${item.text}" else item.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                IntegerScaleAndSlider(
+                    value = scores.getOrNull(index),
+                    onValueChange = { onScoreChange(index, it) },
+                    min = OutpatientUsability.LIKERT_MIN,
+                    max = OutpatientUsability.LIKERT_MAX,
+                    leftLabel = OutpatientUsability.likertLabelsKo.first(),
+                    rightLabel = OutpatientUsability.likertLabelsKo.last()
+                )
+            }
+            if (offset < items.lastIndex) {
+                HorizontalDivider(
+                    modifier = Modifier.fillMaxWidth(),
+                    thickness = 2.dp,
+                    color = HospitalBrand.Blue.copy(alpha = 0.38f)
+                )
+            }
+        }
+    }
+}
+
+private fun formatAdministeredDate(isoDate: String): String =
+    runCatching {
+        LocalDate.parse(isoDate).format(
+            DateTimeFormatter.ofPattern("yyyy년 M월 d일 EEEE", Locale.KOREA)
+        )
+    }.getOrDefault(isoDate)

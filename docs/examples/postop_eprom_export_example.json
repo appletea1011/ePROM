@@ -1,0 +1,237 @@
+{
+  "export_version": 1,
+  "app_version": "1.26",
+  "timezone": "Asia/Seoul",
+  "exported_at": "2026-08-28T14:06:00+09:00",
+  "device_label": "패드2",
+  "patients": [
+    {
+      "patient_registration_number": "31589189",
+      "group_name": "A",
+      "studies": [
+        {
+          "record_kind": "preop",
+          "study_id": "PREOP-31589189-demo",
+          "surgery_end_at": null,
+          "assessments": [
+            {
+              "timepoint": "preop",
+              "timepoint_label": "수술 전 baseline",
+              "target_hour": 0,
+              "includes_qor15": true,
+              "status": "completed",
+              "late": false,
+              "window_closed": true,
+              "missing_reason": null,
+              "planned_at": "2026-08-19T16:00:00+09:00",
+              "actual_at": "2026-08-19T16:12:00+09:00",
+              "form_opened_at": "2026-08-19T16:02:00+09:00",
+              "time_to_complete_sec": 600,
+              "prom": {
+                "pain_rest": 2,
+                "pain_movement": 4,
+                "nausea": 1,
+                "vomiting_count": 0,
+                "bowel_gas_passed": true,
+                "dizziness": 1,
+                "sedation": 1,
+                "satisfaction": 8,
+                "qor15": {
+                  "total": 133,
+                  "part2_stored_as": "already_reversed_higher_better",
+                  "breathing": 9,
+                  "eating": 9,
+                  "resting": 8,
+                  "sleeping": 8,
+                  "hygiene": 9,
+                  "communication": 10,
+                  "support": 10,
+                  "work": 8,
+                  "emotion_control": 9,
+                  "happiness": 8,
+                  "moderate_pain": 9,
+                  "severe_pain": 10,
+                  "nausea_vomiting": 9,
+                  "anxiety": 8,
+                  "sadness": 9
+                },
+                "submitted_at": "2026-08-19T16:12:00+09:00",
+                "updated_at": null
+              }
+            }
+          ]
+        },
+        {
+          "record_kind": "postop",
+          "study_id": "S-20260820-01",
+          "surgery_end_at": "2026-08-20T09:00:00+09:00",
+          "assessments": [
+            {
+              "timepoint": "4h",
+              "timepoint_label": "수술 후 4시간",
+              "target_hour": 4,
+              "includes_qor15": false,
+              "status": "completed",
+              "late": false,
+              "window_closed": true,
+              "missing_reason": null,
+              "planned_at": "2026-08-20T13:00:00+09:00",
+              "actual_at": "2026-08-20T13:08:00+09:00",
+              "form_opened_at": "2026-08-20T12:58:00+09:00",
+              "time_to_complete_sec": 600,
+              "alarm": {
+                "selected_at": "2026-08-20T13:00:00+09:00",
+                "first_shown_at": "2026-08-20T13:00:00+09:00",
+                "shown_count": 1,
+                "suppressed_dnd_count": 0
+              },
+              "prom": {
+                "pain_rest": 5,
+                "pain_movement": 7,
+                "nausea": 3,
+                "vomiting_count": 1,
+                "bowel_gas_passed": false,
+                "dizziness": 2,
+                "sedation": 4,
+                "satisfaction": 6,
+                "submitted_at": "2026-08-20T13:08:00+09:00",
+                "updated_at": null
+              }
+            },
+            {
+              "timepoint": "8h",
+              "timepoint_label": "수술 후 8시간",
+              "target_hour": 8,
+              "includes_qor15": false,
+              "status": "missed",
+              "late": false,
+              "window_closed": false,
+              "missing_reason": "refused",
+              "planned_at": "2026-08-20T17:00:00+09:00",
+              "actual_at": null,
+              "form_opened_at": null,
+              "time_to_complete_sec": null,
+              "alarm": {
+                "selected_at": "2026-08-20T17:00:00+09:00",
+                "first_shown_at": "2026-08-20T17:00:00+09:00",
+                "shown_count": 3,
+                "suppressed_dnd_count": 0
+              }
+            },
+            {
+              "timepoint": "12h",
+              "timepoint_label": "수술 후 12시간",
+              "target_hour": 12,
+              "includes_qor15": false,
+              "status": "pending",
+              "late": false,
+              "window_closed": false,
+              "missing_reason": null,
+              "planned_at": "2026-08-20T21:00:00+09:00",
+              "actual_at": null,
+              "form_opened_at": null,
+              "time_to_complete_sec": null,
+              "alarm": {
+                "selected_at": "2026-08-20T21:00:00+09:00",
+                "first_shown_at": null,
+                "shown_count": 0,
+                "suppressed_dnd_count": 0
+              }
+            },
+            {
+              "timepoint": "20h",
+              "timepoint_label": "수술 후 20시간",
+              "target_hour": 20,
+              "includes_qor15": false,
+              "status": "missed",
+              "late": false,
+              "window_closed": false,
+              "missing_reason": "quiet_hours",
+              "planned_at": "2026-08-21T05:00:00+09:00",
+              "actual_at": null,
+              "form_opened_at": null,
+              "time_to_complete_sec": null,
+              "alarm": {
+                "selected_at": "2026-08-21T05:00:00+09:00",
+                "first_shown_at": null,
+                "shown_count": 0,
+                "suppressed_dnd_count": 2
+              }
+            },
+            {
+              "timepoint": "24h",
+              "timepoint_label": "수술 후 24시간",
+              "target_hour": 24,
+              "includes_qor15": true,
+              "status": "completed",
+              "late": false,
+              "window_closed": true,
+              "missing_reason": null,
+              "planned_at": "2026-08-21T09:00:00+09:00",
+              "actual_at": "2026-08-21T09:18:00+09:00",
+              "form_opened_at": "2026-08-21T08:55:00+09:00",
+              "time_to_complete_sec": 1380,
+              "alarm": {
+                "selected_at": "2026-08-21T09:00:00+09:00",
+                "first_shown_at": "2026-08-21T09:00:00+09:00",
+                "shown_count": 2,
+                "suppressed_dnd_count": 0
+              },
+              "prom": {
+                "pain_rest": 2,
+                "pain_movement": 4,
+                "nausea": 1,
+                "vomiting_count": 0,
+                "bowel_gas_passed": true,
+                "dizziness": 1,
+                "sedation": 1,
+                "satisfaction": 8,
+                "qor15": {
+                  "total": 99,
+                  "part2_stored_as": "already_reversed_higher_better",
+                  "breathing": 7,
+                  "eating": 6,
+                  "resting": 7,
+                  "sleeping": 5,
+                  "hygiene": 6,
+                  "communication": 8,
+                  "support": 8,
+                  "work": 5,
+                  "emotion_control": 6,
+                  "happiness": 6,
+                  "moderate_pain": 7,
+                  "severe_pain": 8,
+                  "nausea_vomiting": 7,
+                  "anxiety": 6,
+                  "sadness": 7
+                },
+                "submitted_at": "2026-08-21T09:18:00+09:00",
+                "updated_at": null
+              }
+            },
+            {
+              "timepoint": "48h",
+              "timepoint_label": "수술 후 48시간",
+              "target_hour": 48,
+              "includes_qor15": true,
+              "status": "pending",
+              "late": false,
+              "window_closed": false,
+              "missing_reason": null,
+              "planned_at": "2026-08-22T09:00:00+09:00",
+              "actual_at": null,
+              "form_opened_at": null,
+              "time_to_complete_sec": null,
+              "alarm": {
+                "selected_at": "2026-08-22T09:00:00+09:00",
+                "first_shown_at": null,
+                "shown_count": 0,
+                "suppressed_dnd_count": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

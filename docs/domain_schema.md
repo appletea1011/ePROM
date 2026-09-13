@@ -1,0 +1,93 @@
+# Domain and Room Schema
+
+## Tables
+- `patients`
+  - `study_id` TEXT PK
+  - `patient_registration_number` TEXT
+  - `surgery_end_time_epoch_ms` INTEGER
+  - `group_name` TEXT
+  - `created_at_epoch_ms` INTEGER
+  - `is_dnd_enabled` INTEGER (0/1, 기본 1) — 환자별 방해금지 시간 사용 여부
+  - `dnd_start_minute_of_day` INTEGER 0..1439 (기본 1380 = 23:00)
+  - `dnd_end_minute_of_day` INTEGER 0..1439 (기본 420 = 07:00)
+  - `is_preop_only` INTEGER (0/1) — 예전 수술 전 전용 임시 레코드. 신규 등록은 사용하지 않음
+  - `staff_note` TEXT — 연구진 전용 메모
+  - `is_withdrawn` INTEGER (0/1) — 중도 탈락. 수술 종료 입력 대기 목록에서 제외
+
+- `assessments`
+  - `assessment_id` TEXT PK
+  - `study_id` TEXT FK -> patients.study_id (CASCADE)
+  - `target_hour` INTEGER
+  - `planned_time_epoch_ms` INTEGER
+  - `actual_time_epoch_ms` INTEGER nullable
+  - `status` TEXT (pending, active, completed, missed)
+  - `late_flag` INTEGER (0/1) — 창 밖 제출 허용 안 함. 제출 행은 0
+  - `first_submitted_at_epoch_ms` INTEGER nullable
+  - `patient_finalized` INTEGER (0/1)
+  - `missing_reason` TEXT nullable — `refused` / `quiet_hours` (자동), `discharged` / `other` (연구진 사후)
+  - Unique index: (`study_id`, `target_hour`)
+
+- `prom_responses`
+  - `assessment_id` TEXT PK FK -> assessments.assessment_id (CASCADE)
+  - `pain_rest_nrs` INTEGER 0..10 nullable (초안)
+  - `pain_movement_nrs` INTEGER 0..10 nullable
+  - `nausea_score` INTEGER 0..10 nullable
+  - `vomiting_count` INTEGER nullable
+  - `vomiting_answered` INTEGER (0/1)
+  - `bowel_gas_passed` INTEGER (0/1)
+  - `bowel_gas_answered` INTEGER (0/1)
+  - `dizziness_score` INTEGER 0..10 nullable
+  - `sedation_score` INTEGER 0..10 nullable
+  - `satisfaction_score` INTEGER 0..10 nullable
+  - `qor15_*` INTEGER nullable (breathing, eating, resting, sleeping, hygiene,
+    communication, support, work, emotion_control, happiness, moderate_pain,
+    severe_pain, nausea_vomiting, anxiety, sadness)
+    — 2부(11–15)는 UI에서 이미 역채점되어 저장 (높을수록 좋음)
+  - `free_text` TEXT nullable
+  - `submitted_at_epoch_ms` INTEGER
+  - `updated_at_epoch_ms` INTEGER nullable
+  - `is_draft` INTEGER (0/1)
+  - `form_opened_at_epoch_ms` INTEGER nullable
+  - `time_to_complete_sec` INTEGER nullable
+
+- `patient_reminder_slots`
+  - PK: (`study_id`, `target_hour`)
+  - `slot_index` INTEGER — 환자가 선택한 첫 알림 칸. 0 = 입력 창 시작, 이후 30분 간격. **창 종료 시각 칸은 없음**(마지막 = 종료 30분 전). 기본값 = 목표 시각(창 중앙). 방해금지에 해당하는 인덱스는 UI에서 고를 수 없음
+  - `reminder_enabled` INTEGER (0/1)
+
+- `app_session`
+  - `id` INTEGER PK fixed 1
+  - `locked_study_id` TEXT nullable
+  - `is_patient_locked` INTEGER (0/1)
+  - `last_admin_auth_at_epoch_ms` INTEGER nullable
+  - `admin_pin_hash` TEXT nullable — SHA-256(salt+PIN). 평문 PIN 저장 안 함
+
+- `notification_preferences` (레거시 전역 기본값. 방해금지 시간은 `patients`의 환자별 컬럼을 사용)
+  - `id` INTEGER PK fixed 1
+  - `is_dnd_enabled` INTEGER (0/1)
+  - `dnd_start_minute_of_day` INTEGER 0..1439
+  - `dnd_end_minute_of_day` INTEGER 0..1439
+  - `reminder_interval_minutes` INTEGER default 30
+  - `device_label` TEXT — 내보내기용 기기 이름
+
+- `notification_jobs` (알람 이벤트 로그, append-only)
+  - `job_id` TEXT PK
+  - `assessment_id` TEXT
+  - `scheduled_at_epoch_ms` INTEGER — 예약(의도)된 트리거 시각. 슬롯 선택 이벤트는 선택한 알람 시각
+  - `fired_at_epoch_ms` INTEGER nullable — 이벤트가 실제 발생한 시각
+  - `status` TEXT:
+    - `slot_selected` — 환자가 대기 화면에서 첫 알림 시각(슬롯)을 선택
+    - `shown` — 알람이 실제로 울림(알림+사운드 표시)
+    - `suppressed_by_dnd` — 방해금지 시간으로 억제, 종료 시각으로 재예약됨
+    - `suppressed_dropped` — 방해금지 시간으로 억제됐고 종료가 입력 창 밖이라 종료
+    - `dropped_expired` — 입력 창 종료 후 발화해 무시됨
+
+- `notification_policy_history`
+  - `history_id` TEXT PK
+  - `changed_at_epoch_ms` INTEGER
+  - `changed_by` TEXT
+  - `prev_dnd_start_minute_of_day` INTEGER nullable
+  - `prev_dnd_end_minute_of_day` INTEGER nullable
+  - `new_dnd_start_minute_of_day` INTEGER nullable
+  - `new_dnd_end_minute_of_day` INTEGER nullable
+  - `reason` TEXT
