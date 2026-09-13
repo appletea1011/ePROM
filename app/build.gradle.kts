@@ -18,6 +18,12 @@ android {
         versionName = "1.75"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Export Room schema JSON to version control so migrations can be
+        // tested and reviewed. See app/schemas/.
+        ksp {
+            arg("room.schemaLocation", "$projectDir/schemas")
+        }
     }
 
     buildTypes {
@@ -53,6 +59,9 @@ android {
             isIncludeAndroidResources = true
         }
     }
+
+    // Make exported Room schemas available to instrumented migration tests.
+    sourceSets["androidTest"].assets.srcDir(files("$projectDir/schemas"))
 }
 
 dependencies {

@@ -13,6 +13,9 @@ import com.example.postopeprom.data.export.ExportRow
 import com.example.postopeprom.data.export.ExportSchema
 import com.example.postopeprom.data.export.ExportStatus
 import com.example.postopeprom.domain.AdminPin
+import com.example.postopeprom.domain.DndPolicyChange
+import com.example.postopeprom.domain.DndPolicyHistory
+import com.example.postopeprom.domain.DndWindow
 import com.example.postopeprom.domain.ExportInclusion
 import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.MissingReason
@@ -111,6 +114,11 @@ class PostOpRepository(private val db: AppDatabase) {
                 isDndEnabled = isDndEnabled,
                 dndStartMinuteOfDay = dndStartMinuteOfDay,
                 dndEndMinuteOfDay = dndEndMinuteOfDay,
+                // P0-3: 최초 DND 설정을 baseline으로 보존합니다(이미 있으면 유지).
+                dndInitialEnabled = existing?.dndInitialEnabled ?: isDndEnabled,
+                dndInitialStartMinuteOfDay = existing?.dndInitialStartMinuteOfDay ?: dndStartMinuteOfDay,
+                dndInitialEndMinuteOfDay = existing?.dndInitialEndMinuteOfDay ?: dndEndMinuteOfDay,
+                dndInitialRecordedAtEpochMs = existing?.dndInitialRecordedAtEpochMs ?: nowMs,
                 isPreopOnly = false,
                 staffNote = existing?.staffNote.orEmpty(),
                 isWithdrawn = false
@@ -280,21 +288,67 @@ class PostOpRepository(private val db: AppDatabase) {
             patient.copy(
                 isDndEnabled = enabled,
                 dndStartMinuteOfDay = startMinute,
-                dndEndMinuteOfDay = endMinute
+                dndEndMinuteOfDay = endMinute,
+                // legacy 환자(initial 미기록)라면 변경 직전 값을 baseline으로 채웁니다.
+                // 값을 발명하지 않고 실제 이전 상태를 initial로 보존합니다.
+                dndInitialEnabled = patient.dndInitialEnabled ?: patient.isDndEnabled,
+                dndInitialStartMinuteOfDay = patient.dndInitialStartMinuteOfDay ?: patient.dndStartMinuteOfDay,
+                dndInitialEndMinuteOfDay = patient.dndInitialEndMinuteOfDay ?: patient.dndEndMinuteOfDay,
+                dndInitialRecordedAtEpochMs = patient.dndInitialRecordedAtEpochMs ?: patient.createdAtEpochMs
             )
         )
+        // P0-3: append-only. 실제 이전 값을 기록하며 previous를 null로 저장하지 않습니다.
         db.sessionDao().insertPolicyHistory(
             NotificationPolicyHistoryEntity(
                 historyId = UUID.randomUUID().toString(),
+                studyId = studyId,
                 changedAtEpochMs = nowMs,
                 changedBy = changedBy,
-                prevDndStartMinuteOfDay = null,
-                prevDndEndMinuteOfDay = null,
+                prevEnabled = patient.isDndEnabled,
+                prevDndStartMinuteOfDay = patient.dndStartMinuteOfDay,
+                prevDndEndMinuteOfDay = patient.dndEndMinuteOfDay,
+                newEnabled = enabled,
                 newDndStartMinuteOfDay = startMinute,
                 newDndEndMinuteOfDay = endMinute,
                 reason = reason
             )
         )
+    }
+
+    /**
+     * P0-3: initial DND + append-only history로 [atEpochMs] 시점의 effective DND 정책을
+     * 재구성합니다. initial이 legacy(unknown)이고 적용 가능한 변경이 없으면 null입니다.
+     */
+    suspend fun effectiveDndAt(studyId: String, atEpochMs: Long): DndWindow? {
+        val patient = db.patientDao().getByStudyId(studyId) ?: return null
+        val initial = if (patient.dndInitialEnabled != null &&
+            patient.dndInitialStartMinuteOfDay != null &&
+            patient.dndInitialEndMinuteOfDay != null
+        ) {
+            DndWindow(
+                startMinuteOfDay = patient.dndInitialStartMinuteOfDay,
+                endMinuteOfDay = patient.dndInitialEndMinuteOfDay,
+                enabled = patient.dndInitialEnabled
+            )
+        } else {
+            null
+        }
+        val changes = db.sessionDao().getPolicyHistoryForStudy(studyId).mapNotNull { h ->
+            val start = h.newDndStartMinuteOfDay
+            val end = h.newDndEndMinuteOfDay
+            if (start == null || end == null) {
+                null
+            } else {
+                DndPolicyChange(
+                    changedAtEpochMs = h.changedAtEpochMs,
+                    // legacy 행은 enabled를 몰라 true(구버전은 활성일 때만 window 저장)로 봅니다.
+                    enabled = h.newEnabled ?: true,
+                    startMinuteOfDay = start,
+                    endMinuteOfDay = end
+                )
+            }
+        }
+        return DndPolicyHistory.effectiveAt(initial, changes, atEpochMs)
     }
 
     /** 알람 이벤트 로그 한 건 기록 (발화·억제·슬롯 선택 등, append-only) */

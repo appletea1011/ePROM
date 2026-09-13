@@ -31,4 +31,18 @@ interface SessionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPolicyHistory(history: NotificationPolicyHistoryEntity)
+
+    /** 특정 참가자의 DND 변경 이력을 유효해진 순서(시간 오름차순)로 반환합니다. */
+    @Query(
+        "SELECT * FROM notification_policy_history WHERE study_id = :studyId " +
+            "ORDER BY changed_at_epoch_ms ASC, history_id ASC"
+    )
+    suspend fun getPolicyHistoryForStudy(studyId: String): List<NotificationPolicyHistoryEntity>
+
+    /** 내보내기용 전체 DND 변경 이력(참가자·시간 순). */
+    @Query(
+        "SELECT * FROM notification_policy_history " +
+            "ORDER BY study_id ASC, changed_at_epoch_ms ASC, history_id ASC"
+    )
+    suspend fun getAllPolicyHistory(): List<NotificationPolicyHistoryEntity>
 }

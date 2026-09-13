@@ -278,6 +278,31 @@ object DatabaseProvider {
         }
     }
 
+    /**
+     * P0-3: DND initial setting + append-only change history.
+     * - patients에 최초 DND 값(nullable, legacy 미추정)을 추가합니다.
+     * - notification_policy_history에 pseudonymous study key와 enabled 이전/이후 값을
+     *   추가합니다. 기존 행(legacy)은 study_id/enabled가 null로 보존됩니다.
+     * 모든 컬럼은 nullable ADD COLUMN이므로 기존 데이터는 삭제·변경되지 않습니다.
+     */
+    private val MIGRATION_16_17 = object : Migration(16, 17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE patients ADD COLUMN dnd_initial_enabled INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN dnd_initial_start_minute_of_day INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN dnd_initial_end_minute_of_day INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN dnd_initial_recorded_at_epoch_ms INTEGER")
+
+            db.execSQL("ALTER TABLE notification_policy_history ADD COLUMN study_id TEXT")
+            db.execSQL("ALTER TABLE notification_policy_history ADD COLUMN prev_enabled INTEGER")
+            db.execSQL("ALTER TABLE notification_policy_history ADD COLUMN new_enabled INTEGER")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS " +
+                    "`index_notification_policy_history_study_id_changed_at_epoch_ms` " +
+                    "ON `notification_policy_history` (`study_id`, `changed_at_epoch_ms`)"
+            )
+        }
+    }
+
     private val MIGRATION_13_14 = object : Migration(13, 14) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE patients ADD COLUMN withdrawal_reason_code TEXT")
@@ -376,6 +401,26 @@ object DatabaseProvider {
         }
     }
 
+    /** 순서대로 등록되는 모든 마이그레이션(테스트에서 개별 접근 가능). */
+    val MIGRATIONS: Array<Migration> = arrayOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6,
+        MIGRATION_6_7,
+        MIGRATION_7_8,
+        MIGRATION_8_9,
+        MIGRATION_9_10,
+        MIGRATION_10_11,
+        MIGRATION_11_12,
+        MIGRATION_12_13,
+        MIGRATION_13_14,
+        MIGRATION_14_15,
+        MIGRATION_15_16,
+        MIGRATION_16_17
+    )
+
     @Volatile
     private var instance: AppDatabase? = null
 
@@ -386,23 +431,7 @@ object DatabaseProvider {
                 AppDatabase::class.java,
                 "postop_eprom.db"
             )
-                .addMigrations(
-                    MIGRATION_1_2,
-                    MIGRATION_2_3,
-                    MIGRATION_3_4,
-                    MIGRATION_4_5,
-                    MIGRATION_5_6,
-                    MIGRATION_6_7,
-                    MIGRATION_7_8,
-                    MIGRATION_8_9,
-                    MIGRATION_9_10,
-                    MIGRATION_10_11,
-                    MIGRATION_11_12,
-                    MIGRATION_12_13,
-                    MIGRATION_13_14,
-                    MIGRATION_14_15,
-                    MIGRATION_15_16
-                )
+                .addMigrations(*MIGRATIONS)
                 .build().also { instance = it }
         }
     }

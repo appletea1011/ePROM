@@ -26,6 +26,19 @@ data class PatientEntity(
     /** 기본 07:00 = 420 */
     @ColumnInfo(name = "dnd_end_minute_of_day")
     val dndEndMinuteOfDay: Int = 420,
+    /**
+     * 최초 설정된 DND 값(append-only history의 baseline). null이면 legacy/unknown
+     * (v17 이전 등록 환자)이며 migration에서 임의로 값을 추정하지 않습니다.
+     */
+    @ColumnInfo(name = "dnd_initial_enabled")
+    val dndInitialEnabled: Boolean? = null,
+    @ColumnInfo(name = "dnd_initial_start_minute_of_day")
+    val dndInitialStartMinuteOfDay: Int? = null,
+    @ColumnInfo(name = "dnd_initial_end_minute_of_day")
+    val dndInitialEndMinuteOfDay: Int? = null,
+    /** 최초 DND 설정이 유효해진 시각(effective datetime). */
+    @ColumnInfo(name = "dnd_initial_recorded_at_epoch_ms")
+    val dndInitialRecordedAtEpochMs: Long? = null,
     /** 수술 전 baseline·설명용. 활성 환자 등록·알람 대상이 아닙니다. */
     @ColumnInfo(name = "is_preop_only", defaultValue = "0")
     val isPreopOnly: Boolean = false,

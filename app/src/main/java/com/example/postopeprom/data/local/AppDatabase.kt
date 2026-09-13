@@ -32,8 +32,8 @@ import com.example.postopeprom.data.local.entity.PromResponseEntity
         PatientReminderSlotEntity::class,
         OutpatientQorVisitEntity::class
     ],
-    version = 16,
-    exportSchema = false
+    version = 17,
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
