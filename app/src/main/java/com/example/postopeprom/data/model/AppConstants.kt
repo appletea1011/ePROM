@@ -39,9 +39,6 @@ object AppConstants {
         RELEASE_QOR15_TARGET_HOURS
     }
 
-    /** 제출 후 10분 수정창. 환자는 제출 확정 후 재진입하지 않으므로 현재 UI에서 사용하지 않습니다. */
-    const val EDIT_WINDOW_MINUTES = 10L
-
     val REMINDER_INTERVAL_MINUTES: Long
         get() = if (USE_DEBUG_SHORT_TIMEPOINTS) 1L else 30L
 

@@ -14,7 +14,6 @@ class TimepointEvaluatorTest {
     private val targetHour = 4
     private val activeStart = AppConstants.windowStartEpochMs(planned, targetHour)
     private val activeEndInclusive = AppConstants.windowEndInclusiveEpochMs(planned, targetHour)
-    private val editWindow = TimeUnit.MINUTES.toMillis(AppConstants.EDIT_WINDOW_MINUTES)
 
     @Test
     fun `short target uses configured half width`() {
@@ -49,7 +48,6 @@ class TimepointEvaluatorTest {
         )
         assertEquals(AssessmentStatus.PENDING, result.status)
         assertFalse(result.isLate)
-        assertFalse(result.isEditable)
     }
 
     @Test
@@ -63,7 +61,6 @@ class TimepointEvaluatorTest {
         )
         assertEquals(AssessmentStatus.ACTIVE, result.status)
         assertFalse(result.isLate)
-        assertTrue(result.isEditable)
     }
 
     @Test
@@ -77,14 +74,14 @@ class TimepointEvaluatorTest {
         )
         assertEquals(AssessmentStatus.MISSED, result.status)
         assertTrue(result.isLate)
-        assertFalse(result.isEditable)
     }
 
     @Test
-    fun `completed inside edit window is editable`() {
+    fun `P2-1 completed stays completed long after submission (no edit window)`() {
         val firstSubmittedAt = activeStart + 1000
+        // Far beyond any former 10-minute edit window: still COMPLETED and immutable.
         val result = evaluator.evaluate(
-            nowEpochMs = firstSubmittedAt + editWindow - 1,
+            nowEpochMs = firstSubmittedAt + TimeUnit.HOURS.toMillis(48),
             plannedTimeEpochMs = planned,
             targetHour = targetHour,
             completedAtEpochMs = firstSubmittedAt,
@@ -92,22 +89,6 @@ class TimepointEvaluatorTest {
         )
         assertEquals(AssessmentStatus.COMPLETED, result.status)
         assertFalse(result.isLate)
-        assertTrue(result.isEditable)
-    }
-
-    @Test
-    fun `completed after edit window is locked`() {
-        val firstSubmittedAt = activeStart + 1000
-        val result = evaluator.evaluate(
-            nowEpochMs = firstSubmittedAt + editWindow + 1,
-            plannedTimeEpochMs = planned,
-            targetHour = targetHour,
-            completedAtEpochMs = firstSubmittedAt,
-            firstSubmittedAtEpochMs = firstSubmittedAt
-        )
-        assertEquals(AssessmentStatus.COMPLETED, result.status)
-        assertFalse(result.isLate)
-        assertFalse(result.isEditable)
     }
 
     @Test
