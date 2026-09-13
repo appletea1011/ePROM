@@ -78,9 +78,13 @@ write_local_properties() {
 warm_gradle() {
   local project_root
   project_root="$(cd "$(dirname "$0")/.." && pwd)"
-  log "Warming Gradle dependency cache (assembleDebug dependencies)"
+  # A full assembleDebug warms every dependency and lets the Android Gradle
+  # Plugin auto-provision any extra build-tools it needs, so later builds and
+  # tests run from a warm cache. Tests are intentionally NOT run here (they
+  # write sample export files into the tracked docs/ tree).
+  log "Warming Gradle cache (assembleDebug)"
   ( cd "$project_root" && ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" ANDROID_HOME="$ANDROID_SDK_ROOT" \
-      bash ./gradlew --no-daemon --console=plain :app:dependencies --configuration debugRuntimeClasspath >/dev/null )
+      bash ./gradlew --no-daemon --console=plain assembleDebug >/dev/null )
 }
 
 ensure_timezone
