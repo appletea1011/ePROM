@@ -266,7 +266,7 @@ class OutpatientQorStressTest {
             repository.finalizeOutpatientVisit(
                 visitId = badSat,
                 qor15Scores = fullScores,
-                painControlSatisfaction7 = 8,
+                painControlSatisfaction7 = 11,
                 nowMs = 13_000L
             )
         )
@@ -381,7 +381,7 @@ class OutpatientQorStressTest {
         val outHeader = bundle.outpatientVisits.lineSequence().first().removePrefix("\uFEFF").split(',')
         val outLine = bundle.outpatientVisits.lineSequence().drop(1).first { it.contains(visitId) }.split(',')
         assertEquals("64", outLine[outHeader.indexOf("age_years")])
-        assertEquals("5", outLine[outHeader.indexOf("pain_control_satisfaction_7")])
+        assertEquals("5", outLine[outHeader.indexOf("pain_control_satisfaction_0_10")])
         assertEquals("2", outLine[outHeader.indexOf("usability_global_burden_0_10")])
         assertEquals("4", outLine[outHeader.indexOf("usability_future_use_5")])
         assertTrue(json.contains("\"patients\""))

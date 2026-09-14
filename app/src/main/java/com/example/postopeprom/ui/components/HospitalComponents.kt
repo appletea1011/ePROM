@@ -483,16 +483,22 @@ fun QuietTextButton(
 fun DeclineThisSurveyOutlineButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    text: String = "이번 설문만 거부"
+    text: String = "이번 설문만 거부",
+    enabled: Boolean = true
 ) {
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.heightIn(min = 40.dp),
         shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.error.copy(alpha = if (enabled) 1f else 0.55f)
+        ),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
         colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = MaterialTheme.colorScheme.error
+            contentColor = MaterialTheme.colorScheme.error,
+            disabledContentColor = MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
         )
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge)

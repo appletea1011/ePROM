@@ -3,9 +3,6 @@ package com.example.postopeprom.data.export
 import com.example.postopeprom.data.local.entity.FollowUpEventEntity
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
-import com.example.postopeprom.data.local.entity.RoutineVisitEntity
-import com.example.postopeprom.data.local.entity.TechnicalEventEntity
-import com.example.postopeprom.data.local.entity.UnscheduledSupportEntity
 import com.example.postopeprom.domain.StudyProtocol
 import java.time.ZoneId
 
@@ -24,10 +21,7 @@ data class AnalysisProvenance(
 data class AnalysisSideDatasets(
     val notificationJobs: List<NotificationJobEntity> = emptyList(),
     val dndHistory: List<NotificationPolicyHistoryEntity> = emptyList(),
-    val followUps: List<FollowUpEventEntity> = emptyList(),
-    val visits: List<RoutineVisitEntity> = emptyList(),
-    val supports: List<UnscheduledSupportEntity> = emptyList(),
-    val technical: List<TechnicalEventEntity> = emptyList()
+    val followUps: List<FollowUpEventEntity> = emptyList()
 )
 
 object AnalysisEventsExporter {
@@ -83,46 +77,6 @@ object AnalysisEventsExporter {
         "resolved",
         "affected_assessment_id",
         "free_text"
-    )
-
-    val routineVisitHeader: List<String> = listOf(
-        "visit_id",
-        "study_id",
-        "visit_at",
-        "duration_sec",
-        "checklist_activities"
-    )
-
-    val supportHeader: List<String> = listOf(
-        "support_id",
-        "study_id",
-        "datetime",
-        "duration_sec",
-        "initiator",
-        "type",
-        "action",
-        "resolved",
-        "affected_assessment_id",
-        "completed_in_window_after_restore",
-        "prompting_occurred",
-        "prompting_protocol_deviation"
-    )
-
-    val technicalHeader: List<String> = listOf(
-        "event_id",
-        "study_id",
-        "device_id",
-        "event_at",
-        "affected_function",
-        "affected_assessment_id",
-        "type",
-        "resolved",
-        "restoration_or_replacement",
-        "permanent_data_loss",
-        "primary_outcome_impact",
-        "app_version",
-        "configuration_ref",
-        "material_change"
     )
 
     val provenanceHeader: List<String> = listOf(
@@ -232,70 +186,6 @@ object AnalysisEventsExporter {
                 flag(e.resolved),
                 cell(e.affectedAssessmentId),
                 cell(e.freeText)
-            )
-        }
-    )
-
-    fun visitCsv(
-        visits: List<RoutineVisitEntity>,
-        zoneId: ZoneId = ZoneId.systemDefault()
-    ): String = csv(
-        routineVisitHeader,
-        visits.sortedBy { it.visitDatetimeEpochMs }.map { v ->
-            listOf(
-                cell(v.visitId),
-                cell(v.studyId),
-                ExportDateTimes.format(v.visitDatetimeEpochMs, zoneId),
-                v.durationSec?.toString().orEmpty(),
-                cell(v.checklistActivities)
-            )
-        }
-    )
-
-    fun supportCsv(
-        events: List<UnscheduledSupportEntity>,
-        zoneId: ZoneId = ZoneId.systemDefault()
-    ): String = csv(
-        supportHeader,
-        events.sortedBy { it.datetimeEpochMs }.map { e ->
-            listOf(
-                cell(e.supportId),
-                cell(e.studyId),
-                ExportDateTimes.format(e.datetimeEpochMs, zoneId),
-                e.durationSec?.toString().orEmpty(),
-                cell(e.initiator),
-                cell(e.type),
-                cell(e.action),
-                flag(e.resolved),
-                cell(e.affectedAssessmentId),
-                flag(e.completedInWindowAfterRestore),
-                flag(e.promptingOccurred),
-                flag(e.promptingProtocolDeviation)
-            )
-        }
-    )
-
-    fun technicalCsv(
-        events: List<TechnicalEventEntity>,
-        zoneId: ZoneId = ZoneId.systemDefault()
-    ): String = csv(
-        technicalHeader,
-        events.sortedBy { it.eventDatetimeEpochMs }.map { e ->
-            listOf(
-                cell(e.eventId),
-                cell(e.studyId),
-                cell(e.deviceId),
-                ExportDateTimes.format(e.eventDatetimeEpochMs, zoneId),
-                cell(e.affectedFunction),
-                cell(e.affectedAssessmentId),
-                cell(e.type),
-                flag(e.resolved),
-                cell(e.restorationOrReplacement),
-                flag(e.permanentDataLoss),
-                flag(e.primaryOutcomeImpact),
-                cell(e.appVersion),
-                cell(e.configurationRef),
-                flag(e.materialChange)
             )
         }
     )

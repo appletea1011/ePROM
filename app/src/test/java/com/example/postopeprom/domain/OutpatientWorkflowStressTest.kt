@@ -13,7 +13,7 @@ import org.junit.Test
 import java.time.ZoneId
 
 /**
- * 외래 QoR-15K · 7점 만족도 경로에서 병동 태블릿처럼
+ * 외래 QoR-15K · 0–10 NRS 만족도 경로에서 병동 태블릿처럼
  * 연속 탭·미완성 제출·내보내기 왜곡이 나지 않는지 봅니다.
  */
 class OutpatientWorkflowStressTest {
@@ -21,18 +21,15 @@ class OutpatientWorkflowStressTest {
     private val seoul = ZoneId.of("Asia/Seoul")
 
     @Test
-    fun satisfaction_labels_are_seven_distinct_anchors() {
-        assertEquals(7, PainControlSatisfaction.labelsKo.size)
-        assertEquals(PainControlSatisfaction.labelsKo.size, PainControlSatisfaction.labelsKo.toSet().size)
-        (1..7).forEach { score ->
+    fun satisfaction_is_zero_to_ten_nrs() {
+        (0..10).forEach { score ->
             assertTrue(PainControlSatisfaction.isValid(score))
-            assertEquals(PainControlSatisfaction.labelsKo[score - 1], PainControlSatisfaction.labelKo(score))
         }
-        listOf(null, 0, 8, -1).forEach { score ->
+        listOf(null, -1, 11).forEach { score ->
             assertFalse(PainControlSatisfaction.isValid(score))
         }
-        assertEquals("다소 불만족", PainControlSatisfaction.labelKo(3))
-        assertEquals("다소 만족", PainControlSatisfaction.labelKo(5))
+        assertEquals("전혀 만족하지 않음", PainControlSatisfaction.LABEL_0)
+        assertEquals("매우 만족", PainControlSatisfaction.LABEL_10)
     }
 
     @Test
@@ -57,8 +54,11 @@ class OutpatientWorkflowStressTest {
         (0 until OutpatientFormIncomplete.QOR_PAGES).forEach { page ->
             assertTrue(OutpatientFormIncomplete.onPage(page, qorDone).isEmpty())
         }
-        assertEquals(1, OutpatientFormIncomplete.onPage(OutpatientFormIncomplete.PAGE_SATISFACTION, qorDone).size)
-        assertEquals(1, OutpatientFormIncomplete.onPage(OutpatientFormIncomplete.PAGE_BURDEN, qorDone).size)
+        assertEquals(
+            OutpatientFormIncomplete.PAGE_SATISFACTION,
+            OutpatientFormIncomplete.PAGE_BURDEN
+        )
+        assertEquals(2, OutpatientFormIncomplete.onPage(OutpatientFormIncomplete.PAGE_SATISFACTION, qorDone).size)
         assertEquals(
             OutpatientUsability.LIKERT_PER_PAGE,
             OutpatientFormIncomplete.onPage(OutpatientFormIncomplete.PAGE_LIKERT_FIRST, qorDone).size
@@ -83,7 +83,7 @@ class OutpatientWorkflowStressTest {
             assertEquals(1, missing.size)
             assertEquals(PatientSurveyPaging.qorPageIndex(hole), missing.single().page)
         }
-        listOf(null, 0, 8).forEach { sat ->
+        listOf(null, -1, 11).forEach { sat ->
             val missing = OutpatientFormIncomplete.all(full, sat, completeUsability)
             assertEquals(1, missing.size)
             assertEquals(OutpatientFormIncomplete.ID_PAIN_SATISFACTION, missing.single().id)
@@ -185,7 +185,7 @@ class OutpatientWorkflowStressTest {
         val csv = CsvExporter(seoul).exportOutpatientVisits(visits)
         val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
         assertTrue(header.contains("age_years"))
-        assertTrue(header.contains("pain_control_satisfaction_7"))
+        assertTrue(header.contains("pain_control_satisfaction_0_10"))
         assertTrue(header.contains("usability_global_burden_0_10"))
         assertTrue(header.contains("usability_future_use_5"))
         val body = csv.lineSequence().drop(1).filter { it.isNotBlank() }.toList()
@@ -208,7 +208,7 @@ class OutpatientWorkflowStressTest {
         ).export(emptyList(), visits, "외래패드")
         assertTrue(json.contains("\"outpatient_visits\""))
         assertEquals(24, "\"visit_id\"".toRegex().findAll(json).count())
-        assertTrue(json.contains("\"pain_control_satisfaction_7\""))
+        assertTrue(json.contains("\"pain_control_satisfaction_0_10\""))
         assertTrue(json.contains("\"global_burden_0_10\""))
         assertTrue(json.contains("\"future_use_5\""))
     }

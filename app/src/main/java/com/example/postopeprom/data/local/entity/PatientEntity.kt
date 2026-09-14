@@ -87,22 +87,29 @@ data class PatientEntity(
     val selfEfficacyRecordedDatetimeEpochMs: Long? = null,
     @ColumnInfo(name = "onboarding_assistance_level")
     val onboardingAssistanceLevel: Int? = null,
+    /** Room leftover. Not collected or exported. */
     @ColumnInfo(name = "additional_instruction_count")
     val additionalInstructionCount: Int? = null,
+    /** Room leftover. Not collected or exported. */
     @ColumnInfo(name = "onboarding_duration_sec")
     val onboardingDurationSec: Int? = null,
     @ColumnInfo(name = "onboarding_recorded_datetime_epoch_ms")
     val onboardingRecordedDatetimeEpochMs: Long? = null,
     @ColumnInfo(name = "patient_experience_comment")
     val patientExperienceComment: String? = null,
+    /** Room leftover. Not exported. */
     @ColumnInfo(name = "patient_experience_completion_status")
     val patientExperienceCompletionStatus: String? = null,
+    /** Room leftover. Not exported. */
     @ColumnInfo(name = "patient_experience_noncompletion_reason")
     val patientExperienceNoncompletionReason: String? = null,
+    /** Room leftover. Not exported. */
     @ColumnInfo(name = "patient_experience_admin_context")
     val patientExperienceAdminContext: String? = null,
+    /** Room leftover. Not exported. */
     @ColumnInfo(name = "patient_experience_instrument_version")
     val patientExperienceInstrumentVersion: String? = null,
+    /** Room leftover. Not exported. */
     @ColumnInfo(name = "patient_experience_administered_at_epoch_ms")
     val patientExperienceAdministeredAtEpochMs: Long? = null
 ) {

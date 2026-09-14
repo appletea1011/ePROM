@@ -13,8 +13,12 @@ Room **17**. v16에서 올라온 기존 행의 활성화·온보딩·DND 최초�
   - `dnd_start_minute_of_day` INTEGER 0..1439 (기본 1380 = 23:00)
   - `dnd_end_minute_of_day` INTEGER 0..1439 (기본 420 = 07:00)
   - `is_preop_only` INTEGER (0/1) — 예전 수술 전 전용 임시 레코드. 신규 등록은 사용하지 않음
-  - `staff_note` TEXT — 연구진 전용 메모
+  - `staff_note` TEXT — 연구진 특이사항. ANALYSIS `patients` / JSON에 내보냄. 환자경험 자유기술과 별개. 환자 화면에는 보이지 않음
+  - `patient_experience_comment` TEXT — 환자경험 자유기술. ANALYSIS에 내보냄
+  - `patient_experience_completion_status` / `patient_experience_admin_context` 등 — Room 잔여. 보내기 없음
   - `is_withdrawn` INTEGER (0/1) — 중도 탈락. 수술 종료 입력 대기 목록에서 제외
+  - `onboarding_assistance_level` INTEGER 0–4 — 수집·보내기 대상. 4는 활성화 차단
+  - `additional_instruction_count` / `onboarding_duration_sec` INTEGER — Room 잔여. 신규 저장·보내기 없음
 
 - `assessments`
   - `assessment_id` TEXT PK
@@ -97,4 +101,4 @@ Room **17**. v16에서 올라온 기존 행의 활성화·온보딩·DND 최초�
   - `prev_dnd_enabled` / `new_dnd_enabled` INTEGER nullable
   - `event_kind` TEXT nullable (`initial` | `change`)
 
-- `follow_up_events`, `routine_visits`, `unscheduled_support_events`, `technical_events` — feasibility 운영 로그. `study_id`만 쓰고 등록번호를 복제하지 않습니다. 스키마 JSON: `app/schemas/com.example.postopeprom.data.local.AppDatabase/17.json`.
+- `follow_up_events`, `routine_visits`, `unscheduled_support_events`, `technical_events` — Room에 남는 feasibility 운영 로그. `study_id`만 쓰고 등록번호를 복제하지 않습니다. 보내기는 `follow_up`만 JSON에 넣고, 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. 스키마 JSON: `app/schemas/com.example.postopeprom.data.local.AppDatabase/17.json`.

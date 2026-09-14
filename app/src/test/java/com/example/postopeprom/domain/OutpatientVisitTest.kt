@@ -28,25 +28,15 @@ class OutpatientVisitTest {
     }
 
     @Test
-    fun satisfactionIsSevenPoint() {
+    fun satisfactionIsZeroToTenNrs() {
         assertFalse(PainControlSatisfaction.isValid(null))
-        assertFalse(PainControlSatisfaction.isValid(0))
-        assertFalse(PainControlSatisfaction.isValid(8))
-        assertTrue(PainControlSatisfaction.isValid(1))
-        assertTrue(PainControlSatisfaction.isValid(7))
-        assertEquals(
-            listOf(
-                "매우 불만족",
-                "불만족",
-                "다소 불만족",
-                "보통",
-                "다소 만족",
-                "만족",
-                "매우 만족"
-            ),
-            PainControlSatisfaction.labelsKo
-        )
-        assertEquals("보통", PainControlSatisfaction.labelKo(4))
+        assertFalse(PainControlSatisfaction.isValid(-1))
+        assertFalse(PainControlSatisfaction.isValid(11))
+        assertTrue(PainControlSatisfaction.isValid(0))
+        assertTrue(PainControlSatisfaction.isValid(10))
+        assertEquals("전혀 만족하지 않음", PainControlSatisfaction.LABEL_0)
+        assertEquals("매우 만족", PainControlSatisfaction.LABEL_10)
+        assertEquals("pain_control_satisfaction_0_10", PainControlSatisfaction.COLUMN)
     }
 
     @Test
@@ -117,7 +107,7 @@ class OutpatientVisitTest {
         assertEquals(OutpatientFormIncomplete.PAGE_LIKERT_FIRST, OutpatientFormIncomplete.likertPage(0))
         assertEquals(OutpatientFormIncomplete.PAGE_LIKERT_FIRST + 1, OutpatientFormIncomplete.likertPage(4))
         assertEquals(OutpatientFormIncomplete.PAGE_LIKERT_FIRST + 1, OutpatientFormIncomplete.likertPage(5))
-        assertEquals(11, OutpatientFormIncomplete.TOTAL_PAGES)
+        assertEquals(10, OutpatientFormIncomplete.TOTAL_PAGES)
         assertEquals(26, OutpatientFormIncomplete.REQUIRED_COUNT)
     }
 }

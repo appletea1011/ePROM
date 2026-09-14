@@ -7,6 +7,7 @@ import com.example.postopeprom.data.model.AssessmentStatus
 import com.example.postopeprom.domain.DigitalSelfEfficacy
 import com.example.postopeprom.domain.MissingReason
 import com.example.postopeprom.domain.OutpatientUsability
+import com.example.postopeprom.domain.PainControlSatisfaction
 import com.example.postopeprom.domain.PatientExperienceExtra
 import com.example.postopeprom.domain.TimepointEvaluator
 
@@ -80,7 +81,7 @@ data class ExportColumnDoc(
 )
 
 object ExportSchema {
-    const val VERSION = 7
+    const val VERSION = 12
 
     val qor15ItemColumns: List<String> = listOf(
         "qor15_breathing",
@@ -113,8 +114,6 @@ object ExportSchema {
         "activation_failure_other_text",
         DigitalSelfEfficacy.COLUMN,
         "onboarding_assistance_level",
-        "additional_instruction_count",
-        "onboarding_duration_sec",
         "discharge_datetime",
         "dnd_initial_enabled",
         "is_withdrawn",
@@ -122,9 +121,8 @@ object ExportSchema {
         "withdrawn_at",
         "exit_survey_refused"
     ) + usabilityColumns + listOf(
-        PatientExperienceExtra.COMMENT_COLUMN,
-        "patient_experience_completion_status",
-        "patient_experience_admin_context"
+        "staff_note",
+        PatientExperienceExtra.COMMENT_COLUMN
     )
 
     val assessmentHeader: List<String> = listOf(
@@ -141,7 +139,7 @@ object ExportSchema {
         "selected_alarm_at",
         "alarm_shown_count",
         "alarm_suppressed_dnd_count",
-        "dnd_unalerted_opportunity",
+        "full_window_dnd_no_alert",
         "pain_rest",
         "pain_movement",
         "nausea",
@@ -161,7 +159,7 @@ object ExportSchema {
         "age_years",
         "sex",
         "administered_on",
-        "pain_control_satisfaction_7",
+        PainControlSatisfaction.COLUMN,
         "qor15_total"
     ) + qor15ItemColumns + usabilityColumns
 
@@ -210,8 +208,6 @@ object ExportSchema {
         ExportColumnDoc("patients", "activation_failure_other_text", "병동", "문자열", "other일 때만 선택 입력."),
         ExportColumnDoc("patients", DigitalSelfEfficacy.COLUMN, "병동", "1–5", DigitalSelfEfficacy.QUESTION),
         ExportColumnDoc("patients", "onboarding_assistance_level", "병동", "0–4", "연구자 온보딩 도움 수준. 4는 활성화 차단."),
-        ExportColumnDoc("patients", "additional_instruction_count", "병동", "정수", "추가 설명 횟수."),
-        ExportColumnDoc("patients", "onboarding_duration_sec", "병동", "초", "온보딩 시간."),
         ExportColumnDoc("patients", "discharge_datetime", "병동", "시각", "실제 퇴원 시각. ePROM 중단 실패가 아님."),
         ExportColumnDoc("patients", "dnd_initial_enabled", "병동", "0/1", "최초 DND 설정. 기존 불완전 이력은 빈 칸."),
         ExportColumnDoc("patients", "is_withdrawn", "병동", "0/1", "연구 중단 여부."),
@@ -236,18 +232,17 @@ object ExportSchema {
     } + listOf(
         ExportColumnDoc(
             "patients",
+            "staff_note",
+            "병동",
+            "문자열",
+            "연결된 환자 탭의 연구진 특이사항. 환자 화면에는 보이지 않음."
+        ),
+        ExportColumnDoc(
+            "patients",
             PatientExperienceExtra.COMMENT_COLUMN,
             "병동",
             "문자열",
             "환자경험 전용 자유기술."
-        ),
-        ExportColumnDoc("patients", "patient_experience_completion_status", "병동", "코드", "completed | not_completed."),
-        ExportColumnDoc(
-            "patients",
-            "patient_experience_admin_context",
-            "병동",
-            "코드",
-            "planned_completion | discontinuation."
         ),
         ExportColumnDoc("assessments", "study_id", "병동", "문자열", "patients.study_id와 조인."),
         ExportColumnDoc("assessments", "timepoint", "병동", "코드", "preop | 4h | 8h | … | 72h. QoR-15K는 preop·24h·48h·72h."),
@@ -271,7 +266,7 @@ object ExportSchema {
             "opened_at",
             "병동",
             "시각",
-            "해당 설문 인스턴스를 연 시각. 초안만 열고 미제출이어도 남을 수 있습니다."
+            "환자가 해당 시점 PROM 화면을 연 시각. 입력 창 시작이 아님. 알람 전체화면만 뜬 것은 넣지 않음. 초안만 열고 미제출이어도 남을 수 있음."
         ),
         ExportColumnDoc("assessments", "first_response_at", "병동", "시각", "첫 응답 시각. 이후 수정으로 덮지 않음."),
         ExportColumnDoc("assessments", "submitted_at", "병동", "시각", "제출 확정 시각."),
@@ -300,10 +295,10 @@ object ExportSchema {
         ),
         ExportColumnDoc(
             "assessments",
-            "dnd_unalerted_opportunity",
+            "full_window_dnd_no_alert",
             "병동",
             "0/1",
-            "창 전체가 당시 DND로 덮이고 posted/shown=0일 때만 1."
+            "입력 창 전체가 당시 방해금지(DND)로 덮여 알람이 한 번도 표시되지 않으면 1."
         ),
         ExportColumnDoc("assessments", "pain_rest", "병동", "0–10", "안정 시 통증. 미제출·초안 제외 행은 빈 칸."),
         ExportColumnDoc("assessments", "pain_movement", "병동", "0–10", "움직임 시 통증."),
@@ -336,7 +331,13 @@ object ExportSchema {
         ExportColumnDoc("outpatient_visits", "age_years", "외래", "정수", "외래 방문 시 입력한 나이."),
         ExportColumnDoc("outpatient_visits", "sex", "외래", "코드", "M | F."),
         ExportColumnDoc("outpatient_visits", "administered_on", "외래", "날짜", "외래 설문 시행일(yyyy-MM-dd)."),
-        ExportColumnDoc("outpatient_visits", "pain_control_satisfaction_7", "외래", "1–7", "수술 후 통증 조절 만족도."),
+        ExportColumnDoc(
+            "outpatient_visits",
+            PainControlSatisfaction.COLUMN,
+            "외래",
+            "0–10",
+            "수술 후 통증 조절 만족도(NRS). 0=전혀 만족하지 않음, 10=매우 만족."
+        ),
         ExportColumnDoc(
             "outpatient_visits",
             "qor15_total",
@@ -365,16 +366,18 @@ object ExportSchema {
 
         LLM에 넣을 때
         1) 이 README
-        2) JSON 한 개 (환자 객체 1회 + assessments[])
-        3) 질문이 알람·DND·방문·지원·기술사건일 때만 해당 이벤트 CSV
-        patients.csv / assessments.csv / outpatient_visits.csv 는 같은 내용의 표입니다.
+        2) JSON 한 개 (환자 객체 1회 + assessments[] + 이벤트 배열)
+        3) 표가 필요하면 patients.csv / assessments.csv / outpatient_visits.csv
+        알람·DND·추적 종료는 JSON 안에 있습니다. 별도 이벤트 CSV는 만들지 않습니다.
+        정기 방문·비정기 지원·기술 사건은 보내지 않습니다.
         RESTRICTED_LINKAGE 와 등록번호는 넣지 마세요.
 
         키
         - 병동 환자: study_id
         - 병동 시점: study_id + timepoint
         - 외래: visit_id (환자 객체에 넣지 않음. study_id 없음)
-        - 환자 불변 값(활성화·온보딩·퇴원·중단·환자경험)은 patients / JSON 환자 객체에만 있습니다.
+        - 환자 불변 값(활성화·온보딩·퇴원·중단·연구진 특이사항·환자경험 메모)은 patients / JSON 환자 객체에만 있습니다.
+        - staff_note 는 연결된 환자 탭의 연구진 특이사항. patient_experience_comment 는 환자경험 자유기술. 완료상태·시행맥락 칸은 없습니다.
 
         이 파일은 보낸 태블릿 한 대의 스냅샷입니다. 병동 기기와 외래 기기가 다르면 visit_id 로 study_id 를 알 수 없습니다.
         저장소 해석본: docs/analysis_guide.md . 열 사전: data_dictionary.csv . 파일 지도: file_map.csv .
@@ -385,7 +388,7 @@ object ExportSchema {
         - is_withdrawn 은 환자 플래그입니다. 이미 제출한 시점은 completed 로 남습니다.
 
         DND
-        - 제외 플래그는 dnd_unalerted_opportunity (창 전체 DND + posted/shown=0) 만 씁니다.
+        - 제외 플래그는 full_window_dnd_no_alert (창 전체 DND + 표시된 알람 0) 만 씁니다.
         - missing_reason 에 quiet_hours 는 없습니다.
 
         작성 시간

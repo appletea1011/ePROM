@@ -4,24 +4,24 @@
 
 데이터 보내기는 **두 개의 독립 동작**입니다. 둘 다 공용 Downloads에 저장합니다.
 
-1. **ANALYSIS** — 가명 `study_id`만 참가자 키. LLM용 JSON, 분할 CSV, 이벤트 CSV, README, companion manifest.
+1. **ANALYSIS** — 가명 `study_id`만 참가자 키. LLM용 JSON, 표 3개 CSV, README.
 2. **RESTRICTED_LINKAGE** — `study_id` + `patient_registration_number` 최소 매핑만. PROM/outcome/event 없음.
 
 - JSON: `study_id` 단위 중첩. LLM 분석의 원본.
 - CSV: `patients` (1행/환자) + `assessments` (1행/시점) + `outpatient_visits` (1행/방문). wide 84열은 없습니다.
-- 이벤트 CSV: `notification_events`, `dnd_history`, `follow_up`, `routine_visits`, `unscheduled_support`, `technical_events`, `provenance`
+- 이벤트는 JSON 배열로만 넣습니다. 태블릿은 이벤트 CSV를 쓰지 않습니다.
 - SHA-256은 파일 생성 **후** companion manifest에만 넣습니다.
 - 컬럼 사전: 코드의 `AnalysisCatalog` / `ExportSchema.columns`와 동일. 생성 파일: `docs/sample_clinical_export/data_dictionary.csv`, `file_map.csv`.
 
-`export_version`: **7**. 분석 파일에는 `patient_registration_number`가 없습니다.
+`export_version`: **12**. 분석 파일에는 `patient_registration_number`가 없습니다. 태블릿 ANALYSIS는 README + JSON + 표 3개만 씁니다. 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. `additional_instruction_count`·`onboarding_duration_sec`·`patient_experience_completion_status`·`patient_experience_admin_context`는 Room에만 남고 보내지 않습니다. `staff_note`는 `patient_experience_comment` 왼쪽 칸입니다.
 
-Primary DND exclusion 컬럼 `dnd_unalerted_opportunity`는 **창 전체가 당시 effective DND로 덮이고 posted/shown alert가 0**일 때만 참입니다. `quiet_hours`(창의 50% 겹침)는 신규 부여하지 않고 내보내기에도 넣지 않습니다.
+Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당시 effective DND로 덮이고 표시된 알람이 0**일 때만 참입니다. `quiet_hours`(창의 50% 겹침)는 신규 부여하지 않고 내보내기에도 넣지 않습니다.
 
 ## LLM에 넣을 파일
 
 1. `*_README.md`
 2. `*_ANALYSIS_*.json`
-3. 질문이 알람·DND·방문·지원·기술사건일 때만 해당 이벤트 CSV
+3. 표가 필요하면 같은 시각의 patients / assessments / outpatient_visits CSV
 
 `RESTRICTED_LINKAGE`는 넣지 않습니다.
 
@@ -52,7 +52,7 @@ Primary DND exclusion 컬럼 `dnd_unalerted_opportunity`는 **창 전체가 당�
 예전 `quiet_hours` / `asleep` 는 빈 칸으로 내보냅니다.
 
 ## 작성 시간
-- `opened_at` — 설문을 연 시각 (PROM 폼 시각과 feasibility 연 시각을 하나로 합침)
+- `opened_at` — 환자가 해당 시점 PROM 화면을 연 시각. 입력 창 시작이 아님. 알람 전체화면만 뜬 것은 넣지 않음.
 - `first_response_at` — 첫 응답. 이후 수정으로 덮지 않음
 - `submitted_at` — 제출 확정
 - `active_fill_sec` — 입력이 이어진 동안만 센 초
@@ -80,8 +80,8 @@ Primary DND exclusion 컬럼 `dnd_unalerted_opportunity`는 **창 전체가 당�
 ## JSON
 ```json
 {
-  "export_version": 7,
-  "app_version": "1.76",
+  "export_version": 12,
+  "app_version": "1.82",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-14T09:00:00+09:00",
   "device_label": "패드3",
@@ -90,9 +90,11 @@ Primary DND exclusion 컬럼 `dnd_unalerted_opportunity`는 **창 전체가 당�
       "study_id": "Welpass-001",
       "group_name": "Welpass",
       "t0_activation_status": "activated",
+      "staff_note": null,
+      "patient_experience_comment": null,
       "assessments": [
         { "timepoint": "preop", "status": "completed", "prom": { "qor15": { "total": 140 } } },
-        { "timepoint": "4h", "status": "completed", "alarm": { "shown_count": 1 }, "dnd_unalerted_opportunity": false }
+        { "timepoint": "4h", "status": "completed", "alarm": { "shown_count": 1 }, "full_window_dnd_no_alert": false }
       ]
     }
   ],
@@ -101,10 +103,7 @@ Primary DND exclusion 컬럼 `dnd_unalerted_opportunity`는 **창 전체가 당�
   ],
   "notification_events": [],
   "dnd_policy_history": [],
-  "follow_up_events": [],
-  "routine_visits": [],
-  "unscheduled_support": [],
-  "technical_events": []
+  "follow_up_events": []
 }
 ```
 

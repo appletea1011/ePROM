@@ -9,12 +9,13 @@ object OutpatientExport {
 }
 
 /**
- * 수술 후 통증 조절 만족도. 요청대로 7점 Likert.
- * 1 = 매우 불만족, 7 = 매우 만족.
+ * 수술 후 통증 조절 만족도. 0–10 NRS.
+ * 0 = 전혀 만족하지 않음, 10 = 매우 만족.
  */
 object PainControlSatisfaction {
-    const val MIN = 1
-    const val MAX = 7
+    const val MIN = 0
+    const val MAX = 10
+    const val COLUMN = "pain_control_satisfaction_0_10"
 
     const val QUESTION =
         "수술 후 통증 조절에 얼마나 만족하셨습니까?"
@@ -22,18 +23,8 @@ object PainControlSatisfaction {
     const val HINT =
         "지난 24시간이 아니라, 이번 수술 이후 통증 조절 전반을 기준으로 고르세요."
 
-    val labelsKo: List<String> = listOf(
-        "매우 불만족",
-        "불만족",
-        "다소 불만족",
-        "보통",
-        "다소 만족",
-        "만족",
-        "매우 만족"
-    )
-
-    fun labelKo(score: Int): String? =
-        labelsKo.getOrNull(score - MIN)
+    const val LABEL_0 = "전혀 만족하지 않음"
+    const val LABEL_10 = "매우 만족"
 
     fun isValid(score: Int?): Boolean =
         score != null && score in MIN..MAX
@@ -73,8 +64,8 @@ object OutpatientFormIncomplete {
     const val ID_PAIN_SATISFACTION = "painSatisfaction"
     val QOR_PAGES: Int = PatientSurveyPaging.qorPageCount()
     val PAGE_SATISFACTION: Int = QOR_PAGES
-    val PAGE_BURDEN: Int = QOR_PAGES + 1
-    val PAGE_LIKERT_FIRST: Int = QOR_PAGES + 2
+    val PAGE_BURDEN: Int = QOR_PAGES
+    val PAGE_LIKERT_FIRST: Int = QOR_PAGES + 1
     val TOTAL_PAGES: Int = PAGE_LIKERT_FIRST + OutpatientUsability.likertPageCount()
     const val REQUIRED_COUNT = 26
 

@@ -39,4 +39,7 @@ interface SessionDao {
 
     @Query("SELECT * FROM notification_policy_history ORDER BY changed_at_epoch_ms ASC")
     suspend fun listAllPolicyHistory(): List<NotificationPolicyHistoryEntity>
+
+    @Query("DELETE FROM notification_policy_history WHERE study_id = :studyId")
+    suspend fun deletePolicyHistoryForStudy(studyId: String)
 }

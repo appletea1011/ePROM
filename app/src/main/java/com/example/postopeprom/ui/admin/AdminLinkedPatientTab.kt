@@ -62,9 +62,6 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
     var editSurgeryTime by remember { mutableStateOf("") }
     var showEditSurgeryDatePicker by remember { mutableStateOf(false) }
     var staffNote by remember { mutableStateOf("") }
-    var dischargeDate by remember { mutableStateOf("") }
-    var dischargeTime by remember { mutableStateOf("") }
-    var showDischargeDatePicker by remember { mutableStateOf(false) }
     var reviewAssessmentId by remember { mutableStateOf<String?>(null) }
     var reviewLoading by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf<SubmittedPromReview?>(null) }
@@ -94,8 +91,7 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
         summary?.dndStartMinute,
         summary?.dndEndMinute,
         summary?.dndEnabled,
-        summary?.staffNote,
-        summary?.dischargeDatetimeEpochMs
+        summary?.staffNote
     ) {
         val cur = summary
         if (cur == null) {
@@ -107,12 +103,6 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
         editSurgeryDate = SurgeryEndDateTime.epochMillisToLocalDateString(cur.surgeryEndEpochMs)
         editSurgeryTime = SurgeryEndDateTime.epochMillisToLocalHhmm(cur.surgeryEndEpochMs)
         staffNote = cur.staffNote
-        dischargeDate = cur.dischargeDatetimeEpochMs?.let {
-            SurgeryEndDateTime.epochMillisToLocalDateString(it)
-        }.orEmpty()
-        dischargeTime = cur.dischargeDatetimeEpochMs?.let {
-            SurgeryEndDateTime.epochMillisToLocalHhmm(it)
-        }.orEmpty()
     }
 
     if (showDeactivateConfirm && summary != null) {
@@ -153,34 +143,6 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                 reviewLoading = false
             }
         )
-    }
-
-    if (showDischargeDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = UtcDatePickerMillis.fromIsoDate(dischargeDate)
-                ?: UtcDatePickerMillis.fromIsoDate(editSurgeryDate),
-            yearRange = UtcDatePickerMillis.YEAR_RANGE
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDischargeDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            UtcDatePickerMillis.toIsoDate(millis)?.let { iso ->
-                                dischargeDate = iso
-                            }
-                        }
-                        showDischargeDatePicker = false
-                    }
-                ) { Text("선택") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDischargeDatePicker = false }) { Text("취소") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
     }
 
     if (showEditSurgeryDatePicker) {
@@ -317,44 +279,19 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                 enabled = !touring,
                 onClick = { vm.updateSurgeryEndFromAdmin(editSurgeryDate, editSurgeryTime) }
             )
-            Text("실제 퇴원 시각", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "퇴원 시각은 관찰 종료일 수 있으며 ePROM 중단 실패가 아닙니다. 기존 시점 행은 삭제하지 않습니다.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Box {
-                OutlinedTextField(
-                    value = dischargeDate,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("퇴원 날짜") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .then(
-                            if (touring) Modifier else Modifier.clickable {
-                                showDischargeDatePicker = true
-                            }
-                        )
-                )
-            }
-            SurgeryEndTenMinuteTimePicker(
-                timeHhMm = dischargeTime,
-                onTimeChange = { dischargeTime = it }
+            Text("연구진 특이사항", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = staffNote,
+                onValueChange = { staffNote = it },
+                label = { Text("특이사항") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                enabled = !touring
             )
             PrimaryBlueButton(
-                text = "퇴원 시각 저장",
+                text = "특이사항 저장",
                 enabled = !touring,
-                onClick = {
-                    val epoch = SurgeryEndDateTime.parseEpochMillis(dischargeDate, dischargeTime)
-                    if (epoch != null) {
-                        vm.recordDischargeFromAdmin(summary.studyId, epoch)
-                    }
-                }
+                onClick = { vm.saveStaffNote(staffNote) }
             )
             AdminFeasibilityLogSection(
                 studyId = summary.studyId,
@@ -405,20 +342,6 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                         enabled = linkedDndEnabled
                     )
                 }
-            )
-            Text("연구진 메모", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
-                value = staffNote,
-                onValueChange = { staffNote = it },
-                label = { Text("메모") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 3,
-                enabled = !touring
-            )
-            PrimaryBlueButton(
-                text = "메모 저장",
-                enabled = !touring,
-                onClick = { vm.saveStaffNote(staffNote) }
             )
             Spacer(modifier = Modifier.height(4.dp))
             OutlinedButton(

@@ -1,10 +1,10 @@
-﻿study_id,group_name,surgery_end_at,t0_activation_status,t0_activation_datetime,activation_failure_reason,activation_failure_other_text,digital_self_efficacy_1to5,onboarding_assistance_level,additional_instruction_count,onboarding_duration_sec,discharge_datetime,dnd_initial_enabled,is_withdrawn,withdrawal_reason,withdrawn_at,exit_survey_refused,usability_global_burden_0_10,usability_learn_app_5,usability_complete_alone_5,usability_understand_alarm_5,usability_alarm_method_5,usability_survey_count_5,usability_survey_length_5,usability_night_sleep_5,usability_overall_satisfaction_5,usability_future_use_5,patient_experience_comment,patient_experience_completion_status,patient_experience_admin_context
-Maxigesic-801,Maxigesic,2026-09-01T10:30:00+09:00,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
-Maxigesic-802,Maxigesic,2026-09-01T08:00:00+09:00,,,,,,,,,,1,1,discharge,2026-09-01T18:00:00+09:00,0,2,5,5,5,5,5,5,5,5,5,,completed,discontinuation
-Maxigesic-803,Maxigesic,,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
-Maxigesic-804,Maxigesic,2026-09-01T13:00:00+09:00,,,,,,,,,,0,0,,,,,,,,,,,,,,,,
-Welpass-801,Welpass,2026-09-01T09:00:00+09:00,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
-Welpass-802,Welpass,2026-09-01T22:00:00+09:00,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
-Welpass-803,Welpass,2026-09-01T11:00:00+09:00,,,,,,,,,,1,1,patient_request,2026-09-01T17:00:00+09:00,1,,,,,,,,,,,,not_completed,discontinuation
-Welpass-804,Welpass,,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
-Welpass-805,Welpass,2026-09-01T07:30:00+09:00,,,,,,,,,,0,0,,,,,,,,,,,,,,,,
+﻿study_id,group_name,surgery_end_at,t0_activation_status,t0_activation_datetime,activation_failure_reason,activation_failure_other_text,digital_self_efficacy_1to5,onboarding_assistance_level,discharge_datetime,dnd_initial_enabled,is_withdrawn,withdrawal_reason,withdrawn_at,exit_survey_refused,usability_global_burden_0_10,usability_learn_app_5,usability_complete_alone_5,usability_understand_alarm_5,usability_alarm_method_5,usability_survey_count_5,usability_survey_length_5,usability_night_sleep_5,usability_overall_satisfaction_5,usability_future_use_5,staff_note,patient_experience_comment
+Maxigesic-801,Maxigesic,2026-09-01T10:30:00+09:00,activated,2026-09-01T10:45:00+09:00,,,3,1,,1,0,,,,,,,,,,,,,,8h 환자가 이번만 거부. 이후 시점 재개.,
+Maxigesic-802,Maxigesic,2026-09-01T08:00:00+09:00,activated,2026-09-01T08:15:00+09:00,,,5,0,2026-09-01T18:00:00+09:00,1,1,discharge,2026-09-01T18:00:00+09:00,0,2,5,5,5,4,5,5,4,5,5,,당일 퇴원. 태블릿 반납 전에 사용성 설문까지 마침.
+Maxigesic-803,Maxigesic,,,,,,5,0,,1,0,,,,,,,,,,,,,,,
+Maxigesic-804,Maxigesic,2026-09-01T13:00:00+09:00,activated,2026-09-01T13:15:00+09:00,,,3,1,,0,0,,,,,,,,,,,,,,16h CT 검사실. 20h 병동 이동 후 미작성. 방해금지는 끔.,
+Welpass-801,Welpass,2026-09-01T09:00:00+09:00,activated,2026-09-01T09:15:00+09:00,,,4,0,,1,0,,,,,,,,,,,,,,72h까지 완료. 9/10 외래 QoR.,병동에서 혼자 잘 썼다고 함. 야간 알람은 한 번 껐다가 다시 켰음.
+Welpass-802,Welpass,2026-09-01T22:00:00+09:00,activated,2026-09-01T22:15:00+09:00,,,2,2,,1,0,,,,,,,,,,,,,,야간 수술. 4h·8h 창이 DND(23–07)와 겹쳐 미제출.,
+Welpass-803,Welpass,2026-09-01T11:00:00+09:00,activated,2026-09-01T11:15:00+09:00,,,2,3,,1,1,patient_request,2026-09-01T17:00:00+09:00,1,,,,,,,,,,,오심·통증으로 연구 중단 요청. 종료설문 거부.,
+Welpass-804,Welpass,,,,,,,,,1,0,,,,,,,,,,,,,,,
+Welpass-805,Welpass,2026-09-01T07:30:00+09:00,activated,2026-09-01T07:45:00+09:00,,,3,2,,0,0,,,,,,,,,,,,,,고증상. 72h는 초안만 남고 제출 못 함.,

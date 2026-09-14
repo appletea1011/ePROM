@@ -1,13 +1,22 @@
 package com.example.postopeprom.ui.staff
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.postopeprom.domain.ExitSurveyIncomplete
@@ -24,8 +34,11 @@ import com.example.postopeprom.domain.IncompletePromItem
 import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
 import com.example.postopeprom.domain.StudyDiscontinuationReason
+import com.example.postopeprom.domain.SurgeryEndDateTime
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.UiState
+import com.example.postopeprom.ui.UtcDatePickerMillis
+import com.example.postopeprom.ui.admin.SurgeryEndTenMinuteTimePicker
 import com.example.postopeprom.ui.components.DeclineThisSurveyOutlineButton
 import com.example.postopeprom.ui.components.EmphasizedSubmitButton
 import com.example.postopeprom.ui.components.HospitalElevatedCard
@@ -34,7 +47,6 @@ import com.example.postopeprom.ui.components.PrimaryBlueButton
 import com.example.postopeprom.ui.components.QuestionnairePageProgress
 import com.example.postopeprom.ui.components.SecondaryOutlineButton
 import com.example.postopeprom.ui.components.SelectableChoiceRow
-import com.example.postopeprom.ui.layout.PromFormLayout
 import com.example.postopeprom.ui.patient.InspectUsabilityPreview
 
 private enum class DiscontinueStep {
@@ -43,6 +55,7 @@ private enum class DiscontinueStep {
     Confirm
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudyDiscontinueFlowScreen(
     vm: MainViewModel,
@@ -57,17 +70,19 @@ fun StudyDiscontinueFlowScreen(
     var incompleteDialogItems by remember { mutableStateOf<List<IncompletePromItem>>(emptyList()) }
     var showIncompleteHighlight by remember { mutableStateOf(false) }
     var pxComment by remember { mutableStateOf("") }
+    var dischargeDate by remember { mutableStateOf(SurgeryEndDateTime.todayIso()) }
+    var dischargeTime by remember { mutableStateOf(SurgeryEndDateTime.nowDefaultHhmm()) }
+    var showDischargeDatePicker by remember { mutableStateOf(false) }
     val lockedId = uiState.lockedStudyId
     val registration = uiState.adminPatientSummary?.patientRegistrationNumber
         ?.takeIf { it.isNotBlank() }
         ?: uiState.patientLoggedInRegistrationNumber
     val fillingSurvey = step == DiscontinueStep.Survey && !surveyRefused
-    val lockOuterScroll = PromFormLayout.lockOuterScroll(
-        hostIsSurveyStep = step == DiscontinueStep.Survey,
-        fillingSurvey = fillingSurvey
-    )
+    val focusManager = LocalFocusManager.current
+    val stepScroll = rememberScrollState()
 
     fun incompleteItems(): List<IncompletePromItem> = ExitSurveyIncomplete.all(usability)
+    val dischargeEpochMs = SurgeryEndDateTime.parseEpochMillis(dischargeDate, dischargeTime)
 
     LaunchedEffect(Unit) {
         vm.refreshAdminPatientSummary()
@@ -77,7 +92,7 @@ fun StudyDiscontinueFlowScreen(
         title = "SNUBH ePROM",
         subtitle = "연구 중단",
         onBackToHub = if (fillingSurvey) null else onBackToHub,
-        fillBody = lockOuterScroll,
+        fillBody = true,
         message = uiState.message,
         messageIsError = staffMessageLooksLikeError(uiState.message)
     ) {
@@ -89,20 +104,35 @@ fun StudyDiscontinueFlowScreen(
                 )
             }
             step == DiscontinueStep.Reason -> {
-                ReasonStep(
-                    studyId = lockedId,
-                    registration = registration,
-                    reason = reason,
-                    onReason = { reason = it },
-                    onNext = {
-                        if (reason == null) {
-                            return@ReasonStep
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(stepScroll)
+                ) {
+                    ReasonStep(
+                        studyId = lockedId,
+                        registration = registration,
+                        reason = reason,
+                        onReason = { reason = it },
+                        dischargeDate = dischargeDate,
+                        dischargeTime = dischargeTime,
+                        onDischargeDateClick = { showDischargeDatePicker = true },
+                        onDischargeTimeChange = { dischargeTime = it },
+                        onNext = {
+                            if (reason == null) {
+                                return@ReasonStep
+                            }
+                            if (reason == StudyDiscontinuationReason.Discharge && dischargeEpochMs == null) {
+                                return@ReasonStep
+                            }
+                            focusManager.clearFocus(force = true)
+                            surveyRefused = false
+                            surveyPage = 0
+                            step = DiscontinueStep.Survey
                         }
-                        surveyRefused = false
-                        surveyPage = 0
-                        step = DiscontinueStep.Survey
-                    }
-                )
+                    )
+                }
             }
             step == DiscontinueStep.Survey -> {
                 SurveyStep(
@@ -115,9 +145,13 @@ fun StudyDiscontinueFlowScreen(
                     } else {
                         emptySet()
                     },
-                    fillHeight = lockOuterScroll,
-                    onBack = { step = DiscontinueStep.Reason },
+                    fillHeight = true,
+                    onBack = {
+                        focusManager.clearFocus(force = true)
+                        step = DiscontinueStep.Reason
+                    },
                     onRefuse = {
+                        focusManager.clearFocus(force = true)
                         surveyRefused = true
                         usability = OutpatientUsabilityAnswers.EMPTY
                         step = DiscontinueStep.Confirm
@@ -133,6 +167,7 @@ fun StudyDiscontinueFlowScreen(
                                 surveyPage += 1
                             } else {
                                 surveyRefused = false
+                                focusManager.clearFocus(force = true)
                                 step = DiscontinueStep.Confirm
                             }
                         }
@@ -140,6 +175,12 @@ fun StudyDiscontinueFlowScreen(
                 )
             }
             else -> {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(stepScroll)
+                ) {
                 ConfirmStep(
                     studyId = lockedId,
                     registration = registration,
@@ -147,7 +188,15 @@ fun StudyDiscontinueFlowScreen(
                     surveyRefused = surveyRefused,
                     pxComment = pxComment,
                     onPxComment = { pxComment = it },
-                    onBack = { step = DiscontinueStep.Survey },
+                    dischargeEpochMs = if (reason == StudyDiscontinuationReason.Discharge) {
+                        dischargeEpochMs
+                    } else {
+                        null
+                    },
+                    onBack = {
+                        focusManager.clearFocus(force = true)
+                        step = DiscontinueStep.Survey
+                    },
                     onConfirm = {
                         val selected = reason ?: return@ConfirmStep
                         vm.discontinueLockedStudy(
@@ -155,10 +204,16 @@ fun StudyDiscontinueFlowScreen(
                             exitSurveyRefused = surveyRefused,
                             usability = usability,
                             patientExperienceComment = pxComment,
+                            dischargeEpochMs = if (selected == StudyDiscontinuationReason.Discharge) {
+                                dischargeEpochMs
+                            } else {
+                                null
+                            },
                             onDone = onBackToHub
                         )
                     }
                 )
+                }
             }
         }
     }
@@ -169,6 +224,32 @@ fun StudyDiscontinueFlowScreen(
             onDismiss = { incompleteDialogItems = emptyList() }
         )
     }
+    if (showDischargeDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = UtcDatePickerMillis.fromIsoDate(dischargeDate),
+            yearRange = UtcDatePickerMillis.YEAR_RANGE
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDischargeDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            UtcDatePickerMillis.toIsoDate(millis)?.let { iso ->
+                                dischargeDate = iso
+                            }
+                        }
+                        showDischargeDatePicker = false
+                    }
+                ) { Text("선택") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDischargeDatePicker = false }) { Text("취소") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }
 
 @Composable
@@ -177,8 +258,14 @@ private fun ReasonStep(
     registration: String,
     reason: StudyDiscontinuationReason?,
     onReason: (StudyDiscontinuationReason) -> Unit,
+    dischargeDate: String,
+    dischargeTime: String,
+    onDischargeDateClick: () -> Unit,
+    onDischargeTimeChange: (String) -> Unit,
     onNext: () -> Unit
 ) {
+    val dischargeReady = reason != StudyDiscontinuationReason.Discharge ||
+        SurgeryEndDateTime.parseEpochMillis(dischargeDate, dischargeTime) != null
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -200,10 +287,37 @@ private fun ReasonStep(
                 onClick = { onReason(option) }
             )
         }
+        if (reason == StudyDiscontinuationReason.Discharge) {
+            Text("퇴원 시각", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "퇴원에 의한 중단이면 퇴원 날짜와 시각을 남깁니다. 이미 제출한 설문은 지우지 않습니다.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Box {
+                OutlinedTextField(
+                    value = dischargeDate,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("퇴원 날짜") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable(onClick = onDischargeDateClick)
+                )
+            }
+            SurgeryEndTenMinuteTimePicker(
+                timeHhMm = dischargeTime,
+                onTimeChange = onDischargeTimeChange
+            )
+        }
         PrimaryBlueButton(
             text = "다음 · 중단 설문",
             onClick = onNext,
-            enabled = reason != null,
+            enabled = reason != null && dischargeReady,
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -293,6 +407,7 @@ private fun ConfirmStep(
     surveyRefused: Boolean,
     pxComment: String,
     onPxComment: (String) -> Unit,
+    dischargeEpochMs: Long?,
     onBack: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -308,6 +423,14 @@ private fun ConfirmStep(
                     "사유  ${reason?.labelKo.orEmpty()}",
                     style = MaterialTheme.typography.bodyLarge
                 )
+                if (reason == StudyDiscontinuationReason.Discharge && dischargeEpochMs != null) {
+                    Text(
+                        "퇴원 시각  ${SurgeryEndDateTime.epochMillisToLocalDateString(dischargeEpochMs)} ${
+                            SurgeryEndDateTime.epochMillisToLocalHhmm(dischargeEpochMs)
+                        }",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
                 Text(
                     if (surveyRefused) "중단 설문  환자가 거부하여 시행하지 않음"
                     else "중단 설문  작성 완료",

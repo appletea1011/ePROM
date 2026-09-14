@@ -48,7 +48,7 @@ class StaffGuideTest {
         assertTrue(text.contains("해당없음"))
         assertTrue(text.contains("수술전 설문 시작"))
         assertTrue(text.contains("수술전 설문을 시행한 태블릿"))
-        assertTrue(text.contains("종료 시각 저장 후 이 환자에게 전달"))
+        assertTrue(text.contains("활성화하고 이 환자에게 전달"))
         assertTrue(text.contains("SNUBH ePROM"))
         assertTrue(text.contains("제출 확인과 방해금지"))
         assertTrue(text.contains("수술 종료 시각 변경"))

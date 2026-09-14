@@ -4,14 +4,11 @@ import com.example.postopeprom.data.local.entity.FollowUpEventEntity
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
-import com.example.postopeprom.data.local.entity.RoutineVisitEntity
-import com.example.postopeprom.data.local.entity.TechnicalEventEntity
-import com.example.postopeprom.data.local.entity.UnscheduledSupportEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.OutpatientUsability
+import com.example.postopeprom.domain.PainControlSatisfaction
 import com.example.postopeprom.domain.Qor15Scoring
-import com.example.postopeprom.domain.StudyProtocol
 import java.time.ZoneId
 
 /**
@@ -79,28 +76,13 @@ class JsonExporter(
                             field("activation_failure_other_text", patient.activationFailureOtherText)
                             field("digital_self_efficacy_1to5", patient.digitalSelfEfficacy1to5)
                             field("onboarding_assistance_level", patient.onboardingAssistanceLevel)
-                            field("additional_instruction_count", patient.additionalInstructionCount)
-                            field("onboarding_duration_sec", patient.onboardingDurationSec)
                             field("discharge_datetime", at(patient.dischargeDatetimeEpochMs).ifEmpty { null })
                             field("dnd_initial_enabled", patient.dndInitialEnabled)
-                            if (!patient.patientExperienceComment.isNullOrBlank() ||
-                                !patient.patientExperienceCompletionStatus.isNullOrBlank()
-                            ) {
-                                fieldObj("patient_experience") {
-                                    field("comment", patient.patientExperienceComment)
-                                    field("completion_status", patient.patientExperienceCompletionStatus)
-                                    field(
-                                        "noncompletion_reason",
-                                        patient.patientExperienceNoncompletionReason
-                                    )
-                                    field("administration_context", patient.patientExperienceAdminContext)
-                                    field(
-                                        "instrument_version",
-                                        patient.patientExperienceInstrumentVersion
-                                            ?: StudyProtocol.PATIENT_EXPERIENCE_INSTRUMENT_VERSION
-                                    )
-                                }
-                            }
+                            field("staff_note", patient.staffNote.takeIf { it.isNotBlank() })
+                            field(
+                                "patient_experience_comment",
+                                patient.patientExperienceComment?.takeIf { it.isNotBlank() }
+                            )
                             if (patient.isWithdrawn) {
                                 fieldObj("discontinuation") {
                                     field("reason", patient.withdrawalReasonCode)
@@ -156,15 +138,6 @@ class JsonExporter(
         fieldArr("follow_up_events") {
             side.followUps.sortedBy { it.eventDatetimeEpochMs }.forEach { writeFollowUp(it) }
         }
-        fieldArr("routine_visits") {
-            side.visits.sortedBy { it.visitDatetimeEpochMs }.forEach { writeVisit(it) }
-        }
-        fieldArr("unscheduled_support") {
-            side.supports.sortedBy { it.datetimeEpochMs }.forEach { writeSupport(it) }
-        }
-        fieldArr("technical_events") {
-            side.technical.sortedBy { it.eventDatetimeEpochMs }.forEach { writeTechnical(it) }
-        }
     }
 
     private fun JsonBuf.writeAssessment(row: ExportRow) {
@@ -186,7 +159,7 @@ class JsonExporter(
             field("submitted_at", at(row.response?.submittedAtEpochMs?.takeIf { it > 0L }).ifEmpty { null })
             field("active_fill_sec", row.activeFillSec)
             field("questionnaire_resume_count", a.questionnaireResumeCount)
-            field("dnd_unalerted_opportunity", row.dndUnalertedOpportunity)
+            field("full_window_dnd_no_alert", row.dndUnalertedOpportunity)
             if (row.assessment.targetHour != AppConstants.PREOP_BASELINE_TARGET_HOUR) {
                 fieldObj("alarm") {
                     field("selected_at", at(row.selectedAlarmEpochMs).ifEmpty { null })
@@ -285,50 +258,6 @@ class JsonExporter(
         }
     }
 
-    private fun JsonBuf.writeVisit(v: RoutineVisitEntity) {
-        itemObj {
-            field("visit_id", v.visitId)
-            field("study_id", v.studyId)
-            field("visit_at", at(v.visitDatetimeEpochMs).ifEmpty { null })
-            field("duration_sec", v.durationSec)
-            field("checklist_activities", v.checklistActivities)
-        }
-    }
-
-    private fun JsonBuf.writeSupport(e: UnscheduledSupportEntity) {
-        itemObj {
-            field("support_id", e.supportId)
-            field("study_id", e.studyId)
-            field("datetime", at(e.datetimeEpochMs).ifEmpty { null })
-            field("duration_sec", e.durationSec)
-            field("initiator", e.initiator)
-            field("type", e.type)
-            field("action", e.action)
-            field("resolved", e.resolved)
-            field("affected_assessment_id", e.affectedAssessmentId)
-            field("completed_in_window_after_restore", e.completedInWindowAfterRestore)
-            field("prompting_occurred", e.promptingOccurred)
-            field("prompting_protocol_deviation", e.promptingProtocolDeviation)
-        }
-    }
-
-    private fun JsonBuf.writeTechnical(e: TechnicalEventEntity) {
-        itemObj {
-            field("event_id", e.eventId)
-            field("study_id", e.studyId)
-            field("device_id", e.deviceId)
-            field("event_at", at(e.eventDatetimeEpochMs).ifEmpty { null })
-            field("affected_function", e.affectedFunction)
-            field("type", e.type)
-            field("resolved", e.resolved)
-            field("permanent_data_loss", e.permanentDataLoss)
-            field("primary_outcome_impact", e.primaryOutcomeImpact)
-            field("app_version", e.appVersion)
-            field("configuration_ref", e.configurationRef)
-            field("material_change", e.materialChange)
-        }
-    }
-
     private fun JsonBuf.writeOutpatientVisit(visit: OutpatientQorVisitEntity) {
         itemObj {
             val scores = visit.qor15Scores()
@@ -339,7 +268,7 @@ class JsonExporter(
             field("opened_at", at(visit.formOpenedAtEpochMs).ifEmpty { null })
             field("submitted_at", at(visit.submittedAtEpochMs).ifEmpty { null })
             field("active_fill_sec", FormTelemetry.activeFillSec(visit.activeFillMs))
-            field("pain_control_satisfaction_7", visit.painControlSatisfaction7)
+            field(PainControlSatisfaction.COLUMN, visit.painControlSatisfaction7)
             fieldObj("usability") {
                 val answers = visit.usabilityAnswers()
                 field("global_burden_0_10", answers.burden0to10)

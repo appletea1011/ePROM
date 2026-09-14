@@ -40,11 +40,10 @@ class T0ActivationTest {
 
     @Test
     fun onboarding_validation_bounds() {
-        assertNotNull(OnboardingAssistance.validate(null, 0, 0))
-        assertNotNull(OnboardingAssistance.validate(5, 0, 0))
-        assertNotNull(OnboardingAssistance.validate(0, -1, 0))
-        assertNotNull(OnboardingAssistance.validate(0, 0, -1))
-        assertNull(OnboardingAssistance.validate(4, 0, 0))
+        assertNotNull(OnboardingAssistance.validate(null))
+        assertNotNull(OnboardingAssistance.validate(5))
+        assertNull(OnboardingAssistance.validate(4))
+        assertNull(OnboardingAssistance.validate(0))
         assertTrue(OnboardingAssistanceLevel.blocksActivation(4))
         assertFalse(OnboardingAssistanceLevel.blocksActivation(3))
     }

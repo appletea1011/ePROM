@@ -1,12 +1,5 @@
-﻿file,package_kind,grain_ko,key_ko,join_ko,llm_attach
-patients.csv,ANALYSIS,병동 환자 1명,study_id,—,core
-assessments.csv,ANALYSIS,병동 시점 1개,study_id + timepoint,patients.study_id,core
-outpatient_visits.csv,ANALYSIS,외래 방문 1회,visit_id,없음 (병동 study_id와 붙이지 않음),core
-notification_events.csv,ANALYSIS,알람 생애주기 1건,event_id,"study_id, assessment_id",events
-dnd_history.csv,ANALYSIS,DND 정책 변경 1건,dnd_policy_event_id,study_id,events
-follow_up.csv,ANALYSIS,추적 종료 사건 1건,event_id,study_id,events
-routine_visits.csv,ANALYSIS,직원 정기 방문 1건,visit_id,study_id. outpatient_visits.visit_id 와 다른 키,events
-unscheduled_support.csv,ANALYSIS,비정기 지원 1건,support_id,study_id,events
-technical_events.csv,ANALYSIS,기술 사건 1건,event_id,study_id,events
-provenance.csv,ANALYSIS,보내기 1건,export_id,—,events
-restricted_linkage.csv,RESTRICTED_LINKAGE,병동 등록 환자 1명,study_id + patient_registration_number,patients.study_id. 분석 프롬프트에 넣지 않음,never
+﻿file,package_kind,grain_ko,key_ko,join_ko,llm_attach,on_device
+patients.csv,ANALYSIS,병동 환자 1명,study_id,—,core,yes
+assessments.csv,ANALYSIS,병동 시점 1개,study_id + timepoint,patients.study_id,core,yes
+outpatient_visits.csv,ANALYSIS,외래 방문 1회,visit_id,없음 (병동 study_id와 붙이지 않음),core,yes
+restricted_linkage.csv,RESTRICTED_LINKAGE,병동 등록 환자 1명,study_id + patient_registration_number,patients.study_id. 분석 프롬프트에 넣지 않음,never,yes

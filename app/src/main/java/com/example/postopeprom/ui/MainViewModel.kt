@@ -10,7 +10,6 @@ import com.example.postopeprom.data.DuplicateRegistrationException
 import com.example.postopeprom.data.EnsurePreopResult
 import com.example.postopeprom.data.PostOpRepository
 import com.example.postopeprom.data.StartOutpatientVisitResult
-import com.example.postopeprom.data.export.AnalysisEventsExporter
 import com.example.postopeprom.data.export.AnalysisProvenance
 import com.example.postopeprom.data.export.CsvExporter
 import com.example.postopeprom.data.export.ExportFileWriter
@@ -52,6 +51,7 @@ import com.example.postopeprom.domain.SupportType
 import com.example.postopeprom.domain.TechnicalEventType
 import com.example.postopeprom.domain.SubmittedPromReview
 import com.example.postopeprom.domain.SubmittedPromReviewFormatter
+import com.example.postopeprom.domain.TimepointDeclinePolicy
 import com.example.postopeprom.domain.TimepointEvaluation
 import com.example.postopeprom.domain.TimepointEvaluator
 import com.example.postopeprom.domain.WaitScreenRefreshAction
@@ -136,7 +136,8 @@ data class HandoffCandidateUi(
     val studyId: String,
     val patientRegistrationNumber: String,
     val preopSubmittedAtEpochMs: Long,
-    val preopSubmittedLabel: String
+    val preopSubmittedLabel: String,
+    val onboardingAssistanceLevel: Int? = null
 )
 
 data class RelinkCandidateUi(
@@ -148,12 +149,15 @@ data class RelinkCandidateUi(
 /** 관리자「수술전 설문」탭 상태 */
 data class PreopSurveyUiState(
     val patientRegistrationNumber: String = "",
+    val studyId: String = "",
     val assessmentId: String? = null,
     val submitted: Boolean = false,
     val preparing: Boolean = false,
     /** 전체 화면 수술전 설문 모드 */
     val screenActive: Boolean = false,
-    val declined: Boolean = false
+    val declined: Boolean = false,
+    val onboardingAssistanceLevel: Int? = null,
+    val onboardingAssistanceSaved: Boolean = false
 )
 
 data class OutpatientQorUiState(
@@ -399,6 +403,7 @@ class MainViewModel(
         exitSurveyRefused: Boolean,
         usability: OutpatientUsabilityAnswers,
         patientExperienceComment: String? = null,
+        dischargeEpochMs: Long? = null,
         onDone: () -> Unit
     ) {
         viewModelScope.launch {
@@ -413,6 +418,12 @@ class MainViewModel(
             }
             if (!exitSurveyRefused && !OutpatientUsability.isComplete(usability)) {
                 _uiState.value = _uiState.value.copy(message = "중단 설문의 모든 문항을 고르거나, 환자가 거부하면 거부 버튼으로 넘어가세요.")
+                return@launch
+            }
+            if (reason == StudyDiscontinuationReason.Discharge &&
+                (dischargeEpochMs == null || dischargeEpochMs <= 0L)
+            ) {
+                _uiState.value = _uiState.value.copy(message = "퇴원 시각을 입력해 주세요.")
                 return@launch
             }
             try {
@@ -437,7 +448,8 @@ class MainViewModel(
                     reason = reason,
                     withdrawnAtEpochMs = now,
                     exitSurveyRefused = exitSurveyRefused,
-                    usability = usability
+                    usability = usability,
+                    dischargeEpochMs = dischargeEpochMs
                 )
                 if (!ok) {
                     _uiState.value = _uiState.value.copy(message = "해당 환자를 찾을 수 없습니다.")
@@ -534,7 +546,7 @@ class MainViewModel(
                     side,
                     provenance
                 )
-                val written = writeAnalysisExport(context, csv, json, side, provenance)
+                val written = writeAnalysisExport(context, csv, json)
                 _uiState.value = _uiState.value.copy(
                     message = "",
                     snackbarMessage = "분석 파일 저장됨 — ${written.hint}. 연결정보는 별도 버튼으로 보내세요."
@@ -599,72 +611,29 @@ class MainViewModel(
     private fun writeAnalysisExport(
         context: Context,
         csv: com.example.postopeprom.data.export.AnalysisCsvBundle,
-        json: String,
-        side: com.example.postopeprom.data.export.AnalysisSideDatasets,
-        provenance: AnalysisProvenance
+        json: String
     ): ExportFileWriter.WrittenFiles {
         val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val readmeName = "ePROM_ANALYSIS_${ts}_README.md"
-        val patientsName = "ePROM_ANALYSIS_${ts}_patients.csv"
-        val assessmentsName = "ePROM_ANALYSIS_${ts}_assessments.csv"
-        val outpatientName = "ePROM_ANALYSIS_${ts}_outpatient_visits.csv"
-        val jsonName = "ePROM_ANALYSIS_${ts}.json"
-        val eventsName = "ePROM_ANALYSIS_${ts}_notification_events.csv"
-        val dndName = "ePROM_ANALYSIS_${ts}_dnd_history.csv"
-        val followName = "ePROM_ANALYSIS_${ts}_follow_up.csv"
-        val visitName = "ePROM_ANALYSIS_${ts}_routine_visits.csv"
-        val supportName = "ePROM_ANALYSIS_${ts}_unscheduled_support.csv"
-        val techName = "ePROM_ANALYSIS_${ts}_technical_events.csv"
-        val provName = "ePROM_ANALYSIS_${ts}_provenance.csv"
-        val manifestName = "ePROM_ANALYSIS_${ts}_manifest.json"
-        val zone = java.time.ZoneId.systemDefault()
-        val files = linkedMapOf(
-            readmeName to ExportSchema.analystReadme(),
-            jsonName to json,
-            patientsName to csv.patients,
-            assessmentsName to csv.assessments,
-            outpatientName to csv.outpatientVisits,
-            eventsName to AnalysisEventsExporter.notificationCsv(side.notificationJobs, zone),
-            dndName to AnalysisEventsExporter.dndHistoryCsv(side.dndHistory, zone),
-            followName to AnalysisEventsExporter.followUpCsv(side.followUps, zone),
-            visitName to AnalysisEventsExporter.visitCsv(side.visits, zone),
-            supportName to AnalysisEventsExporter.supportCsv(side.supports, zone),
-            techName to AnalysisEventsExporter.technicalCsv(side.technical, zone),
-            provName to AnalysisEventsExporter.provenanceCsv(provenance)
-        )
-        val manifestFiles = files.map { (name, body) ->
-            val bytes = body.toByteArray(Charsets.UTF_8)
-            com.example.postopeprom.data.export.ExportManifestFile(
-                filename = name,
-                byteLength = bytes.size,
-                sha256 = ExportManifest.sha256(bytes)
+        return ExportFileWriter.writeNamedTexts(
+            context.applicationContext,
+            linkedMapOf(
+                "ePROM_ANALYSIS_${ts}_README.md" to ExportSchema.analystReadme(),
+                "ePROM_ANALYSIS_${ts}.json" to json,
+                "ePROM_ANALYSIS_${ts}_patients.csv" to csv.patients,
+                "ePROM_ANALYSIS_${ts}_assessments.csv" to csv.assessments,
+                "ePROM_ANALYSIS_${ts}_outpatient_visits.csv" to csv.outpatientVisits
             )
-        }
-        val manifest = ExportManifest.json(
-            exportId = provenance.exportId,
-            packageKind = "ANALYSIS",
-            generatedAt = provenance.generatedAt,
-            schemaVersion = ExportSchema.VERSION,
-            appVersion = BuildConfig.VERSION_NAME,
-            files = manifestFiles,
-            timezone = provenance.timezone
         )
-        files[manifestName] = manifest
-        return ExportFileWriter.writeNamedTexts(context.applicationContext, files)
     }
 
     fun recordOnboardingFromAdmin(
         studyId: String,
-        level: Int,
-        extraCount: Int,
-        durationSec: Int
+        level: Int
     ) {
         viewModelScope.launch {
             when (val result = repository.recordOnboarding(
                 studyId,
                 level,
-                extraCount,
-                durationSec,
                 System.currentTimeMillis()
             )) {
                 is ActivationResult.Failed ->
@@ -887,6 +856,17 @@ class MainViewModel(
                     message = "데이터 삭제 실패: ${e.message ?: e.javaClass.simpleName}"
                 )
             }
+        }
+    }
+
+    fun abandonIncompleteEnrollment(studyId: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            val sid = studyId.trim()
+            if (sid.isNotBlank()) {
+                cancelRemindersForStudy(sid)
+                repository.abandonIncompleteEnrollment(sid)
+            }
+            onDone()
         }
     }
 
@@ -1657,20 +1637,10 @@ class MainViewModel(
         }
         val a = db.assessmentDao().getById(assessmentId) ?: return false
         if (a.patientFinalized) return true
-        repository.setMissingReason(assessmentId, MissingReason.REFUSED.code)
-        if (repository.isPreopAssessment(assessmentId)) {
-            val a = db.assessmentDao().getById(assessmentId)
-            if (a != null) {
-                repository.withdrawPatient(a.studyId)
-            }
-            val pre = _uiState.value.preopSurvey
-            _uiState.value = _uiState.value.copy(
-                preopSurvey = pre.copy(declined = true, submitted = false),
-                snackbarMessage = "이번 수술 전 설문을 거부했습니다."
-            )
-            refreshHandoffCandidatesInternal()
-            return true
+        if (!TimepointDeclinePolicy.isEnabled(a.targetHour) || repository.isPreopAssessment(assessmentId)) {
+            return false
         }
+        repository.setMissingReason(assessmentId, MissingReason.REFUSED.code)
         scheduler.cancelAllReminderOptionsForHour(a.studyId, a.targetHour)
         syncPatientReminderAlarms(a.studyId)
         refreshCurrentPatientAssessmentInternal()
@@ -1910,13 +1880,18 @@ class MainViewModel(
                 when (val result = repository.ensurePreopSurveySession(reg, System.currentTimeMillis())) {
                     is EnsurePreopResult.Ok -> {
                         val session = result.session
+                        val existingLevel = repository.getPatient(session.studyId)
+                            ?.onboardingAssistanceLevel
                         _uiState.value = _uiState.value.copy(
                             preopSurvey = PreopSurveyUiState(
                                 patientRegistrationNumber = session.patientRegistrationNumber,
+                                studyId = session.studyId,
                                 assessmentId = session.assessmentId,
                                 submitted = session.patientFinalized,
                                 preparing = false,
-                                screenActive = screenActive
+                                screenActive = screenActive,
+                                onboardingAssistanceLevel = existingLevel,
+                                onboardingAssistanceSaved = existingLevel != null
                             ),
                             message = ""
                         )
@@ -2060,7 +2035,7 @@ class MainViewModel(
         confirmPreopRegistrationNumber()
     }
 
-    fun verifyEnrolledForTeach(registrationNumber: String, onOk: () -> Unit) {
+    fun verifyEnrolledForTeach(registrationNumber: String, onOk: (studyId: String) -> Unit) {
         val reg = registrationNumber.trim()
         if (reg.isBlank()) {
             _uiState.value = _uiState.value.copy(message = "환자등록번호를 입력해 주세요.")
@@ -2071,7 +2046,7 @@ class MainViewModel(
                 preopSurvey = PreopSurveyUiState(patientRegistrationNumber = reg),
                 message = ""
             )
-            onOk()
+            onOk("")
             return
         }
         viewModelScope.launch {
@@ -2083,7 +2058,7 @@ class MainViewModel(
                         ),
                         message = ""
                     )
-                    onOk()
+                    onOk(result.session.studyId)
                 }
                 is EnsurePreopResult.Failed -> {
                     _uiState.value = _uiState.value.copy(message = result.message)
@@ -2275,11 +2250,52 @@ class MainViewModel(
             snackbarMessage = if (inspectSessionActive()) {
                 "점검 화면에서는 저장하지 않습니다."
             } else {
-                "수술 전 baseline 설문이 저장되었습니다. 직원 홈 → 수술 종료 · 전달에서 대기 목록을 확인하세요."
+                "수술 전 설문이 저장되었습니다. 바로 아래 도움 수준을 기록해 주세요."
             }
         )
         if (!inspectSessionActive()) {
             refreshHandoffCandidates()
+        }
+    }
+
+    fun recordPreopOnboardingAssistance(level: Int) {
+        val pre = _uiState.value.preopSurvey
+        val studyId = pre.studyId.trim()
+        if (inspectSessionActive() || PatientUiInspect.isInspectId(pre.assessmentId)) {
+            _uiState.value = _uiState.value.copy(
+                preopSurvey = pre.copy(
+                    onboardingAssistanceLevel = level,
+                    onboardingAssistanceSaved = true
+                )
+            )
+            return
+        }
+        if (studyId.isBlank()) {
+            _uiState.value = _uiState.value.copy(message = "환자를 찾을 수 없습니다.")
+            return
+        }
+        viewModelScope.launch {
+            when (
+                val result = repository.recordOnboarding(
+                    studyId,
+                    level,
+                    System.currentTimeMillis()
+                )
+            ) {
+                is ActivationResult.Failed ->
+                    _uiState.value = _uiState.value.copy(message = result.message)
+                ActivationResult.Ok -> {
+                    val cur = _uiState.value.preopSurvey
+                    _uiState.value = _uiState.value.copy(
+                        preopSurvey = cur.copy(
+                            onboardingAssistanceLevel = level,
+                            onboardingAssistanceSaved = true
+                        ),
+                        message = "",
+                        snackbarMessage = "도움 수준을 저장했습니다."
+                    )
+                }
+            }
         }
     }
 
@@ -2491,7 +2507,8 @@ class MainViewModel(
                     formatKoreanDateTime(c.preopSubmittedAtEpochMs)
                 } else {
                     "제출됨"
-                }
+                },
+                onboardingAssistanceLevel = c.onboardingAssistanceLevel
             )
         }
         _uiState.value = _uiState.value.copy(handoffCandidates = items)
@@ -2501,9 +2518,7 @@ class MainViewModel(
         studyId: String,
         surgeryDateYyyyMmDd: String,
         surgeryTimeHhMm: String,
-        onboardingLevel: Int? = null,
-        extraInstructionCount: Int? = null,
-        onboardingDurationSec: Int? = null
+        onboardingLevel: Int? = null
     ) {
         viewModelScope.launch {
             if (!_uiState.value.adminPinValid) {
@@ -2522,8 +2537,6 @@ class MainViewModel(
                         val onboard = repository.recordOnboarding(
                             sid,
                             onboardingLevel,
-                            extraInstructionCount ?: 0,
-                            onboardingDurationSec ?: 0,
                             System.currentTimeMillis()
                         )
                     ) {
@@ -2614,7 +2627,7 @@ class MainViewModel(
             }
             repository.updateStaffNote(sid, note)
             refreshAdminPatientSummary()
-            showTransientToast("메모를 저장했습니다.")
+            showTransientToast("특이사항을 저장했습니다.")
         }
     }
 

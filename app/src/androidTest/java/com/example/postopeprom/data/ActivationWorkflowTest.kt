@@ -70,7 +70,7 @@ class ActivationWorkflowTest {
     @Test
     fun onboarding_level_4_blocks_activate() = runBlocking {
         seedPreop("Welpass-103", "33333333")
-        repository.recordOnboarding("Welpass-103", 4, 0, 10, 5_000L)
+        repository.recordOnboarding("Welpass-103", 4, 5_000L)
         val result = repository.activatePostoperative("Welpass-103", 2_000_000L, 6_000L)
         assertTrue(result is ActivationResult.Failed)
         assertEquals(0, postopCount("Welpass-103"))
@@ -98,7 +98,7 @@ class ActivationWorkflowTest {
 
     private suspend fun seedPreop(studyId: String, reg: String) {
         repository.enrollPatient(studyId, reg, 1_000L, true, 1380, 420)
-        repository.recordOnboarding(studyId, 1, 0, 30, 1_100L)
+        repository.recordOnboarding(studyId, 1, 1_100L)
         val preop = db.assessmentDao().getByStudyAndHour(studyId, AppConstants.PREOP_BASELINE_TARGET_HOUR)!!
         db.assessmentDao().update(preop.copy(patientFinalized = true, firstSubmittedAtEpochMs = 1_200L))
     }

@@ -2,7 +2,7 @@
 
 Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**으로 읽는다. 구현 세부는 링크한 문서로 간다. PRD_v1·옛 대화와 충돌하면 **이쪽이 맞다**.
 
-프로토콜 식별자: `feasibility-v1.1`. 앱 1.76, Room 17, export_version **7**.
+프로토콜 식별자: `feasibility-v1.1`. 앱 1.82, Room 17, export_version **12**.
 
 ## Design that must hold
 
@@ -14,23 +14,22 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 | 준수율 | 분모 = 시점 행. 분자 = `status=completed`. `discontinued`는 중단 후 미제출 시점. `is_withdrawn`은 환자 플래그(이미 낸 행은 completed). |
 | QoR-15K | preop·24h·48h·72h. 문항 11–15는 **이미 역채점**(높을수록 좋음). 총점 `qor15_total`. 분석 시 다시 뒤집지 말 것. |
 | 식별자 | ANALYSIS: `study_id` / `visit_id`만. RESTRICTED_LINKAGE: `study_id` + `patient_registration_number`만. 두 파일 모두 Downloads에 떨어지므로 운영상 분리. |
-| DND 제외 | `dnd_unalerted_opportunity` = 창 **전체**가 당시 DND이고 posted/shown=0. `quiet_hours`(50% 겹침)는 **신규 부여·내보내기 없음**. |
+| DND 제외 | `full_window_dnd_no_alert` = 창 **전체**가 당시 DND이고 표시된 알람=0. `quiet_hours`(50% 겹침)는 **신규 부여·내보내기 없음**. |
 | 기기사용 | `device_use_frequency` UI 폐기. 현 변수 `digital_self_efficacy_1to5`. |
-| 자유기술 | PROM `free_text`는 신규 저장 안 함. 환자경험은 `patient_experience_comment`. |
-| 퇴원 | `discharge_datetime`은 중단 실패가 아님. 기존 설문을 지우지 않음. |
+| 온보딩 | 수집·보내기는 `onboarding_assistance_level`(0–4)만. `additional_instruction_count`·`onboarding_duration_sec`는 Room 잔여이며 신규 저장·ANALYSIS에 없음. |
+| 자유기술 | PROM `free_text`는 신규 저장 안 함. 환자경험 메모는 `patient_experience_comment`. 연결된 환자 탭의 특이사항은 `staff_note`(ANALYSIS `patients` / JSON에 있음). `patient_experience_completion_status`·`patient_experience_admin_context`는 Room 잔여이며 ANALYSIS에 없음. |
+| 퇴원 | `discharge_datetime`은 중단 실패가 아님. 기존 설문을 지우지 않음. 시각은 **연구 중단 → 퇴원에 의한 중단**에서 기록. |
 | 알림 진행 | 창이 끝나면 앱을 다시 열지 않아도 N+1 알람(window-expired). |
 | 작성 시간 | `opened_at`, `first_response_at`, `submitted_at`, `active_fill_sec`. 벽시계 초 칸은 없음. |
 | provenance | 앱/Room/프로토콜 버전은 씀. Git commit은 비움(주입하지 않음). |
 
 ## Export for analysis (LLM)
 
-넣을 순서: `ANALYST_README` → ANALYSIS JSON 하나 → 필요할 때만 이벤트 CSV.
+넣을 순서: `ANALYST_README` → ANALYSIS JSON 하나. 표가 필요하면 `patients.csv` + `assessments.csv` + `outpatient_visits.csv`.
 
-넣지 말 것: wide 84열(없음), RESTRICTED_LINKAGE, 등록번호.
+넣지 말 것: wide 84열(없음), RESTRICTED_LINKAGE, 등록번호. 이벤트 전용 CSV는 기기에 만들지 않는다. 정기 방문·비정기 지원·기술 사건은 JSON에도 넣지 않는다.
 
-표가 필요하면 `patients.csv`(1행/환자) + `assessments.csv`(1행/시점) + `outpatient_visits.csv`.
-
-빠진 칸(의도): `satisfaction`, `device_use_frequency`, `free_text`, `window_closed`, `includes_qor15`, `target_hour`, `record_kind`, `activation_screen_failure`, `time_to_complete_sec`, `elapsed_completion_duration_sec`, `submitted_before_alarm`, `git_commit`.
+빠진 칸(의도): `satisfaction`, `device_use_frequency`, `free_text`, `window_closed`, `includes_qor15`, `target_hour`, `record_kind`, `activation_screen_failure`, `time_to_complete_sec`, `elapsed_completion_duration_sec`, `submitted_before_alarm`, `additional_instruction_count`, `onboarding_duration_sec`, `patient_experience_completion_status`, `patient_experience_admin_context`, `git_commit`. 이벤트 전용 CSV(`notification_events`/`dnd_history`/`follow_up`/`provenance`)는 기기에 없고 열 사전에도 없음.
 
 상세·열 사전: [`analysis_guide.md`](analysis_guide.md), [`export_spec.md`](export_spec.md), [`sample_clinical_export/`](sample_clinical_export/).
 
@@ -73,7 +72,7 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 |---|---|
 | [`analysis_guide.md`](analysis_guide.md) | 분석 해석·합본·조인 |
 | [`assessment_schedule_final.md`](assessment_schedule_final.md) | 시점·창·알람 간격 |
-| [`export_spec.md`](export_spec.md) | 보내기 v7 |
+| [`export_spec.md`](export_spec.md) | 보내기 v12 |
 | [`domain_schema.md`](domain_schema.md) | Room 필드 |
 | [`admin_patient_flows.md`](admin_patient_flows.md) | 직원/환자 흐름 |
 | `PRD_v1.md`, `timepoint_engine.md` | 초기 문서. 충돌 시 이 파일·schedule_final이 우선 |

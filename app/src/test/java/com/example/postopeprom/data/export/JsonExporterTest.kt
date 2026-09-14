@@ -25,7 +25,22 @@ class JsonExporterTest {
                 postopRow()
             )
         )
-        assertTrue(json.contains("\"export_version\": 7"))
+        assertTrue(json.contains("\"export_version\": 12"))
+        assertFalse(json.contains("\"routine_visits\""))
+        assertFalse(json.contains("\"unscheduled_support\""))
+        assertFalse(json.contains("\"technical_events\""))
+        assertFalse(json.contains("dnd_unalerted_opportunity"))
+        assertTrue(json.contains("\"full_window_dnd_no_alert\""))
+        assertFalse(json.contains("additional_instruction_count"))
+        assertFalse(json.contains("onboarding_duration_sec"))
+        assertTrue(json.contains("\"onboarding_assistance_level\": 1"))
+        assertFalse(json.contains("\"additional_instruction_count\": 7"))
+        assertFalse(json.contains("\"onboarding_duration_sec\": 420"))
+        assertFalse(json.contains("\"patient_experience\":"))
+        assertFalse(json.contains("completion_status"))
+        assertFalse(json.contains("administration_context"))
+        assertTrue(json.contains("\"staff_note\": \"병동 메모\""))
+        assertTrue(json.contains("\"patient_experience_comment\": \"경험 메모\""))
         assertTrue(json.contains("\"app_version\": \"1.18\""))
         assertTrue(json.contains("\"timezone\": \"Asia/Seoul\""))
         assertTrue(json.contains("\"exported_at\": \"2024-01-01T09:00:00+09:00\""))
@@ -77,7 +92,7 @@ class JsonExporterTest {
         assertTrue(json.contains("\"age_years\": 64"))
         assertTrue(json.contains("\"sex\": \"M\""))
         assertTrue(json.contains("\"administered_on\": \"2024-01-01\""))
-        assertTrue(json.contains("\"pain_control_satisfaction_7\": 6"))
+        assertTrue(json.contains("\"pain_control_satisfaction_0_10\": 6"))
         assertTrue(json.contains("\"global_burden_0_10\": 2"))
         assertTrue(json.contains("\"future_use_5\": 4"))
         assertTrue(json.contains("\"total\": 150"))
@@ -155,7 +170,12 @@ class JsonExporterTest {
             surgeryEndTimeEpochMs = 0L,
             groupName = "A",
             createdAtEpochMs = 1L,
-            isPreopOnly = true
+            isPreopOnly = true,
+            onboardingAssistanceLevel = 1,
+            additionalInstructionCount = 7,
+            onboardingDurationSec = 420,
+            staffNote = "병동 메모",
+            patientExperienceComment = "경험 메모"
         ),
         assessment = AssessmentEntity(
             assessmentId = "PREOP-A",

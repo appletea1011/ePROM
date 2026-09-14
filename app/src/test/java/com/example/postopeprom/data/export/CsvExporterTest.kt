@@ -51,7 +51,9 @@ class CsvExporterTest {
                 isWithdrawn = true,
                 withdrawalReasonCode = "discharge",
                 withdrawnAtEpochMs = withdrawnAt,
-                exitSurveyRefused = false
+                exitSurveyRefused = false,
+                staffNote = "의료진 메모",
+                patientExperienceComment = "경험 메모"
             )
         )
         val csv = exporter.exportPatients(listOf(row))
@@ -65,7 +67,18 @@ class CsvExporterTest {
         assertEquals("0", line[header.indexOf("exit_survey_refused")])
         assertEquals("3", line[header.indexOf("usability_global_burden_0_10")])
         assertEquals("5", line[header.indexOf("usability_future_use_5")])
+        assertEquals("의료진 메모", line[header.indexOf("staff_note")])
+        assertEquals("경험 메모", line[header.indexOf("patient_experience_comment")])
         assertFalse(header.contains("activation_screen_failure"))
+        assertFalse(header.contains("additional_instruction_count"))
+        assertFalse(header.contains("onboarding_duration_sec"))
+        assertFalse(header.contains("patient_experience_completion_status"))
+        assertFalse(header.contains("patient_experience_admin_context"))
+        assertTrue(header.contains("staff_note"))
+        assertEquals(
+            header.indexOf("staff_note") + 1,
+            header.indexOf("patient_experience_comment")
+        )
     }
 
     @Test
@@ -177,7 +190,7 @@ class CsvExporterTest {
         assertEquals("64", line[header.indexOf("age_years")])
         assertEquals("M", line[header.indexOf("sex")])
         assertEquals("2024-01-01", line[header.indexOf("administered_on")])
-        assertEquals("6", line[header.indexOf("pain_control_satisfaction_7")])
+        assertEquals("6", line[header.indexOf("pain_control_satisfaction_0_10")])
         assertEquals("2", line[header.indexOf("usability_global_burden_0_10")])
         assertEquals("4", line[header.indexOf("usability_future_use_5")])
         assertEquals(header.size, line.size)

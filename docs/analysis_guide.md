@@ -1,6 +1,6 @@
 # Analysis guide
 
-보내기 **export_version 7**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
+보내기 **export_version 12**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
 
 | 산출 | 역할 |
 |---|---|
@@ -13,12 +13,13 @@
 
 ## 태블릿에서 나오는 묶음
 
-**ANALYSIS** (관리자 「분석 파일 보내기」)
+**ANALYSIS** (관리자 「분석 파일 보내기」) — 태블릿 Downloads에는 **5개만** 떨어진다.
 
-- `*_README.md`, `*.json`
-- `*_patients.csv` `*_assessments.csv` `*_outpatient_visits.csv`
-- 이벤트: `*_notification_events.csv` `*_dnd_history.csv` `*_follow_up.csv` `*_routine_visits.csv` `*_unscheduled_support.csv` `*_technical_events.csv`
-- `*_provenance.csv`, `*_manifest.json`
+- `*_README.md`
+- `*.json` (원본. 알람·DND·추적 종료 배열도 여기)
+- `*_patients.csv` `*_assessments.csv` `*_outpatient_visits.csv` (표 3개)
+
+이벤트 CSV·provenance·manifest는 **기기에 쓰지 않고 열 사전에도 없다**. `file_map.csv`의 `on_device`는 실제로 나오는 파일만 yes다. 알람·DND·추적 종료는 JSON 배열로만 본다.
 
 **RESTRICTED_LINKAGE** (별도 버튼)
 
@@ -34,20 +35,15 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 | `patients.csv` | 병동 환자 1명 | `study_id` | — |
 | `assessments.csv` | 병동 시점 1개 | `study_id` + `timepoint` | `patients.study_id` |
 | `outpatient_visits.csv` | 외래 방문 1회 | `visit_id` | **없음** |
-| `notification_events.csv` | 알람 사건 | `event_id` | `study_id` |
-| `dnd_history.csv` | DND 변경 | `dnd_policy_event_id` | `study_id` |
-| `follow_up.csv` | 추적 종료 사건 | `event_id` | `study_id` |
-| `routine_visits.csv` | 직원 정기 방문 | `visit_id` | `study_id` |
-| `unscheduled_support.csv` | 비정기 지원 | `support_id` | `study_id` |
-| `technical_events.csv` | 기술 사건 | `event_id` | `study_id` |
-| `provenance.csv` | 보내기 1건 | `export_id` | — |
 | `restricted_linkage.csv` | 병동 등록 환자 | `study_id` + 등록번호 | `patients.study_id` |
 
-`routine_visits.visit_id`와 `outpatient_visits.visit_id`는 **다른 키**다. 이름으로 붙이지 말 것.
+연구 중단 시 `follow_up` 사건은 JSON에 자동으로 남는다. 정기 방문·비정기 지원·기술 사건은 더 이상 수집·보내지 않는다.
+
+`patients` 끝 칸: `staff_note`(연결된 환자 탭의 연구진 특이사항) 다음에 `patient_experience_comment`. 완료상태·시행맥락 칸은 없다.
 
 ## 조인 / 하지 말 것
 
-붙는 것: `assessments.study_id` = `patients.study_id`. 이벤트 CSV도 병동 `study_id`.
+붙는 것: `assessments.study_id` = `patients.study_id`. JSON의 알람·DND·추적 종료 배열도 병동 `study_id`.
 
 붙이지 않는 것:
 
@@ -93,9 +89,11 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 
 외래 QoR도 동일 규칙.
 
+외래 `pain_control_satisfaction_0_10`은 0–10 NRS (0=전혀 만족하지 않음, 10=매우 만족). 예전 1–7 칸은 없다.
+
 ## DND
 
-제외 플래그는 `dnd_unalerted_opportunity`만 (창 **전체**가 당시 DND이고 posted/shown=0).
+제외 플래그는 `full_window_dnd_no_alert`만 (창 **전체**가 당시 DND이고 표시된 알람=0).
 
 `posted/shown` ≠ 환자 acknowledgement.
 
@@ -103,18 +101,20 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 
 `opened_at`, `first_response_at`, `submitted_at`, `active_fill_sec`
 
+`opened_at`은 환자가 해당 시점 PROM 화면을 연 시각이다. 입력 창이 시작된 시각이 아니고, 알람 전체화면만 뜬 것도 아니다.
+
 벽시계 초는 시각을 빼서 계산. `time_to_complete_sec` / `elapsed_completion_duration_sec` 칸 없음.
 
 시각 형식: `yyyy-MM-dd'T'HH:mm:ssXXX` (기기 시간대). CSV 불리언 `0`/`1`.
 
 ## LLM에 넣는 순서
 
-1. README (`llm_attach=core` 파일의 해석)
-2. ANALYSIS JSON 하나
-3. 질문이 알람·DND·방문·지원·기술일 때만 해당 이벤트 CSV (`llm_attach=events`)
+1. README
+2. ANALYSIS JSON 하나 (알람·DND·추적 종료 배열 포함)
+3. 표가 필요하면 patients / assessments / outpatient_visits
 
-넣지 말 것: `restricted_linkage`, 등록번호, 없는 wide 84열.
+넣지 말 것: `restricted_linkage`, 등록번호, 없는 wide 84열. 이벤트 전용 CSV는 기기에 없음.
 
 ## 빠진 칸(의도)
 
-`satisfaction`, `device_use_frequency`, `free_text`(PROM), `window_closed`, `includes_qor15`, `target_hour`(assessments 표), `record_kind`, `activation_screen_failure`, `time_to_complete_sec`, `elapsed_completion_duration_sec`, `submitted_before_alarm`, provenance의 Git commit 칸.
+`satisfaction`, `device_use_frequency`, `free_text`(PROM), `window_closed`, `includes_qor15`, `target_hour`(assessments 표), `record_kind`, `activation_screen_failure`, `time_to_complete_sec`, `elapsed_completion_duration_sec`, `submitted_before_alarm`, `additional_instruction_count`, `onboarding_duration_sec`, `patient_experience_completion_status`, `patient_experience_admin_context`, provenance의 Git commit 칸. 정기 방문·비정기 지원·기술 사건 파일. 이벤트 전용 CSV(`notification_events`/`dnd_history`/`follow_up`/`provenance`).

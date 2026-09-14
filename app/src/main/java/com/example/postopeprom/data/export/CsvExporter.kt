@@ -106,8 +106,6 @@ class CsvExporter(
             sanitizePlain(patient.activationFailureOtherText.orEmpty()),
             patient.digitalSelfEfficacy1to5?.toString().orEmpty(),
             patient.onboardingAssistanceLevel?.toString().orEmpty(),
-            patient.additionalInstructionCount?.toString().orEmpty(),
-            patient.onboardingDurationSec?.toString().orEmpty(),
             at(patient.dischargeDatetimeEpochMs),
             optionalFlag(patient.dndInitialEnabled),
             flag(patient.isWithdrawn),
@@ -115,9 +113,8 @@ class CsvExporter(
             at(patient.withdrawnAtEpochMs.takeIf { it > 0L }),
             if (patient.isWithdrawn) flag(patient.exitSurveyRefused) else ""
         ) + usability + listOf(
-            sanitizePlain(patient.patientExperienceComment.orEmpty()),
-            patient.patientExperienceCompletionStatus.orEmpty(),
-            patient.patientExperienceAdminContext.orEmpty()
+            sanitizePlain(patient.staffNote),
+            sanitizePlain(patient.patientExperienceComment.orEmpty())
         )
     }
 

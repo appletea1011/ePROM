@@ -1,7 +1,6 @@
 package com.example.postopeprom.ui.staff
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,30 +52,40 @@ fun StaffScreenScaffold(
             .imePadding()
     ) {
         PatientAppHeader(title = title, subtitle = subtitle)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .then(
-                    if (fillBody) {
-                        Modifier.fillMaxSize()
-                    } else {
-                        Modifier.verticalScroll(scroll)
+        Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+            if (fillBody) {
+                TabletContentContainer(modifier = Modifier.fillMaxSize()) {
+                    content()
+                    if (message.isNotBlank()) {
+                        MessageBanner(message = message, isError = messageIsError)
                     }
-                )
-        ) {
-            TabletContentContainer(
-                modifier = if (fillBody) Modifier.fillMaxSize() else Modifier
-            ) {
-                content()
-                if (message.isNotBlank()) {
-                    MessageBanner(message = message, isError = messageIsError)
+                    if (backToHub != null) {
+                        SecondaryOutlineButton(
+                            text = "직원 홈",
+                            onClick = backToHub,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
-                if (backToHub != null) {
-                    SecondaryOutlineButton(
-                        text = "직원 홈",
-                        onClick = backToHub,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scroll)
+                ) {
+                    TabletContentContainer {
+                        content()
+                        if (message.isNotBlank()) {
+                            MessageBanner(message = message, isError = messageIsError)
+                        }
+                        if (backToHub != null) {
+                            SecondaryOutlineButton(
+                                text = "직원 홈",
+                                onClick = backToHub,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -72,7 +72,8 @@ data class PreopSurveySession(
 data class HandoffCandidate(
     val studyId: String,
     val patientRegistrationNumber: String,
-    val preopSubmittedAtEpochMs: Long
+    val preopSubmittedAtEpochMs: Long,
+    val onboardingAssistanceLevel: Int? = null
 )
 
 sealed class EnsurePreopResult {
@@ -312,11 +313,9 @@ class PostOpRepository(private val db: AppDatabase) {
     suspend fun recordOnboarding(
         studyId: String,
         level: Int,
-        additionalInstructionCount: Int,
-        durationSec: Int,
         nowMs: Long
     ): ActivationResult {
-        OnboardingAssistance.validate(level, additionalInstructionCount, durationSec)?.let {
+        OnboardingAssistance.validate(level)?.let {
             return ActivationResult.Failed(it)
         }
         val patient = db.patientDao().getByStudyId(studyId)
@@ -324,8 +323,6 @@ class PostOpRepository(private val db: AppDatabase) {
         db.patientDao().upsert(
             patient.copy(
                 onboardingAssistanceLevel = level,
-                additionalInstructionCount = additionalInstructionCount,
-                onboardingDurationSec = durationSec,
                 onboardingRecordedDatetimeEpochMs = patient.onboardingRecordedDatetimeEpochMs ?: nowMs
             )
         )
@@ -973,10 +970,7 @@ class PostOpRepository(private val db: AppDatabase) {
     suspend fun loadAnalysisSideDatasets(): AnalysisSideDatasets = AnalysisSideDatasets(
         notificationJobs = db.notificationJobDao().listAll(),
         dndHistory = db.sessionDao().listAllPolicyHistory(),
-        followUps = db.feasibilityEventDao().listAllFollowUp(),
-        visits = db.feasibilityEventDao().listAllVisits(),
-        supports = db.feasibilityEventDao().listAllSupport(),
-        technical = db.feasibilityEventDao().listAllTechnical()
+        followUps = db.feasibilityEventDao().listAllFollowUp()
     )
 
     /** 알람 취소는 호출 측(스케줄러)에서 먼저 처리한 뒤 호출하세요. */
@@ -1021,6 +1015,23 @@ class PostOpRepository(private val db: AppDatabase) {
         return true
     }
 
+    /**
+     * 수술전 설문을 제출하지 않은 채 등록을 취소합니다.
+     * Study ID를 다시 쓸 수 있게 환자·시점·DND 이력을 지웁니다.
+     * 이미 제출·활성화된 환자는 지우지 않습니다.
+     */
+    suspend fun abandonIncompleteEnrollment(studyId: String): Boolean {
+        val sid = studyId.trim()
+        if (sid.isBlank()) return false
+        val patient = db.patientDao().getByStudyId(sid) ?: return false
+        if (patient.surgeryEndTimeEpochMs > 0L) return false
+        if (patient.t0ActivationStatus == T0ActivationStatus.Activated.code) return false
+        val assessments = db.assessmentDao().listAssessmentsForStudy(sid)
+        if (assessments.any { it.patientFinalized }) return false
+        db.sessionDao().deletePolicyHistoryForStudy(sid)
+        return deleteStudyPayloadAndClearSessionLockIfNeeded(sid)
+    }
+
     suspend fun updateStaffNote(studyId: String, note: String) {
         val patient = db.patientDao().getByStudyId(studyId) ?: return
         db.patientDao().upsert(patient.copy(staffNote = note.trim()))
@@ -1040,17 +1051,24 @@ class PostOpRepository(private val db: AppDatabase) {
         reason: StudyDiscontinuationReason,
         withdrawnAtEpochMs: Long,
         exitSurveyRefused: Boolean,
-        usability: OutpatientUsabilityAnswers
+        usability: OutpatientUsabilityAnswers,
+        dischargeEpochMs: Long? = null
     ): Boolean {
         val sid = studyId.trim()
         val patient = db.patientDao().getByStudyId(sid) ?: return false
         val storedUsability = if (exitSurveyRefused) OutpatientUsabilityAnswers.EMPTY else usability
+        val dischargeToStore = if (reason == StudyDiscontinuationReason.Discharge) {
+            dischargeEpochMs?.takeIf { it > 0L } ?: patient.dischargeDatetimeEpochMs
+        } else {
+            patient.dischargeDatetimeEpochMs
+        }
         db.patientDao().upsert(
             patient.withExitUsability(storedUsability).copy(
                 isWithdrawn = true,
                 withdrawalReasonCode = reason.code,
                 withdrawnAtEpochMs = withdrawnAtEpochMs,
-                exitSurveyRefused = exitSurveyRefused
+                exitSurveyRefused = exitSurveyRefused,
+                dischargeDatetimeEpochMs = dischargeToStore
             )
         )
         recordFollowUpEvent(
@@ -1135,7 +1153,8 @@ class PostOpRepository(private val db: AppDatabase) {
                 HandoffCandidate(
                     studyId = patient.studyId,
                     patientRegistrationNumber = patient.patientRegistrationNumber,
-                    preopSubmittedAtEpochMs = preop.firstSubmittedAtEpochMs ?: 0L
+                    preopSubmittedAtEpochMs = preop.firstSubmittedAtEpochMs ?: 0L,
+                    onboardingAssistanceLevel = patient.onboardingAssistanceLevel
                 )
             }
             .sortedByDescending { it.preopSubmittedAtEpochMs }

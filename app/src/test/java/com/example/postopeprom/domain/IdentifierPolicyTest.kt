@@ -36,14 +36,5 @@ class IdentifierPolicyTest {
         assertFalse(AnalysisEventsExporter.containsDirectIdentifier(
             AnalysisEventsExporter.followUpCsv(emptyList())
         ))
-        assertFalse(AnalysisEventsExporter.containsDirectIdentifier(
-            AnalysisEventsExporter.visitCsv(emptyList())
-        ))
-        assertFalse(AnalysisEventsExporter.containsDirectIdentifier(
-            AnalysisEventsExporter.supportCsv(emptyList())
-        ))
-        assertFalse(AnalysisEventsExporter.containsDirectIdentifier(
-            AnalysisEventsExporter.technicalCsv(emptyList())
-        ))
     }
 }

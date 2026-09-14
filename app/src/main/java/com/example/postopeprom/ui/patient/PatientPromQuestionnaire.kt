@@ -61,10 +61,12 @@ import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
 import com.example.postopeprom.domain.PatientSurveyPaging
 import com.example.postopeprom.domain.PromFormIncomplete
+import com.example.postopeprom.domain.TimepointDeclinePolicy
 import com.example.postopeprom.domain.Qor15Prompt
 import com.example.postopeprom.domain.Qor15Prompts
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.UiState
+import com.example.postopeprom.ui.staff.PreopOnboardingAssistanceSection
 import com.example.postopeprom.ui.staff.GlobalBurdenPage
 import com.example.postopeprom.ui.staff.UsabilityLikertPage
 import com.example.postopeprom.ui.staff.staffTourTarget
@@ -193,8 +195,12 @@ fun PatientPromQuestionnaireSection(
                     )
                     if (cur.canEnterData) {
                         Spacer(modifier = Modifier.weight(1f))
+                        val declineEnabled = TimepointDeclinePolicy.isEnabled(th)
                         DeclineThisSurveyOutlineButton(
-                            onClick = { showDeclineConfirm = true }
+                            enabled = declineEnabled,
+                            onClick = {
+                                if (declineEnabled) showDeclineConfirm = true
+                            }
                         )
                     }
                 }
@@ -1388,7 +1394,7 @@ private fun ActivePromForm(
                 }
             )
         }
-        if (showDeclineConfirm) {
+        if (showDeclineConfirm && TimepointDeclinePolicy.isEnabled(targetHour)) {
             AlertDialog(
                 onDismissRequest = { onShowDeclineConfirmChange(false) },
                 title = { Text("이번 설문만 거부") },
@@ -1432,11 +1438,20 @@ fun PreopPromQuestionnaireSection(
         modifier = modifier.then(if (fillHeight) Modifier.fillMaxSize() else Modifier),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = AppConstants.patientQuestionnaireTitle(AppConstants.PREOP_BASELINE_TARGET_HOUR),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = AppConstants.patientQuestionnaireTitle(AppConstants.PREOP_BASELINE_TARGET_HOUR),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            if (!assessmentId.isNullOrBlank() && !preop.submitted && !preop.declined && !preop.preparing) {
+                DeclineThisSurveyOutlineButton(enabled = false, onClick = {})
+            }
+        }
         when {
             preop.preparing -> {
                 LoadingState(message = "설문 정보를 준비하는 중이에요.")
@@ -1451,9 +1466,33 @@ fun PreopPromQuestionnaireSection(
                     StatusBadge(text = "제출 완료", tone = StatusTone.Success)
                     SuccessBanner(message = "설문이 정상적으로 제출되었습니다.")
                     Text(
-                        text = "다른 환자는 등록번호를 새로 입력해 주세요.",
+                        text = if (
+                            preop.onboardingAssistanceSaved ||
+                                PatientUiInspect.isInspectId(assessmentId)
+                        ) {
+                            "다른 환자는 등록번호를 새로 입력해 주세요."
+                        } else {
+                            "바로 아래 도움 수준을 기록해 주세요."
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (!PatientUiInspect.isInspectId(assessmentId)) {
+                    var pendingLevel by remember(preop.studyId, preop.assessmentId) {
+                        mutableStateOf(preop.onboardingAssistanceLevel)
+                    }
+                    LaunchedEffect(preop.onboardingAssistanceLevel) {
+                        pendingLevel = preop.onboardingAssistanceLevel
+                    }
+                    PreopOnboardingAssistanceSection(
+                        selectedLevel = pendingLevel,
+                        saved = preop.onboardingAssistanceSaved,
+                        onSelectLevel = { pendingLevel = it },
+                        onSave = {
+                            val level = pendingLevel
+                            if (level != null) vm.recordPreopOnboardingAssistance(level)
+                        }
                     )
                 }
             }

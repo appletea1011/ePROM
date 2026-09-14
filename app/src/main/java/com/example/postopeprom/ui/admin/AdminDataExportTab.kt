@@ -119,7 +119,7 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
 
         Spacer(modifier = Modifier.height(16.dp))
         PrimaryBlueButton(
-            text = "분석 파일 보내기 (ANALYSIS JSON·분할 CSV)",
+            text = "분석 파일 보내기 (JSON + 표 3개)",
             enabled = !touring,
             onClick = {
                 pinInput = ""

@@ -135,7 +135,7 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "환자를 선택하고 종료 시간을 입력합니다",
-                    body = "환자를 고르고 수술 종료 날짜·시각을 넣은 뒤 「종료 시각 저장 후 이 환자에게 전달」을 누릅니다. 바로 환자 화면으로 갑니다. 잘못 등록한 환자는 「드랍」으로 목록에서 뺍니다.",
+                    body = "환자를 고르고 수술 종료 날짜·시각을 넣은 뒤 「활성화하고 이 환자에게 전달」을 누릅니다. 바로 환자 화면으로 갑니다. 활성화하지 않으려면 오른쪽 「드랍」에서 사유를 고릅니다.",
                     destination = StaffTourDestination.Handoff,
                     target = StaffTourTarget.HandoffBody
                 ),
@@ -159,7 +159,7 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "제출 확인과 방해금지 설정을 변경할 수 있습니다",
-                    body = "제출된 칸을 누르면 답을 볼 수 있습니다. 방해금지 시간도 여기서 바꿉니다. 수술 종료 시각 변경, 메모, 「활성 대상 해제」로 잠깐 연결만 풀 수 있습니다. 연구를 끝내려면 직원 홈의 「연구 중단」을 씁니다.",
+                    body = "제출된 칸을 누르면 답을 볼 수 있습니다. 방해금지 시간도 여기서 바꿉니다. 수술 종료 시각 변경, 연구진 특이사항, 「활성 대상 해제」로 잠깐 연결만 풀 수 있습니다. 퇴원·추적 종료는 직원 홈의 「연구 중단」을 씁니다.",
                     destination = StaffTourDestination.LinkedPatient,
                     target = StaffTourTarget.LinkedBody
                 ),

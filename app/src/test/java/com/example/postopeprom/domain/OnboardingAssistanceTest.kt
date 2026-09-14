@@ -1,0 +1,17 @@
+package com.example.postopeprom.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class OnboardingAssistanceTest {
+
+    @Test
+    fun labels_match_staff_protocol() {
+        assertEquals("표준 설명만으로 사용 가능", OnboardingAssistanceLevel.StandardOnly.labelKo)
+        assertEquals("한두 번의 추가 구두 설명 후 사용 가능", OnboardingAssistanceLevel.ExtraVerbal.labelKo)
+        assertEquals("반복적인 설명이나 화면 위치 안내 후 사용 가능", OnboardingAssistanceLevel.RepeatedGuidance.labelKo)
+        assertEquals("일부 직접적인 조작 도움이 필요", OnboardingAssistanceLevel.PartialHandsOn.labelKo)
+        assertEquals("독립적인 사용이 어려움", OnboardingAssistanceLevel.UnableIndependent.labelKo)
+        assertEquals(listOf(0, 1, 2, 3, 4), OnboardingAssistanceLevel.entries.map { it.code })
+    }
+}

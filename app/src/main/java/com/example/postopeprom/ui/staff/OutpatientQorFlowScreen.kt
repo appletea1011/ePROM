@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -33,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -98,6 +101,8 @@ fun OutpatientQorFlowScreen(
         hostIsSurveyStep = step == OutpatientStep.Survey,
         fillingSurvey = fillingSurvey
     )
+    val focusManager = LocalFocusManager.current
+    val stepScroll = rememberScrollState()
 
     LaunchedEffect(visit.preparing, visit.visitId, visit.submitted) {
         when {
@@ -154,8 +159,8 @@ fun OutpatientQorFlowScreen(
     StaffScreenScaffold(
         title = "SNUBH ePROM",
         subtitle = "수술 후 외래 설문",
-        onBackToHub = if (fillingSurvey) null else ::finishToHub,
-        fillBody = lockOuterScroll,
+        onBackToHub = if (fillingSurvey || visit.submitted) null else ::finishToHub,
+        fillBody = true,
         message = uiState.message,
         messageIsError = staffMessageLooksLikeError(uiState.message)
     ) {
@@ -177,7 +182,11 @@ fun OutpatientQorFlowScreen(
         when (step) {
             OutpatientStep.Register -> {
                 Column(
-                    modifier = Modifier.staffTourTarget(StaffTourTarget.OutpatientForm),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(stepScroll)
+                        .staffTourTarget(StaffTourTarget.OutpatientForm),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     OutlinedTextField(
@@ -233,6 +242,7 @@ fun OutpatientQorFlowScreen(
                         text = "설문 시작",
                         enabled = LocalStaffTour.current?.session == null,
                         onClick = {
+                            focusManager.clearFocus(force = true)
                             vm.startOutpatientVisit(
                                 registrationNumber = patientReg,
                                 ageYearsRaw = ageYears,
@@ -253,20 +263,28 @@ fun OutpatientQorFlowScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else if (visit.submitted) {
-                    SuccessBanner(message = "외래 QoR-15K가 저장되었습니다.")
-                    Text(
-                        "등록번호 ${visit.patientRegistrationNumber.ifBlank { patientReg }}",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    PrimaryBlueButton(
-                        text = "다음 환자",
-                        onClick = { startAnotherPatient() }
-                    )
-                    SecondaryOutlineButton(
-                        text = "직원 홈",
-                        onClick = ::finishToHub
-                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(stepScroll),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        SuccessBanner(message = "외래 QoR-15K가 저장되었습니다.")
+                        Text(
+                            "등록번호 ${visit.patientRegistrationNumber.ifBlank { patientReg }}",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        PrimaryBlueButton(
+                            text = "다음 환자",
+                            onClick = { startAnotherPatient() }
+                        )
+                        SecondaryOutlineButton(
+                            text = "직원 홈",
+                            onClick = ::finishToHub
+                        )
+                    }
                 } else {
                     OutpatientQorSurveyForm(
                         visitId = visitId,
@@ -376,18 +394,30 @@ private fun OutpatientQorSurveyForm(
                     )
                 }
                 formPage == OutpatientFormIncomplete.PAGE_SATISFACTION -> {
-                    PainControlSatisfactionPage(
-                        value = satisfaction,
-                        onValueChange = { satisfaction = it },
-                        incomplete = OutpatientFormIncomplete.ID_PAIN_SATISFACTION in highlightedIds
-                    )
-                }
-                formPage == OutpatientFormIncomplete.PAGE_BURDEN -> {
-                    GlobalBurdenPage(
-                        value = usability.burden0to10,
-                        onValueChange = { usability = usability.withBurden(it) },
-                        incomplete = OutpatientUsability.ID_GLOBAL_BURDEN in highlightedIds
-                    )
+                    val nrsScroll = rememberScrollState()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (fillHeight) {
+                                    Modifier.fillMaxSize().verticalScroll(nrsScroll)
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        PainControlSatisfactionPage(
+                            value = satisfaction,
+                            onValueChange = { satisfaction = it },
+                            incomplete = OutpatientFormIncomplete.ID_PAIN_SATISFACTION in highlightedIds
+                        )
+                        GlobalBurdenPage(
+                            value = usability.burden0to10,
+                            onValueChange = { usability = usability.withBurden(it) },
+                            incomplete = OutpatientUsability.ID_GLOBAL_BURDEN in highlightedIds
+                        )
+                    }
                 }
                 else -> {
                     UsabilityLikertPage(
@@ -528,27 +558,14 @@ private fun PainControlSatisfactionPage(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        val scores = (PainControlSatisfaction.MIN..PainControlSatisfaction.MAX).toList()
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            scores.chunked(2).forEach { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    pair.forEach { score ->
-                        SelectableChoiceRow(
-                            title = "$score · ${PainControlSatisfaction.labelKo(score).orEmpty()}",
-                            selected = value == score,
-                            onClick = { onValueChange(score) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (pair.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
+        IntegerScaleAndSlider(
+            value = value,
+            onValueChange = onValueChange,
+            min = PainControlSatisfaction.MIN,
+            max = PainControlSatisfaction.MAX,
+            leftLabel = PainControlSatisfaction.LABEL_0,
+            rightLabel = PainControlSatisfaction.LABEL_10
+        )
     }
 }
 

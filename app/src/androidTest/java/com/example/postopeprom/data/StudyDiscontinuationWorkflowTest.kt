@@ -61,18 +61,21 @@ class StudyDiscontinuationWorkflowTest {
         )
 
         val withdrawnAt = end + TimeUnit.HOURS.toMillis(5)
+        val dischargedAt = end + TimeUnit.HOURS.toMillis(4)
         val ok = repository.discontinueStudy(
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
             withdrawnAtEpochMs = withdrawnAt,
             exitSurveyRefused = false,
-            usability = OutpatientUsabilityAnswers.complete(burden = 1, likert = 5)
+            usability = OutpatientUsabilityAnswers.complete(burden = 1, likert = 5),
+            dischargeEpochMs = dischargedAt
         )
         assertTrue(ok)
         val patient = repository.getPatient(studyId)!!
         assertTrue(patient.isWithdrawn)
         assertEquals(StudyDiscontinuationReason.Discharge.code, patient.withdrawalReasonCode)
         assertEquals(withdrawnAt, patient.withdrawnAtEpochMs)
+        assertEquals(dischargedAt, patient.dischargeDatetimeEpochMs)
         assertFalse(patient.exitSurveyRefused)
         assertEquals(1, patient.usabilityGlobalBurden0to10)
         assertEquals(5, patient.usabilityFutureUse5)

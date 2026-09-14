@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.postopeprom.domain.StaffTourTarget
@@ -36,7 +39,7 @@ import com.example.postopeprom.ui.components.SecondaryOutlineButton
 import com.example.postopeprom.ui.components.StaffAbortOutlineButton
 import com.example.postopeprom.ui.components.StatusBadge
 import com.example.postopeprom.ui.components.StatusTone
-import com.example.postopeprom.ui.layout.PromFormLayout
+import com.example.postopeprom.ui.patient.PatientUiInspect
 import com.example.postopeprom.ui.patient.PreopAlarmPreviewSection
 import com.example.postopeprom.ui.patient.PreopPromQuestionnaireSection
 
@@ -61,15 +64,15 @@ fun EnrollPreopFlowScreen(
     var dndEnd by remember { mutableStateOf("0700") }
     var dndEnabled by remember { mutableStateOf(true) }
     var showStaffAbortConfirm by remember { mutableStateOf(false) }
+    var enrolledStudyId by remember { mutableStateOf<String?>(null) }
+    var showAbandonConfirm by remember { mutableStateOf(false) }
     val preop = uiState.preopSurvey
     val fillingSurvey = tourPhase == null && (
         preop.preparing ||
             (!preop.assessmentId.isNullOrBlank() && !preop.submitted && !preop.declined)
         )
-    val lockOuterScroll = PromFormLayout.lockOuterScroll(
-        hostIsSurveyStep = step == EnrollStep.Survey,
-        fillingSurvey = fillingSurvey
-    )
+    val focusManager = LocalFocusManager.current
+    val stepScroll = rememberScrollState()
 
     LaunchedEffect(tourPhase) {
         when (tourPhase) {
@@ -97,15 +100,36 @@ fun EnrollPreopFlowScreen(
         }
     }
 
-    fun finishToHub() {
+    fun leaveToHub() {
         vm.resetPreopSurveyForm()
         vm.closePreopSurveyScreen()
         onBackToHub()
     }
 
+    fun abandonThenLeave() {
+        val sid = enrolledStudyId?.takeIf { it.isNotBlank() }
+            ?: preop.studyId.trim().takeIf { it.isNotBlank() }
+        if (sid.isNullOrBlank() || preop.submitted || preop.declined || tourPhase != null) {
+            leaveToHub()
+            return
+        }
+        vm.abandonIncompleteEnrollment(sid) { leaveToHub() }
+    }
+
+    fun finishToHub() {
+        val sid = enrolledStudyId?.takeIf { it.isNotBlank() }
+            ?: preop.studyId.trim().takeIf { it.isNotBlank() }
+        if (!sid.isNullOrBlank() && !preop.submitted && !preop.declined && tourPhase == null) {
+            showAbandonConfirm = true
+            return
+        }
+        leaveToHub()
+    }
+
     fun startAnotherPatient() {
         vm.resetPreopSurveyForm()
         vm.closePreopSurveyScreen()
+        enrolledStudyId = null
         patientReg = ""
         dndStart = "2300"
         dndEnd = "0700"
@@ -120,7 +144,7 @@ fun EnrollPreopFlowScreen(
         title = "SNUBH ePROM",
         subtitle = "환자 등록 · 설명 · 수술전 설문",
         onBackToHub = if (step == EnrollStep.Survey) null else ::finishToHub,
-        fillBody = lockOuterScroll,
+        fillBody = true,
         message = uiState.message,
         messageIsError = staffMessageLooksLikeError(uiState.message)
     ) {
@@ -130,7 +154,11 @@ fun EnrollPreopFlowScreen(
         when (step) {
             EnrollStep.Register -> {
                 Column(
-                    modifier = Modifier.staffTourTarget(StaffTourTarget.EnrollRegisterForm),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(stepScroll)
+                        .staffTourTarget(StaffTourTarget.EnrollRegisterForm),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     StudyIdPicker(
@@ -176,6 +204,7 @@ fun EnrollPreopFlowScreen(
                         text = "등록하고 설명으로",
                         enabled = tourPhase == null,
                         onClick = {
+                            focusManager.clearFocus(force = true)
                             vm.runAdminSetup(
                                 studyId = StudyIds.format(studyName, studySerial),
                                 patientRegistrationNumber = patientReg,
@@ -183,6 +212,7 @@ fun EnrollPreopFlowScreen(
                                 dndEndHhMm = dndEnd,
                                 dndEnabled = dndEnabled
                             ) {
+                                enrolledStudyId = StudyIds.format(studyName, studySerial)
                                 step = EnrollStep.Teach
                             }
                         }
@@ -191,7 +221,8 @@ fun EnrollPreopFlowScreen(
                         text = "이미 등록된 번호로 설명 시작",
                         enabled = tourPhase == null,
                         onClick = {
-                            vm.verifyEnrolledForTeach(patientReg) {
+                            vm.verifyEnrolledForTeach(patientReg) { studyId ->
+                                enrolledStudyId = studyId.takeIf { it.isNotBlank() }
                                 step = EnrollStep.Teach
                             }
                         }
@@ -200,6 +231,13 @@ fun EnrollPreopFlowScreen(
             }
 
             EnrollStep.Teach -> {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(stepScroll),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 PreopStaffInstructionCard(
                     modifier = Modifier.staffTourTarget(StaffTourTarget.EnrollTeachCard)
                 )
@@ -208,6 +246,7 @@ fun EnrollPreopFlowScreen(
                     text = "수술전 설문 시작",
                     enabled = tourPhase == null,
                     onClick = {
+                        focusManager.clearFocus(force = true)
                         val reg = patientReg.ifBlank { preop.patientRegistrationNumber }
                         vm.beginPreopFromEnrollFlow(reg)
                     },
@@ -218,6 +257,7 @@ fun EnrollPreopFlowScreen(
                     enabled = tourPhase == null,
                     onClick = { step = EnrollStep.Register }
                 )
+                }
             }
 
             EnrollStep.Survey -> {
@@ -229,25 +269,49 @@ fun EnrollPreopFlowScreen(
                     ) {
                         StaffAbortOutlineButton(onClick = { showStaffAbortConfirm = true })
                     }
-                }
-                PreopPromQuestionnaireSection(
-                    vm = vm,
-                    uiState = uiState,
-                    fillHeight = lockOuterScroll,
-                    modifier = Modifier
-                        .then(if (lockOuterScroll) Modifier.weight(1f).fillMaxSize() else Modifier)
-                        .fillMaxWidth()
-                )
-                if (preop.submitted || preop.declined) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    PrimaryBlueButton(
-                        text = "다음 환자 등록",
-                        onClick = { startAnotherPatient() }
+                    PreopPromQuestionnaireSection(
+                        vm = vm,
+                        uiState = uiState,
+                        fillHeight = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .fillMaxWidth()
                     )
-                    SecondaryOutlineButton(
-                        text = "직원 홈",
-                        onClick = ::finishToHub
-                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(stepScroll),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        PreopPromQuestionnaireSection(
+                            vm = vm,
+                            uiState = uiState,
+                            fillHeight = false,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (
+                            preop.declined ||
+                            (
+                                preop.submitted &&
+                                    (
+                                        preop.onboardingAssistanceSaved ||
+                                            PatientUiInspect.isInspectId(preop.assessmentId)
+                                        )
+                                )
+                        ) {
+                            PrimaryBlueButton(
+                                text = "다음 환자 등록",
+                                onClick = { startAnotherPatient() }
+                            )
+                            SecondaryOutlineButton(
+                                text = "직원 홈",
+                                onClick = ::finishToHub
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -257,7 +321,7 @@ fun EnrollPreopFlowScreen(
             onDismissRequest = { showStaffAbortConfirm = false },
             title = { Text("설문을 종료할까요?") },
             text = {
-                Text("아직 제출되지 않았습니다. 종료하면 이 작성 화면으로 돌아올 수 없습니다. 환자가 작성 중이면 「이어서 작성」을 누르세요.")
+                Text("아직 제출되지 않았습니다. 종료하면 이 등록을 취소하고 Study ID를 다시 쓸 수 있습니다. 환자가 작성 중이면 「이어서 작성」을 누르세요.")
             },
             confirmButton = {
                 TextButton(onClick = { showStaffAbortConfirm = false }) { Text("이어서 작성") }
@@ -266,9 +330,29 @@ fun EnrollPreopFlowScreen(
                 TextButton(
                     onClick = {
                         showStaffAbortConfirm = false
-                        finishToHub()
+                        abandonThenLeave()
                     }
                 ) { Text("종료") }
+            }
+        )
+    }
+    if (showAbandonConfirm) {
+        AlertDialog(
+            onDismissRequest = { showAbandonConfirm = false },
+            title = { Text("등록을 취소할까요?") },
+            text = {
+                Text("수술전 설문을 제출하지 않았습니다. 취소하면 이 등록을 지우고 Study ID를 다시 쓸 수 있습니다.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showAbandonConfirm = false
+                        abandonThenLeave()
+                    }
+                ) { Text("등록 취소") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAbandonConfirm = false }) { Text("이어서") }
             }
         )
     }
