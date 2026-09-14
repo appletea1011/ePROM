@@ -39,6 +39,34 @@ data class PatientEntity(
     /** 최초 DND 설정이 유효해진 시각(effective datetime). */
     @ColumnInfo(name = "dnd_initial_recorded_at_epoch_ms")
     val dndInitialRecordedAtEpochMs: Long? = null,
+    /**
+     * P0-6: 실제 퇴원 시각. withdrawal/discontinuation 시각과 별개이며 ePROM 중단
+     * 실패가 아닙니다. target-before/after-discharge를 외부에서 재현하기 위한 raw 값.
+     */
+    @ColumnInfo(name = "discharge_at_epoch_ms")
+    val dischargeAtEpochMs: Long? = null,
+    // P1-1: digital self-efficacy와 onboarding (T0 activation 전에 입력). null=미입력/legacy.
+    @ColumnInfo(name = "self_efficacy_1to5")
+    val selfEfficacy1to5: Int? = null,
+    @ColumnInfo(name = "onboarding_assistance_level")
+    val onboardingAssistanceLevel: Int? = null,
+    @ColumnInfo(name = "additional_instruction_count")
+    val additionalInstructionCount: Int? = null,
+    @ColumnInfo(name = "onboarding_duration_sec")
+    val onboardingDurationSec: Int? = null,
+    @ColumnInfo(name = "onboarding_recorded_at_epoch_ms")
+    val onboardingRecordedAtEpochMs: Long? = null,
+    // P0-1: postoperative activation 결정. status null=legacy/unknown(임의 추정 금지).
+    @ColumnInfo(name = "t0_activation_status")
+    val t0ActivationStatus: String? = null,
+    @ColumnInfo(name = "t0_activation_at_epoch_ms")
+    val t0ActivationAtEpochMs: Long? = null,
+    @ColumnInfo(name = "activation_screen_failure")
+    val activationScreenFailure: Boolean? = null,
+    @ColumnInfo(name = "activation_failure_reason")
+    val activationFailureReason: String? = null,
+    @ColumnInfo(name = "activation_failure_other_text")
+    val activationFailureOtherText: String? = null,
     /** 수술 전 baseline·설명용. 활성 환자 등록·알람 대상이 아닙니다. */
     @ColumnInfo(name = "is_preop_only", defaultValue = "0")
     val isPreopOnly: Boolean = false,

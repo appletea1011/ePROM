@@ -12,8 +12,14 @@ import com.example.postopeprom.data.local.entity.NotificationPreferencesEntity
 import com.example.postopeprom.data.export.ExportRow
 import com.example.postopeprom.data.export.ExportSchema
 import com.example.postopeprom.data.export.ExportStatus
+import com.example.postopeprom.domain.ActivationFailureReason
+import com.example.postopeprom.domain.ActivationResult
+import com.example.postopeprom.domain.ActivationStatus
 import com.example.postopeprom.domain.AdminPin
 import com.example.postopeprom.domain.DndPolicyChange
+import com.example.postopeprom.domain.OnboardingAssistance
+import com.example.postopeprom.domain.OnboardingInput
+import com.example.postopeprom.domain.OnboardingValidation
 import com.example.postopeprom.domain.DndPolicyHistory
 import com.example.postopeprom.domain.DndWindow
 import com.example.postopeprom.domain.ExportInclusion
@@ -148,6 +154,9 @@ class PostOpRepository(private val db: AppDatabase) {
     ): ScheduleSyncResult {
         val patient = db.patientDao().getByStudyId(studyId)
         if (patient?.isPreopOnly == true) return ScheduleSyncResult()
+        // P0-1: not_activated candidate에게는 postoperative schedule/alarm을 만들지 않는다.
+        // (legacy/null·activated는 기존 동작 유지)
+        if (patient?.t0ActivationStatus == ActivationStatus.NOT_ACTIVATED) return ScheduleSyncResult()
         if (surgeryEndEpochMs <= 0L) return ScheduleSyncResult()
 
         val programHours = AppConstants.TARGET_HOURS
@@ -239,6 +248,89 @@ class PostOpRepository(private val db: AppDatabase) {
 
     suspend fun listTargetHoursForStudy(studyId: String): List<Int> =
         db.assessmentDao().listAssessmentsForStudy(studyId).map { it.targetHour }.distinct()
+
+    /**
+     * P1-1: onboarding/self-efficacy 입력을 저장합니다(T0 activation 전). 검증 실패 시
+     * 저장하지 않고 [OnboardingValidation.Invalid]를 반환합니다.
+     */
+    suspend fun saveOnboarding(
+        studyId: String,
+        selfEfficacy1to5: Int?,
+        assistanceLevel: Int?,
+        additionalInstructionCount: Int?,
+        onboardingDurationSec: Int?,
+        nowMs: Long
+    ): OnboardingValidation {
+        val patient = db.patientDao().getByStudyId(studyId.trim())
+            ?: return OnboardingValidation.Invalid("unknown study")
+        val validation = OnboardingInput.validate(
+            selfEfficacy1to5, assistanceLevel, additionalInstructionCount, onboardingDurationSec
+        )
+        if (validation is OnboardingValidation.Invalid) return validation
+        db.patientDao().upsert(
+            patient.copy(
+                selfEfficacy1to5 = selfEfficacy1to5,
+                onboardingAssistanceLevel = assistanceLevel,
+                additionalInstructionCount = additionalInstructionCount,
+                onboardingDurationSec = onboardingDurationSec,
+                onboardingRecordedAtEpochMs = nowMs
+            )
+        )
+        return OnboardingValidation.Ok
+    }
+
+    /**
+     * P0-1: T0를 확정하고 activation한다. onboarding level 4면 차단하고 record는 삭제하지 않는다.
+     * activation 성공 시에만 12개 postoperative assessment/alarm을 생성한다.
+     */
+    suspend fun activatePatient(
+        studyId: String,
+        t0EpochMs: Long,
+        nowMs: Long
+    ): ActivationResult {
+        val sid = studyId.trim()
+        val patient = db.patientDao().getByStudyId(sid)
+            ?: return ActivationResult.Invalid("unknown study")
+        if (t0EpochMs <= 0L) return ActivationResult.Invalid("invalid T0")
+        if (OnboardingAssistance.blocksActivation(patient.onboardingAssistanceLevel)) {
+            return ActivationResult.Blocked(ActivationFailureReason.UnableIndependentUseAfterOnboarding)
+        }
+        db.patientDao().upsert(
+            patient.copy(
+                surgeryEndTimeEpochMs = t0EpochMs,
+                t0ActivationStatus = ActivationStatus.ACTIVATED,
+                t0ActivationAtEpochMs = nowMs,
+                activationScreenFailure = false,
+                activationFailureReason = null,
+                activationFailureOtherText = null
+            )
+        )
+        syncAssessmentScheduleForStudy(sid, t0EpochMs)
+        return ActivationResult.Activated
+    }
+
+    /**
+     * P0-1: activation하지 않음(상호배타적 결정). preop/screening record는 보존하고
+     * postoperative schedule/alarm은 만들지 않으며 alarm resync도 하지 않는다.
+     */
+    suspend fun markNotActivated(
+        studyId: String,
+        failureReason: ActivationFailureReason,
+        otherText: String?,
+        nowMs: Long
+    ) {
+        val patient = db.patientDao().getByStudyId(studyId.trim()) ?: return
+        db.patientDao().upsert(
+            patient.copy(
+                t0ActivationStatus = ActivationStatus.NOT_ACTIVATED,
+                t0ActivationAtEpochMs = nowMs,
+                activationScreenFailure = true,
+                activationFailureReason = failureReason.code,
+                activationFailureOtherText =
+                    if (failureReason == ActivationFailureReason.Other) otherText?.takeIf { it.isNotBlank() } else null
+            )
+        )
+    }
 
     suspend fun updateSurgeryEndForStudy(studyId: String, newSurgeryEndEpochMs: Long) {
         val patient = db.patientDao().getByStudyId(studyId) ?: return
@@ -598,6 +690,15 @@ class PostOpRepository(private val db: AppDatabase) {
      * 연구 중단: 사유·시각·중단 설문을 남기고, 미제출 수술 후 시점에 이유를 채운 뒤
      * 이 기기의 활성 연결을 해제합니다. 알람 취소는 호출 측에서 먼저 합니다.
      */
+    /**
+     * P0-6: 실제 퇴원 시각을 기록합니다. withdrawal/discontinuation 시각과 별개이며
+     * 기존 assessment row를 삭제하지 않습니다. null이면 미기록(퇴원 안 함/미상).
+     */
+    suspend fun setDischargeDatetime(studyId: String, dischargeAtEpochMs: Long?) {
+        val patient = db.patientDao().getByStudyId(studyId.trim()) ?: return
+        db.patientDao().upsert(patient.copy(dischargeAtEpochMs = dischargeAtEpochMs))
+    }
+
     suspend fun discontinueStudy(
         studyId: String,
         reason: StudyDiscontinuationReason,

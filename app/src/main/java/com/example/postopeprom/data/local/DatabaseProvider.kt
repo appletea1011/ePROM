@@ -401,6 +401,32 @@ object DatabaseProvider {
         }
     }
 
+    /** P0-6: 실제 퇴원 시각(nullable). 기존 데이터 보존. */
+    private val MIGRATION_17_18 = object : Migration(17, 18) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE patients ADD COLUMN discharge_at_epoch_ms INTEGER")
+        }
+    }
+
+    /**
+     * P1-1 + P0-1: onboarding/self-efficacy와 T0 activation 필드(모두 nullable).
+     * 기존 v16~v18 participant는 status=null(legacy/unknown)로 보존하며 상태를 추정하지 않는다.
+     */
+    private val MIGRATION_18_19 = object : Migration(18, 19) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE patients ADD COLUMN self_efficacy_1to5 INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN onboarding_assistance_level INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN additional_instruction_count INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN onboarding_duration_sec INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN onboarding_recorded_at_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN t0_activation_status TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN t0_activation_at_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN activation_screen_failure INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN activation_failure_reason TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN activation_failure_other_text TEXT")
+        }
+    }
+
     /** 순서대로 등록되는 모든 마이그레이션(테스트에서 개별 접근 가능). */
     val MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
@@ -418,7 +444,9 @@ object DatabaseProvider {
         MIGRATION_13_14,
         MIGRATION_14_15,
         MIGRATION_15_16,
-        MIGRATION_16_17
+        MIGRATION_16_17,
+        MIGRATION_17_18,
+        MIGRATION_18_19
     )
 
     @Volatile

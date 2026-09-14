@@ -1,0 +1,1031 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 19,
+    "identityHash": "d5a03fd9644b09427aadd398acb01398",
+    "entities": [
+      {
+        "tableName": "patients",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`study_id` TEXT NOT NULL, `patient_registration_number` TEXT NOT NULL, `surgery_end_time_epoch_ms` INTEGER NOT NULL, `group_name` TEXT NOT NULL, `created_at_epoch_ms` INTEGER NOT NULL, `is_dnd_enabled` INTEGER NOT NULL, `dnd_start_minute_of_day` INTEGER NOT NULL, `dnd_end_minute_of_day` INTEGER NOT NULL, `dnd_initial_enabled` INTEGER, `dnd_initial_start_minute_of_day` INTEGER, `dnd_initial_end_minute_of_day` INTEGER, `dnd_initial_recorded_at_epoch_ms` INTEGER, `discharge_at_epoch_ms` INTEGER, `self_efficacy_1to5` INTEGER, `onboarding_assistance_level` INTEGER, `additional_instruction_count` INTEGER, `onboarding_duration_sec` INTEGER, `onboarding_recorded_at_epoch_ms` INTEGER, `t0_activation_status` TEXT, `t0_activation_at_epoch_ms` INTEGER, `activation_screen_failure` INTEGER, `activation_failure_reason` TEXT, `activation_failure_other_text` TEXT, `is_preop_only` INTEGER NOT NULL DEFAULT 0, `staff_note` TEXT NOT NULL DEFAULT '', `is_withdrawn` INTEGER NOT NULL DEFAULT 0, `withdrawal_reason_code` TEXT, `withdrawn_at_epoch_ms` INTEGER NOT NULL DEFAULT 0, `exit_survey_refused` INTEGER NOT NULL DEFAULT 0, `usability_global_burden_0_10` INTEGER, `usability_learn_app_5` INTEGER, `usability_complete_alone_5` INTEGER, `usability_understand_alarm_5` INTEGER, `usability_alarm_method_5` INTEGER, `usability_survey_count_5` INTEGER, `usability_survey_length_5` INTEGER, `usability_night_sleep_5` INTEGER, `usability_overall_satisfaction_5` INTEGER, `usability_future_use_5` INTEGER, PRIMARY KEY(`study_id`))",
+        "fields": [
+          {
+            "fieldPath": "studyId",
+            "columnName": "study_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patientRegistrationNumber",
+            "columnName": "patient_registration_number",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "surgeryEndTimeEpochMs",
+            "columnName": "surgery_end_time_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupName",
+            "columnName": "group_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "created_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDndEnabled",
+            "columnName": "is_dnd_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dndStartMinuteOfDay",
+            "columnName": "dnd_start_minute_of_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dndEndMinuteOfDay",
+            "columnName": "dnd_end_minute_of_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dndInitialEnabled",
+            "columnName": "dnd_initial_enabled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dndInitialStartMinuteOfDay",
+            "columnName": "dnd_initial_start_minute_of_day",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dndInitialEndMinuteOfDay",
+            "columnName": "dnd_initial_end_minute_of_day",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dndInitialRecordedAtEpochMs",
+            "columnName": "dnd_initial_recorded_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dischargeAtEpochMs",
+            "columnName": "discharge_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "selfEfficacy1to5",
+            "columnName": "self_efficacy_1to5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "onboardingAssistanceLevel",
+            "columnName": "onboarding_assistance_level",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "additionalInstructionCount",
+            "columnName": "additional_instruction_count",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "onboardingDurationSec",
+            "columnName": "onboarding_duration_sec",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "onboardingRecordedAtEpochMs",
+            "columnName": "onboarding_recorded_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "t0ActivationStatus",
+            "columnName": "t0_activation_status",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "t0ActivationAtEpochMs",
+            "columnName": "t0_activation_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "activationScreenFailure",
+            "columnName": "activation_screen_failure",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "activationFailureReason",
+            "columnName": "activation_failure_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "activationFailureOtherText",
+            "columnName": "activation_failure_other_text",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isPreopOnly",
+            "columnName": "is_preop_only",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "staffNote",
+            "columnName": "staff_note",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "isWithdrawn",
+            "columnName": "is_withdrawn",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "withdrawalReasonCode",
+            "columnName": "withdrawal_reason_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "withdrawnAtEpochMs",
+            "columnName": "withdrawn_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "exitSurveyRefused",
+            "columnName": "exit_survey_refused",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "usabilityGlobalBurden0to10",
+            "columnName": "usability_global_burden_0_10",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityLearnApp5",
+            "columnName": "usability_learn_app_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityCompleteAlone5",
+            "columnName": "usability_complete_alone_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityUnderstandAlarm5",
+            "columnName": "usability_understand_alarm_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityAlarmMethod5",
+            "columnName": "usability_alarm_method_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilitySurveyCount5",
+            "columnName": "usability_survey_count_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilitySurveyLength5",
+            "columnName": "usability_survey_length_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityNightSleep5",
+            "columnName": "usability_night_sleep_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityOverallSatisfaction5",
+            "columnName": "usability_overall_satisfaction_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityFutureUse5",
+            "columnName": "usability_future_use_5",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "study_id"
+          ]
+        }
+      },
+      {
+        "tableName": "assessments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`assessment_id` TEXT NOT NULL, `study_id` TEXT NOT NULL, `target_hour` INTEGER NOT NULL, `planned_time_epoch_ms` INTEGER NOT NULL, `actual_time_epoch_ms` INTEGER, `status` TEXT NOT NULL, `late_flag` INTEGER NOT NULL, `first_submitted_at_epoch_ms` INTEGER, `patient_finalized` INTEGER NOT NULL, `missing_reason` TEXT, PRIMARY KEY(`assessment_id`), FOREIGN KEY(`study_id`) REFERENCES `patients`(`study_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "assessmentId",
+            "columnName": "assessment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "studyId",
+            "columnName": "study_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetHour",
+            "columnName": "target_hour",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plannedTimeEpochMs",
+            "columnName": "planned_time_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actualTimeEpochMs",
+            "columnName": "actual_time_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lateFlag",
+            "columnName": "late_flag",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstSubmittedAtEpochMs",
+            "columnName": "first_submitted_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "patientFinalized",
+            "columnName": "patient_finalized",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missingReason",
+            "columnName": "missing_reason",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "assessment_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_assessments_study_id_target_hour",
+            "unique": true,
+            "columnNames": [
+              "study_id",
+              "target_hour"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_assessments_study_id_target_hour` ON `${TABLE_NAME}` (`study_id`, `target_hour`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "patients",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "study_id"
+            ],
+            "referencedColumns": [
+              "study_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "prom_responses",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`assessment_id` TEXT NOT NULL, `pain_rest_nrs` INTEGER, `pain_movement_nrs` INTEGER, `nausea_score` INTEGER, `vomiting_count` INTEGER, `vomiting_answered` INTEGER NOT NULL DEFAULT 0, `bowel_gas_passed` INTEGER NOT NULL DEFAULT 0, `bowel_gas_answered` INTEGER NOT NULL DEFAULT 0, `dizziness_score` INTEGER, `sedation_score` INTEGER, `satisfaction_score` INTEGER, `free_text` TEXT, `submitted_at_epoch_ms` INTEGER NOT NULL, `updated_at_epoch_ms` INTEGER, `qor15_breathing` INTEGER, `qor15_eating` INTEGER, `qor15_resting` INTEGER, `qor15_sleeping` INTEGER, `qor15_hygiene` INTEGER, `qor15_communication` INTEGER, `qor15_support` INTEGER, `qor15_work` INTEGER, `qor15_emotion_control` INTEGER, `qor15_happiness` INTEGER, `qor15_moderate_pain` INTEGER, `qor15_severe_pain` INTEGER, `qor15_nausea_vomiting` INTEGER, `qor15_anxiety` INTEGER, `qor15_sadness` INTEGER, `is_draft` INTEGER NOT NULL DEFAULT 0, `form_opened_at_epoch_ms` INTEGER, `time_to_complete_sec` INTEGER, `active_fill_ms` INTEGER, `device_use_frequency` TEXT, PRIMARY KEY(`assessment_id`), FOREIGN KEY(`assessment_id`) REFERENCES `assessments`(`assessment_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "assessmentId",
+            "columnName": "assessment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "painRestNrs",
+            "columnName": "pain_rest_nrs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "painMovementNrs",
+            "columnName": "pain_movement_nrs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "nauseaScore",
+            "columnName": "nausea_score",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "vomitingCount",
+            "columnName": "vomiting_count",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "vomitingAnswered",
+            "columnName": "vomiting_answered",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "bowelGasPassed",
+            "columnName": "bowel_gas_passed",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "bowelGasAnswered",
+            "columnName": "bowel_gas_answered",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "dizzinessScore",
+            "columnName": "dizziness_score",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sedationScore",
+            "columnName": "sedation_score",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "satisfactionScore",
+            "columnName": "satisfaction_score",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "freeText",
+            "columnName": "free_text",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "submittedAtEpochMs",
+            "columnName": "submitted_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updated_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Breathing",
+            "columnName": "qor15_breathing",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Eating",
+            "columnName": "qor15_eating",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Resting",
+            "columnName": "qor15_resting",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Sleeping",
+            "columnName": "qor15_sleeping",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Hygiene",
+            "columnName": "qor15_hygiene",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Communication",
+            "columnName": "qor15_communication",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Support",
+            "columnName": "qor15_support",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Work",
+            "columnName": "qor15_work",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15EmotionControl",
+            "columnName": "qor15_emotion_control",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Happiness",
+            "columnName": "qor15_happiness",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15ModeratePain",
+            "columnName": "qor15_moderate_pain",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15SeverePain",
+            "columnName": "qor15_severe_pain",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15NauseaVomiting",
+            "columnName": "qor15_nausea_vomiting",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Anxiety",
+            "columnName": "qor15_anxiety",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Sadness",
+            "columnName": "qor15_sadness",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isDraft",
+            "columnName": "is_draft",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "formOpenedAtEpochMs",
+            "columnName": "form_opened_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "timeToCompleteSec",
+            "columnName": "time_to_complete_sec",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "activeFillMs",
+            "columnName": "active_fill_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "deviceUseFrequency",
+            "columnName": "device_use_frequency",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "assessment_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "assessments",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "assessment_id"
+            ],
+            "referencedColumns": [
+              "assessment_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "app_session",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `locked_study_id` TEXT, `is_patient_locked` INTEGER NOT NULL, `last_admin_auth_at_epoch_ms` INTEGER, `admin_pin_hash` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lockedStudyId",
+            "columnName": "locked_study_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isPatientLocked",
+            "columnName": "is_patient_locked",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastAdminAuthAtEpochMs",
+            "columnName": "last_admin_auth_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "adminPinHash",
+            "columnName": "admin_pin_hash",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "notification_preferences",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `is_dnd_enabled` INTEGER NOT NULL, `dnd_start_minute_of_day` INTEGER NOT NULL, `dnd_end_minute_of_day` INTEGER NOT NULL, `reminder_interval_minutes` INTEGER NOT NULL, `device_label` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDndEnabled",
+            "columnName": "is_dnd_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dndStartMinuteOfDay",
+            "columnName": "dnd_start_minute_of_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dndEndMinuteOfDay",
+            "columnName": "dnd_end_minute_of_day",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reminderIntervalMinutes",
+            "columnName": "reminder_interval_minutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceLabel",
+            "columnName": "device_label",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "notification_jobs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`job_id` TEXT NOT NULL, `assessment_id` TEXT NOT NULL, `scheduled_at_epoch_ms` INTEGER NOT NULL, `fired_at_epoch_ms` INTEGER, `status` TEXT NOT NULL, PRIMARY KEY(`job_id`))",
+        "fields": [
+          {
+            "fieldPath": "jobId",
+            "columnName": "job_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assessmentId",
+            "columnName": "assessment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduledAtEpochMs",
+            "columnName": "scheduled_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firedAtEpochMs",
+            "columnName": "fired_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "job_id"
+          ]
+        }
+      },
+      {
+        "tableName": "notification_policy_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`history_id` TEXT NOT NULL, `study_id` TEXT, `changed_at_epoch_ms` INTEGER NOT NULL, `changed_by` TEXT NOT NULL, `prev_enabled` INTEGER, `prev_dnd_start_minute_of_day` INTEGER, `prev_dnd_end_minute_of_day` INTEGER, `new_enabled` INTEGER, `new_dnd_start_minute_of_day` INTEGER, `new_dnd_end_minute_of_day` INTEGER, `reason` TEXT NOT NULL, PRIMARY KEY(`history_id`))",
+        "fields": [
+          {
+            "fieldPath": "historyId",
+            "columnName": "history_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "studyId",
+            "columnName": "study_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "changedAtEpochMs",
+            "columnName": "changed_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "changedBy",
+            "columnName": "changed_by",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "prevEnabled",
+            "columnName": "prev_enabled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "prevDndStartMinuteOfDay",
+            "columnName": "prev_dnd_start_minute_of_day",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "prevDndEndMinuteOfDay",
+            "columnName": "prev_dnd_end_minute_of_day",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "newEnabled",
+            "columnName": "new_enabled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "newDndStartMinuteOfDay",
+            "columnName": "new_dnd_start_minute_of_day",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "newDndEndMinuteOfDay",
+            "columnName": "new_dnd_end_minute_of_day",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "history_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_notification_policy_history_study_id_changed_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "study_id",
+              "changed_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_notification_policy_history_study_id_changed_at_epoch_ms` ON `${TABLE_NAME}` (`study_id`, `changed_at_epoch_ms`)"
+          }
+        ]
+      },
+      {
+        "tableName": "patient_reminder_slots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`study_id` TEXT NOT NULL, `target_hour` INTEGER NOT NULL, `slot_index` INTEGER NOT NULL, `reminder_enabled` INTEGER NOT NULL, `confirmed_trigger_epoch_ms` INTEGER NOT NULL DEFAULT 0, `selection_locked` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`study_id`, `target_hour`))",
+        "fields": [
+          {
+            "fieldPath": "studyId",
+            "columnName": "study_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetHour",
+            "columnName": "target_hour",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slotIndex",
+            "columnName": "slot_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reminderEnabled",
+            "columnName": "reminder_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confirmedTriggerEpochMs",
+            "columnName": "confirmed_trigger_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "selectionLocked",
+            "columnName": "selection_locked",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "study_id",
+            "target_hour"
+          ]
+        }
+      },
+      {
+        "tableName": "outpatient_qor_visits",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`visit_id` TEXT NOT NULL, `patient_registration_number` TEXT NOT NULL, `age_years` INTEGER NOT NULL, `sex_code` TEXT NOT NULL, `administered_on_epoch_ms` INTEGER NOT NULL, `created_at_epoch_ms` INTEGER NOT NULL, `qor15_breathing` INTEGER, `qor15_eating` INTEGER, `qor15_resting` INTEGER, `qor15_sleeping` INTEGER, `qor15_hygiene` INTEGER, `qor15_communication` INTEGER, `qor15_support` INTEGER, `qor15_work` INTEGER, `qor15_emotion_control` INTEGER, `qor15_happiness` INTEGER, `qor15_moderate_pain` INTEGER, `qor15_severe_pain` INTEGER, `qor15_nausea_vomiting` INTEGER, `qor15_anxiety` INTEGER, `qor15_sadness` INTEGER, `pain_control_satisfaction_7` INTEGER, `usability_global_burden_0_10` INTEGER, `usability_learn_app_5` INTEGER, `usability_complete_alone_5` INTEGER, `usability_understand_alarm_5` INTEGER, `usability_alarm_method_5` INTEGER, `usability_survey_count_5` INTEGER, `usability_survey_length_5` INTEGER, `usability_night_sleep_5` INTEGER, `usability_overall_satisfaction_5` INTEGER, `usability_future_use_5` INTEGER, `is_draft` INTEGER NOT NULL DEFAULT 1, `submitted_at_epoch_ms` INTEGER NOT NULL, `updated_at_epoch_ms` INTEGER, `form_opened_at_epoch_ms` INTEGER, `time_to_complete_sec` INTEGER, `active_fill_ms` INTEGER, PRIMARY KEY(`visit_id`))",
+        "fields": [
+          {
+            "fieldPath": "visitId",
+            "columnName": "visit_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patientRegistrationNumber",
+            "columnName": "patient_registration_number",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ageYears",
+            "columnName": "age_years",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sexCode",
+            "columnName": "sex_code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "administeredOnEpochMs",
+            "columnName": "administered_on_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "created_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "qor15Breathing",
+            "columnName": "qor15_breathing",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Eating",
+            "columnName": "qor15_eating",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Resting",
+            "columnName": "qor15_resting",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Sleeping",
+            "columnName": "qor15_sleeping",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Hygiene",
+            "columnName": "qor15_hygiene",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Communication",
+            "columnName": "qor15_communication",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Support",
+            "columnName": "qor15_support",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Work",
+            "columnName": "qor15_work",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15EmotionControl",
+            "columnName": "qor15_emotion_control",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Happiness",
+            "columnName": "qor15_happiness",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15ModeratePain",
+            "columnName": "qor15_moderate_pain",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15SeverePain",
+            "columnName": "qor15_severe_pain",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15NauseaVomiting",
+            "columnName": "qor15_nausea_vomiting",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Anxiety",
+            "columnName": "qor15_anxiety",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qor15Sadness",
+            "columnName": "qor15_sadness",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "painControlSatisfaction7",
+            "columnName": "pain_control_satisfaction_7",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityGlobalBurden0to10",
+            "columnName": "usability_global_burden_0_10",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityLearnApp5",
+            "columnName": "usability_learn_app_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityCompleteAlone5",
+            "columnName": "usability_complete_alone_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityUnderstandAlarm5",
+            "columnName": "usability_understand_alarm_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityAlarmMethod5",
+            "columnName": "usability_alarm_method_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilitySurveyCount5",
+            "columnName": "usability_survey_count_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilitySurveyLength5",
+            "columnName": "usability_survey_length_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityNightSleep5",
+            "columnName": "usability_night_sleep_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityOverallSatisfaction5",
+            "columnName": "usability_overall_satisfaction_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "usabilityFutureUse5",
+            "columnName": "usability_future_use_5",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isDraft",
+            "columnName": "is_draft",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "submittedAtEpochMs",
+            "columnName": "submitted_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updated_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "formOpenedAtEpochMs",
+            "columnName": "form_opened_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "timeToCompleteSec",
+            "columnName": "time_to_complete_sec",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "activeFillMs",
+            "columnName": "active_fill_ms",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "visit_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_outpatient_qor_visits_patient_registration_number",
+            "unique": false,
+            "columnNames": [
+              "patient_registration_number"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_outpatient_qor_visits_patient_registration_number` ON `${TABLE_NAME}` (`patient_registration_number`)"
+          },
+          {
+            "name": "index_outpatient_qor_visits_administered_on_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "administered_on_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_outpatient_qor_visits_administered_on_epoch_ms` ON `${TABLE_NAME}` (`administered_on_epoch_ms`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd5a03fd9644b09427aadd398acb01398')"
+    ]
+  }
+}

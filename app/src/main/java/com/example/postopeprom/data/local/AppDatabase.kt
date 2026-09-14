@@ -32,7 +32,7 @@ import com.example.postopeprom.data.local.entity.PromResponseEntity
         PatientReminderSlotEntity::class,
         OutpatientQorVisitEntity::class
     ],
-    version = 17,
+    version = 19,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
