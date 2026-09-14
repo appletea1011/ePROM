@@ -1,0 +1,10 @@
+﻿study_id,group_name,surgery_end_at,t0_activation_status,t0_activation_datetime,activation_failure_reason,activation_failure_other_text,digital_self_efficacy_1to5,onboarding_assistance_level,additional_instruction_count,onboarding_duration_sec,discharge_datetime,dnd_initial_enabled,is_withdrawn,withdrawal_reason,withdrawn_at,exit_survey_refused,usability_global_burden_0_10,usability_learn_app_5,usability_complete_alone_5,usability_understand_alarm_5,usability_alarm_method_5,usability_survey_count_5,usability_survey_length_5,usability_night_sleep_5,usability_overall_satisfaction_5,usability_future_use_5,patient_experience_comment,patient_experience_completion_status,patient_experience_admin_context
+Maxigesic-801,Maxigesic,2026-09-01T10:30:00+09:00,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
+Maxigesic-802,Maxigesic,2026-09-01T08:00:00+09:00,,,,,,,,,,1,1,discharge,2026-09-01T18:00:00+09:00,0,2,5,5,5,5,5,5,5,5,5,,completed,discontinuation
+Maxigesic-803,Maxigesic,,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
+Maxigesic-804,Maxigesic,2026-09-01T13:00:00+09:00,,,,,,,,,,0,0,,,,,,,,,,,,,,,,
+Welpass-801,Welpass,2026-09-01T09:00:00+09:00,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
+Welpass-802,Welpass,2026-09-01T22:00:00+09:00,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
+Welpass-803,Welpass,2026-09-01T11:00:00+09:00,,,,,,,,,,1,1,patient_request,2026-09-01T17:00:00+09:00,1,,,,,,,,,,,,not_completed,discontinuation
+Welpass-804,Welpass,,,,,,,,,,,1,0,,,,,,,,,,,,,,,,
+Welpass-805,Welpass,2026-09-01T07:30:00+09:00,,,,,,,,,,0,0,,,,,,,,,,,,,,,,

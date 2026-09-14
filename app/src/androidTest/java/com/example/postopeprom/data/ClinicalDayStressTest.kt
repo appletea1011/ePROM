@@ -111,7 +111,7 @@ class ClinicalDayStressTest {
     }
 
     @Test
-    fun overnight_4h_miss_is_quiet_hours_daytime_miss_is_not() = runBlocking {
+    fun overnight_4h_miss_is_not_auto_labeled_quiet_hours() = runBlocking {
         enroll("Welpass-011", "11112222")
         submitPreop("Welpass-011", atMs = 1_000L)
         val surgeryEnd = localToday(22, 0)
@@ -119,14 +119,8 @@ class ClinicalDayStressTest {
 
         val nextMorning = surgeryEnd + (10 * hourMs)
         repository.applyAutomaticMissingReasons("Welpass-011", nextMorning)
-        assertEquals(
-            MissingReason.QUIET_HOURS.code,
-            db.assessmentDao().getByStudyAndHour("Welpass-011", 4)!!.missingReason
-        )
-        assertEquals(
-            MissingReason.QUIET_HOURS.code,
-            db.assessmentDao().getByStudyAndHour("Welpass-011", 8)!!.missingReason
-        )
+        assertNull(db.assessmentDao().getByStudyAndHour("Welpass-011", 4)!!.missingReason)
+        assertNull(db.assessmentDao().getByStudyAndHour("Welpass-011", 8)!!.missingReason)
         assertNull(db.assessmentDao().getByStudyAndHour("Welpass-011", 12)!!.missingReason)
         val snaps = snapshots("Welpass-011")
         assertNull(AssessmentProgression.pickWritable(snaps, nextMorning))
@@ -134,7 +128,7 @@ class ClinicalDayStressTest {
     }
 
     @Test
-    fun staff_visit_dnd_change_does_not_overwrite_quiet_hours() = runBlocking {
+    fun staff_visit_dnd_change_does_not_invent_quiet_hours() = runBlocking {
         enroll("Welpass-012", "12121212")
         submitPreop("Welpass-012", atMs = 1_000L)
         val surgeryEnd = localToday(22, 0)
@@ -152,10 +146,7 @@ class ClinicalDayStressTest {
         )
         repository.updateStaffNote("Welpass-012", "야간 통증 호소, DND 22–08로 조정")
         repository.applyAutomaticMissingReasons("Welpass-012", nextMorning)
-        assertEquals(
-            MissingReason.QUIET_HOURS.code,
-            db.assessmentDao().getByStudyAndHour("Welpass-012", 4)!!.missingReason
-        )
+        assertNull(db.assessmentDao().getByStudyAndHour("Welpass-012", 4)!!.missingReason)
         val patient = repository.getPatient("Welpass-012")!!
         assertEquals("야간 통증 호소, DND 22–08로 조정", patient.staffNote)
         assertEquals(22 * 60, patient.dndStartMinuteOfDay)

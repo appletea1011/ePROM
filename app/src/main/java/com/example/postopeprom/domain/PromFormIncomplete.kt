@@ -8,6 +8,7 @@ data class IncompletePromItem(
 
 object PromFormIncomplete {
     const val ID_DEVICE_USE = "deviceUse"
+    const val ID_SELF_EFFICACY = "selfEfficacy"
     const val ID_PAIN_REST = "painRest"
     const val ID_PAIN_MOVE = "painMove"
     const val ID_NAUSEA = "nausea"
@@ -23,46 +24,62 @@ object PromFormIncomplete {
 
     fun qorId(index: Int): String = "qor-$index"
 
-    fun pageOffset(showDeviceUseQuestion: Boolean): Int =
-        if (showDeviceUseQuestion) 1 else 0
+    fun pageOffset(
+        showDeviceUseQuestion: Boolean,
+        showSelfEfficacyQuestion: Boolean = false
+    ): Int =
+        (if (showDeviceUseQuestion) 1 else 0) + (if (showSelfEfficacyQuestion) 1 else 0)
 
-    fun deviceUsePage(): Int = 0
+    fun deviceUsePage(showSelfEfficacyQuestion: Boolean = false): Int =
+        if (showSelfEfficacyQuestion) 1 else 0
 
-    fun painPage(showDeviceUseQuestion: Boolean): Int =
-        PAGE_PAIN + pageOffset(showDeviceUseQuestion)
+    fun selfEfficacyPage(): Int = 0
 
-    fun symptomsPage(showDeviceUseQuestion: Boolean): Int =
-        PAGE_SYMPTOMS + pageOffset(showDeviceUseQuestion)
+    fun painPage(
+        showDeviceUseQuestion: Boolean,
+        showSelfEfficacyQuestion: Boolean = false
+    ): Int = PAGE_PAIN + pageOffset(showDeviceUseQuestion, showSelfEfficacyQuestion)
 
-    fun bowelPage(showDeviceUseQuestion: Boolean): Int =
-        PAGE_BOWEL + pageOffset(showDeviceUseQuestion)
+    fun symptomsPage(
+        showDeviceUseQuestion: Boolean,
+        showSelfEfficacyQuestion: Boolean = false
+    ): Int = PAGE_SYMPTOMS + pageOffset(showDeviceUseQuestion, showSelfEfficacyQuestion)
+
+    fun bowelPage(
+        showDeviceUseQuestion: Boolean,
+        showSelfEfficacyQuestion: Boolean = false
+    ): Int = PAGE_BOWEL + pageOffset(showDeviceUseQuestion, showSelfEfficacyQuestion)
 
     fun symptomPageCount(
         showBowelGasQuestion: Boolean,
-        showDeviceUseQuestion: Boolean = false
+        showDeviceUseQuestion: Boolean = false,
+        showSelfEfficacyQuestion: Boolean = false
     ): Int =
         (if (showBowelGasQuestion) PAGE_BOWEL + 1 else PAGE_SYMPTOMS + 1) +
-            pageOffset(showDeviceUseQuestion)
+            pageOffset(showDeviceUseQuestion, showSelfEfficacyQuestion)
 
     fun qorFirstPage(
         showBowelGasQuestion: Boolean,
-        showDeviceUseQuestion: Boolean = false
-    ): Int = symptomPageCount(showBowelGasQuestion, showDeviceUseQuestion)
+        showDeviceUseQuestion: Boolean = false,
+        showSelfEfficacyQuestion: Boolean = false
+    ): Int = symptomPageCount(showBowelGasQuestion, showDeviceUseQuestion, showSelfEfficacyQuestion)
 
     fun totalPages(
         showBowelGasQuestion: Boolean,
         includeQor15: Boolean,
-        showDeviceUseQuestion: Boolean = false
+        showDeviceUseQuestion: Boolean = false,
+        showSelfEfficacyQuestion: Boolean = false
     ): Int =
-        symptomPageCount(showBowelGasQuestion, showDeviceUseQuestion) +
+        symptomPageCount(showBowelGasQuestion, showDeviceUseQuestion, showSelfEfficacyQuestion) +
             if (includeQor15) PatientSurveyPaging.qorPageCount() else 0
 
     fun qorPage(
         index: Int,
         showBowelGasQuestion: Boolean,
-        showDeviceUseQuestion: Boolean = false
+        showDeviceUseQuestion: Boolean = false,
+        showSelfEfficacyQuestion: Boolean = false
     ): Int =
-        qorFirstPage(showBowelGasQuestion, showDeviceUseQuestion) +
+        qorFirstPage(showBowelGasQuestion, showDeviceUseQuestion, showSelfEfficacyQuestion) +
             PatientSurveyPaging.qorPageIndex(index)
 
     fun all(
@@ -77,14 +94,27 @@ object PromFormIncomplete {
         includeQor15: Boolean,
         qor15Scores: List<Int?>,
         showDeviceUseQuestion: Boolean = false,
-        deviceUseFrequency: DeviceUseFrequency? = null
+        deviceUseFrequency: DeviceUseFrequency? = null,
+        showSelfEfficacyQuestion: Boolean = false,
+        selfEfficacy1to5: Int? = null
     ): List<IncompletePromItem> {
         val items = mutableListOf<IncompletePromItem>()
-        if (showDeviceUseQuestion && deviceUseFrequency == null) {
-            items += IncompletePromItem(ID_DEVICE_USE, deviceUsePage(), DeviceUseFrequency.REVIEW_LABEL)
+        if (showSelfEfficacyQuestion && !DigitalSelfEfficacy.isValid(selfEfficacy1to5)) {
+            items += IncompletePromItem(
+                ID_SELF_EFFICACY,
+                selfEfficacyPage(),
+                DigitalSelfEfficacy.REVIEW_LABEL
+            )
         }
-        val pain = painPage(showDeviceUseQuestion)
-        val symptoms = symptomsPage(showDeviceUseQuestion)
+        if (showDeviceUseQuestion && deviceUseFrequency == null) {
+            items += IncompletePromItem(
+                ID_DEVICE_USE,
+                deviceUsePage(showSelfEfficacyQuestion),
+                DeviceUseFrequency.REVIEW_LABEL
+            )
+        }
+        val pain = painPage(showDeviceUseQuestion, showSelfEfficacyQuestion)
+        val symptoms = symptomsPage(showDeviceUseQuestion, showSelfEfficacyQuestion)
         if (painRest == null) {
             items += IncompletePromItem(ID_PAIN_REST, pain, "안정 시 통증")
         }
@@ -104,14 +134,23 @@ object PromFormIncomplete {
             items += IncompletePromItem(ID_VOMIT, symptoms, "구토")
         }
         if (showBowelGasQuestion && bowelGasPassed == null) {
-            items += IncompletePromItem(ID_BOWEL_GAS, bowelPage(showDeviceUseQuestion), "장내 가스 배출")
+            items += IncompletePromItem(
+                ID_BOWEL_GAS,
+                bowelPage(showDeviceUseQuestion, showSelfEfficacyQuestion),
+                "장내 가스 배출"
+            )
         }
         if (includeQor15) {
             Qor15Prompts.ALL.forEachIndexed { index, prompt ->
                 if (qor15Scores.getOrNull(index) == null) {
                     items += IncompletePromItem(
                         id = qorId(index),
-                        page = qorPage(index, showBowelGasQuestion, showDeviceUseQuestion),
+                        page = qorPage(
+                            index,
+                            showBowelGasQuestion,
+                            showDeviceUseQuestion,
+                            showSelfEfficacyQuestion
+                        ),
                         label = "${prompt.number}번. ${prompt.text}"
                     )
                 }
@@ -126,12 +165,14 @@ object PromFormIncomplete {
     fun requiredCount(
         showBowelGasQuestion: Boolean,
         includeQor15: Boolean,
-        showDeviceUseQuestion: Boolean = false
+        showDeviceUseQuestion: Boolean = false,
+        showSelfEfficacyQuestion: Boolean = false
     ): Int =
         6 +
             (if (showBowelGasQuestion) 1 else 0) +
             (if (includeQor15) 15 else 0) +
-            (if (showDeviceUseQuestion) 1 else 0)
+            (if (showDeviceUseQuestion) 1 else 0) +
+            (if (showSelfEfficacyQuestion) 1 else 0)
 
     fun answeredCount(
         painRest: Int?,
@@ -145,9 +186,16 @@ object PromFormIncomplete {
         includeQor15: Boolean,
         qor15Scores: List<Int?>,
         showDeviceUseQuestion: Boolean = false,
-        deviceUseFrequency: DeviceUseFrequency? = null
+        deviceUseFrequency: DeviceUseFrequency? = null,
+        showSelfEfficacyQuestion: Boolean = false,
+        selfEfficacy1to5: Int? = null
     ): Int {
-        val total = requiredCount(showBowelGasQuestion, includeQor15, showDeviceUseQuestion)
+        val total = requiredCount(
+            showBowelGasQuestion,
+            includeQor15,
+            showDeviceUseQuestion,
+            showSelfEfficacyQuestion
+        )
         val missing = all(
             painRest = painRest,
             painMovement = painMovement,
@@ -160,7 +208,9 @@ object PromFormIncomplete {
             includeQor15 = includeQor15,
             qor15Scores = qor15Scores,
             showDeviceUseQuestion = showDeviceUseQuestion,
-            deviceUseFrequency = deviceUseFrequency
+            deviceUseFrequency = deviceUseFrequency,
+            showSelfEfficacyQuestion = showSelfEfficacyQuestion,
+            selfEfficacy1to5 = selfEfficacy1to5
         ).size
         return (total - missing).coerceAtLeast(0)
     }

@@ -22,5 +22,13 @@ data class NotificationPolicyHistoryEntity(
     @ColumnInfo(name = "new_dnd_end_minute_of_day")
     val newDndEndMinuteOfDay: Int?,
     @ColumnInfo(name = "reason")
-    val reason: String
+    val reason: String,
+    @ColumnInfo(name = "study_id")
+    val studyId: String? = null,
+    @ColumnInfo(name = "prev_dnd_enabled")
+    val prevDndEnabled: Boolean? = null,
+    @ColumnInfo(name = "new_dnd_enabled")
+    val newDndEnabled: Boolean? = null,
+    @ColumnInfo(name = "event_kind")
+    val eventKind: String? = null
 )

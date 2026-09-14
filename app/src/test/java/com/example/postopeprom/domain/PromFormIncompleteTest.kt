@@ -128,4 +128,25 @@ class PromFormIncompleteTest {
             )
         )
     }
+
+    @Test
+    fun `preop self efficacy replaces device use in current protocol`() {
+        val missing = PromFormIncomplete.all(
+            painRest = 0,
+            painMovement = 0,
+            nausea = 0,
+            drowsiness = 0,
+            dizziness = 0,
+            hadVomit = false,
+            showBowelGasQuestion = false,
+            bowelGasPassed = null,
+            includeQor15 = false,
+            qor15Scores = emptyList(),
+            showSelfEfficacyQuestion = true,
+            selfEfficacy1to5 = null
+        )
+        assertEquals(PromFormIncomplete.ID_SELF_EFFICACY, missing.single().id)
+        assertEquals(0, missing.single().page)
+        assertEquals(7, PromFormIncomplete.requiredCount(false, false, showSelfEfficacyQuestion = true))
+    }
 }

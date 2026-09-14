@@ -21,7 +21,45 @@ data class NotificationJobEntity(
     @ColumnInfo(name = "fired_at_epoch_ms")
     val firedAtEpochMs: Long? = null,
     @ColumnInfo(name = "status")
-    val status: String
+    val status: String,
+    @ColumnInfo(name = "study_id")
+    val studyId: String? = null,
+    @ColumnInfo(name = "target_hour")
+    val targetHour: Int? = null,
+    @ColumnInfo(name = "event_type")
+    val eventType: String? = null,
+    @ColumnInfo(name = "intended_timestamp_epoch_ms")
+    val intendedTimestampEpochMs: Long? = null,
+    @ColumnInfo(name = "os_scheduled_timestamp_epoch_ms")
+    val osScheduledTimestampEpochMs: Long? = null,
+    @ColumnInfo(name = "actual_posted_timestamp_epoch_ms")
+    val actualPostedTimestampEpochMs: Long? = null,
+    @ColumnInfo(name = "event_recorded_timestamp_epoch_ms")
+    val eventRecordedTimestampEpochMs: Long? = null,
+    @ColumnInfo(name = "suppressed")
+    val suppressed: Boolean? = null,
+    @ColumnInfo(name = "suppression_reason")
+    val suppressionReason: String? = null,
+    @ColumnInfo(name = "rescheduled_destination_epoch_ms")
+    val rescheduledDestinationEpochMs: Long? = null,
+    @ColumnInfo(name = "source_event_id")
+    val sourceEventId: String? = null,
+    @ColumnInfo(name = "dnd_policy_event_id")
+    val dndPolicyEventId: String? = null,
+    @ColumnInfo(name = "dnd_enabled_snapshot")
+    val dndEnabledSnapshot: Boolean? = null,
+    @ColumnInfo(name = "dnd_start_snapshot")
+    val dndStartSnapshot: Int? = null,
+    @ColumnInfo(name = "dnd_end_snapshot")
+    val dndEndSnapshot: Int? = null,
+    @ColumnInfo(name = "window_start_epoch_ms")
+    val windowStartEpochMs: Long? = null,
+    @ColumnInfo(name = "window_end_epoch_ms")
+    val windowEndEpochMs: Long? = null,
+    @ColumnInfo(name = "app_version")
+    val appVersion: String? = null,
+    @ColumnInfo(name = "reminder_configuration_ref")
+    val reminderConfigurationRef: String? = null
 ) {
     companion object {
         /** 환자가 대기 화면에서 첫 알림 시각(슬롯)을 선택 */

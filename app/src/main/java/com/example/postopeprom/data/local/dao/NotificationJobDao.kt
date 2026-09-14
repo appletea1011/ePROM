@@ -19,4 +19,10 @@ interface NotificationJobDao {
 
     @Query("DELETE FROM notification_jobs")
     suspend fun deleteAll()
+
+    @Query("SELECT * FROM notification_jobs WHERE study_id = :studyId")
+    suspend fun listByStudyId(studyId: String): List<NotificationJobEntity>
+
+    @Query("SELECT * FROM notification_jobs")
+    suspend fun listAll(): List<NotificationJobEntity>
 }

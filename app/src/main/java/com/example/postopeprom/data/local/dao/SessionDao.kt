@@ -31,4 +31,12 @@ interface SessionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPolicyHistory(history: NotificationPolicyHistoryEntity)
+
+    @Query(
+        "SELECT * FROM notification_policy_history WHERE study_id = :studyId ORDER BY changed_at_epoch_ms ASC"
+    )
+    suspend fun listPolicyHistoryForStudy(studyId: String): List<NotificationPolicyHistoryEntity>
+
+    @Query("SELECT * FROM notification_policy_history ORDER BY changed_at_epoch_ms ASC")
+    suspend fun listAllPolicyHistory(): List<NotificationPolicyHistoryEntity>
 }

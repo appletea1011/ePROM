@@ -1,0 +1,120 @@
+# Analysis guide
+
+보내기 **export_version 7**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
+
+| 산출 | 역할 |
+|---|---|
+| [`sample_clinical_export/file_map.csv`](sample_clinical_export/file_map.csv) | 파일마다 한 행의 단위·키·조인 |
+| [`sample_clinical_export/data_dictionary.csv`](sample_clinical_export/data_dictionary.csv) | 모든 CSV 열 |
+| [`sample_clinical_export/ANALYST_README.md`](sample_clinical_export/ANALYST_README.md) | 태블릿 ANALYSIS 묶음에 들어가는 짧은 README |
+| [`export_spec.md`](export_spec.md) | 생성 규칙(시각 형식, 초안 제외 등) |
+
+칸이나 파일을 바꾸면 위 세 샘플과 이 문서·`DECISIONS.md`를 같이 고친다. 단위 테스트 `AnalysisDocsSyncTest`가 헤더·사전·해석본 누락을 막는다.
+
+## 태블릿에서 나오는 묶음
+
+**ANALYSIS** (관리자 「분석 파일 보내기」)
+
+- `*_README.md`, `*.json`
+- `*_patients.csv` `*_assessments.csv` `*_outpatient_visits.csv`
+- 이벤트: `*_notification_events.csv` `*_dnd_history.csv` `*_follow_up.csv` `*_routine_visits.csv` `*_unscheduled_support.csv` `*_technical_events.csv`
+- `*_provenance.csv`, `*_manifest.json`
+
+**RESTRICTED_LINKAGE** (별도 버튼)
+
+- `ePROM_RESTRICTED_LINKAGE_*.csv` — `study_id` + `patient_registration_number`만
+- 분석 LLM·Hermes 프롬프트에 **넣지 않는다**
+
+JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기 설정에 적은 값). CSV 행마다 없고 비어 있을 수 있다.
+
+## 한 행의 단위
+
+| 파일 | 한 행 | 키 | 조인 |
+|---|---|---|---|
+| `patients.csv` | 병동 환자 1명 | `study_id` | — |
+| `assessments.csv` | 병동 시점 1개 | `study_id` + `timepoint` | `patients.study_id` |
+| `outpatient_visits.csv` | 외래 방문 1회 | `visit_id` | **없음** |
+| `notification_events.csv` | 알람 사건 | `event_id` | `study_id` |
+| `dnd_history.csv` | DND 변경 | `dnd_policy_event_id` | `study_id` |
+| `follow_up.csv` | 추적 종료 사건 | `event_id` | `study_id` |
+| `routine_visits.csv` | 직원 정기 방문 | `visit_id` | `study_id` |
+| `unscheduled_support.csv` | 비정기 지원 | `support_id` | `study_id` |
+| `technical_events.csv` | 기술 사건 | `event_id` | `study_id` |
+| `provenance.csv` | 보내기 1건 | `export_id` | — |
+| `restricted_linkage.csv` | 병동 등록 환자 | `study_id` + 등록번호 | `patients.study_id` |
+
+`routine_visits.visit_id`와 `outpatient_visits.visit_id`는 **다른 키**다. 이름으로 붙이지 말 것.
+
+## 조인 / 하지 말 것
+
+붙는 것: `assessments.study_id` = `patients.study_id`. 이벤트 CSV도 병동 `study_id`.
+
+붙이지 않는 것:
+
+- 외래 `visit_id` → 병동 `study_id` (ANALYSIS·LINKAGE 어디에도 그 매핑 없음)
+- 등록번호로 분석표 조인 (등록번호는 LINKAGE에만, 프롬프트 금지)
+- 한 JSON 환자 객체 안의 `assessments`에 외래 방문이 들어 있다고 가정 (외래는 최상위 `outpatient_visits`)
+
+## 3대 태블릿 합본
+
+클라우드 동기화 없음. 각 보내기는 **그 기기 Room 스냅샷**. 앱은 합치지 않는다.
+
+합본 분석(유지):
+
+- 병동 `patients`/`assessments`는 `study_id` 패널
+- 외래는 `visit_id` 방문 단위로 **따로**
+- 병동 태블릿이 둘이면 `study_id`가 기기 간에 겹치지 않게 운영하거나, 합칠 때 `device_label`/`export_id`를 붙인다
+- `docs/sample_clinical_export/`는 한 DB에 병동+외래를 같이 넣은 예시이지 3대 합본이 아니다
+
+## 준수율
+
+- 분모: `assessments` 행 (수술후 pending/missed/discontinued 포함)
+- 분자: `status=completed`
+- `discontinued`: 연구 중단 후 **아직 제출하지 않은** 잔여 시점. `missed`와 나눈다
+- `is_withdrawn`: 환자 플래그. 이미 낸 시점은 `completed`로 남는다
+- 수술전만 있고 한 번도 제출하지 않은 행은 내보내기에 없음
+- 초안 PROM은 없음
+
+## status / missing_reason
+
+`status`: `completed` | `pending` | `active` | `missed` | `discontinued`
+
+`missing_reason`: `refused` | `discharged` | `other`
+
+- 창이 지났고 이유가 없으면 빈 칸 + `status=missed`
+- `quiet_hours` / `asleep`는 신규 부여 없고 내보내면 빈 칸
+- `refused`는 `status=missed`
+
+## QoR-15K
+
+시점: preop, 24h, 48h, 72h. 다른 시점 행의 `qor15_*`는 빈 칸.
+
+문항 11–15는 **이미 역채점**(높을수록 좋음). 총점 `qor15_total`. **재역채점 금지.**
+
+외래 QoR도 동일 규칙.
+
+## DND
+
+제외 플래그는 `dnd_unalerted_opportunity`만 (창 **전체**가 당시 DND이고 posted/shown=0).
+
+`posted/shown` ≠ 환자 acknowledgement.
+
+## 작성 시간
+
+`opened_at`, `first_response_at`, `submitted_at`, `active_fill_sec`
+
+벽시계 초는 시각을 빼서 계산. `time_to_complete_sec` / `elapsed_completion_duration_sec` 칸 없음.
+
+시각 형식: `yyyy-MM-dd'T'HH:mm:ssXXX` (기기 시간대). CSV 불리언 `0`/`1`.
+
+## LLM에 넣는 순서
+
+1. README (`llm_attach=core` 파일의 해석)
+2. ANALYSIS JSON 하나
+3. 질문이 알람·DND·방문·지원·기술일 때만 해당 이벤트 CSV (`llm_attach=events`)
+
+넣지 말 것: `restricted_linkage`, 등록번호, 없는 wide 84열.
+
+## 빠진 칸(의도)
+
+`satisfaction`, `device_use_frequency`, `free_text`(PROM), `window_closed`, `includes_qor15`, `target_hour`(assessments 표), `record_kind`, `activation_screen_failure`, `time_to_complete_sec`, `elapsed_completion_duration_sec`, `submitted_before_alarm`, provenance의 Git commit 칸.

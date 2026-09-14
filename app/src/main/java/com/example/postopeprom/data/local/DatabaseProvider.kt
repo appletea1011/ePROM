@@ -278,6 +278,153 @@ object DatabaseProvider {
         }
     }
 
+    val MIGRATION_16_17 = object : Migration(16, 17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE patients ADD COLUMN t0_activation_status TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN t0_activation_datetime_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN activation_screen_failure INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN activation_failure_reason TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN activation_failure_other_text TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN dnd_initial_enabled INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN dnd_initial_start_minute_of_day INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN dnd_initial_end_minute_of_day INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN dnd_initial_recorded_datetime_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN discharge_datetime_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN digital_self_efficacy_1to5 INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN self_efficacy_recorded_datetime_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN onboarding_assistance_level INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN additional_instruction_count INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN onboarding_duration_sec INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN onboarding_recorded_datetime_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE patients ADD COLUMN patient_experience_comment TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN patient_experience_completion_status TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN patient_experience_noncompletion_reason TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN patient_experience_admin_context TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN patient_experience_instrument_version TEXT")
+            db.execSQL("ALTER TABLE patients ADD COLUMN patient_experience_administered_at_epoch_ms INTEGER")
+
+            db.execSQL("ALTER TABLE assessments ADD COLUMN questionnaire_open_datetime_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE assessments ADD COLUMN first_response_datetime_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE assessments ADD COLUMN elapsed_completion_duration_sec INTEGER")
+            db.execSQL("ALTER TABLE assessments ADD COLUMN active_completion_duration_sec INTEGER")
+            db.execSQL("ALTER TABLE assessments ADD COLUMN questionnaire_resume_count INTEGER")
+            db.execSQL("ALTER TABLE assessments ADD COLUMN opening_to_submission_duration_sec INTEGER")
+
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN study_id TEXT")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN target_hour INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN event_type TEXT")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN intended_timestamp_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN os_scheduled_timestamp_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN actual_posted_timestamp_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN event_recorded_timestamp_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN suppressed INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN suppression_reason TEXT")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN rescheduled_destination_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN source_event_id TEXT")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN dnd_policy_event_id TEXT")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN dnd_enabled_snapshot INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN dnd_start_snapshot INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN dnd_end_snapshot INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN window_start_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN window_end_epoch_ms INTEGER")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN app_version TEXT")
+            db.execSQL("ALTER TABLE notification_jobs ADD COLUMN reminder_configuration_ref TEXT")
+
+            db.execSQL("ALTER TABLE notification_policy_history ADD COLUMN study_id TEXT")
+            db.execSQL("ALTER TABLE notification_policy_history ADD COLUMN prev_dnd_enabled INTEGER")
+            db.execSQL("ALTER TABLE notification_policy_history ADD COLUMN new_dnd_enabled INTEGER")
+            db.execSQL("ALTER TABLE notification_policy_history ADD COLUMN event_kind TEXT")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `follow_up_events` (
+                  `event_id` TEXT NOT NULL,
+                  `study_id` TEXT NOT NULL,
+                  `event_datetime_epoch_ms` INTEGER NOT NULL,
+                  `status` TEXT NOT NULL,
+                  `initiator` TEXT,
+                  `primary_reason` TEXT,
+                  `detail_reason` TEXT,
+                  `is_temporary` INTEGER NOT NULL,
+                  `interruption_start_epoch_ms` INTEGER,
+                  `interruption_end_epoch_ms` INTEGER,
+                  `resumption_datetime_epoch_ms` INTEGER,
+                  `resolved` INTEGER,
+                  `affected_assessment_id` TEXT,
+                  `free_text` TEXT,
+                  PRIMARY KEY(`event_id`),
+                  FOREIGN KEY(`study_id`) REFERENCES `patients`(`study_id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_follow_up_events_study_id` ON `follow_up_events` (`study_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `routine_visits` (
+                  `visit_id` TEXT NOT NULL,
+                  `study_id` TEXT NOT NULL,
+                  `visit_datetime_epoch_ms` INTEGER NOT NULL,
+                  `start_epoch_ms` INTEGER,
+                  `end_epoch_ms` INTEGER,
+                  `duration_sec` INTEGER,
+                  `checklist_activities` TEXT,
+                  PRIMARY KEY(`visit_id`),
+                  FOREIGN KEY(`study_id`) REFERENCES `patients`(`study_id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_routine_visits_study_id` ON `routine_visits` (`study_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `unscheduled_support_events` (
+                  `support_id` TEXT NOT NULL,
+                  `study_id` TEXT NOT NULL,
+                  `datetime_epoch_ms` INTEGER NOT NULL,
+                  `duration_sec` INTEGER,
+                  `initiator` TEXT NOT NULL,
+                  `type` TEXT NOT NULL,
+                  `action` TEXT,
+                  `resolved` INTEGER,
+                  `affected_assessment_id` TEXT,
+                  `completed_in_window_after_restore` INTEGER,
+                  `prompting_occurred` INTEGER NOT NULL,
+                  `prompting_protocol_deviation` INTEGER NOT NULL,
+                  PRIMARY KEY(`support_id`),
+                  FOREIGN KEY(`study_id`) REFERENCES `patients`(`study_id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_unscheduled_support_events_study_id` ON `unscheduled_support_events` (`study_id`)"
+            )
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `technical_events` (
+                  `event_id` TEXT NOT NULL,
+                  `study_id` TEXT,
+                  `device_id` TEXT,
+                  `event_datetime_epoch_ms` INTEGER NOT NULL,
+                  `affected_function` TEXT,
+                  `affected_assessment_id` TEXT,
+                  `type` TEXT NOT NULL,
+                  `resolved` INTEGER,
+                  `restoration_or_replacement` TEXT,
+                  `permanent_data_loss` INTEGER NOT NULL,
+                  `primary_outcome_impact` INTEGER,
+                  `app_version` TEXT,
+                  `configuration_ref` TEXT,
+                  `material_change` INTEGER NOT NULL,
+                  PRIMARY KEY(`event_id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_technical_events_study_id` ON `technical_events` (`study_id`)")
+        }
+    }
+
     private val MIGRATION_13_14 = object : Migration(13, 14) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE patients ADD COLUMN withdrawal_reason_code TEXT")
@@ -401,7 +548,8 @@ object DatabaseProvider {
                     MIGRATION_12_13,
                     MIGRATION_13_14,
                     MIGRATION_14_15,
-                    MIGRATION_15_16
+                    MIGRATION_15_16,
+                    MIGRATION_16_17
                 )
                 .build().also { instance = it }
         }

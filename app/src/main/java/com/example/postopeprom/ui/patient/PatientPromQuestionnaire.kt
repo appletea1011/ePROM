@@ -54,6 +54,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.example.postopeprom.data.local.entity.PromResponseEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.DeviceUseFrequency
+import com.example.postopeprom.domain.DigitalSelfEfficacy
 import com.example.postopeprom.domain.StaffTourTarget
 import com.example.postopeprom.domain.IncompletePromItem
 import com.example.postopeprom.domain.OutpatientUsability
@@ -84,6 +85,7 @@ import com.example.postopeprom.ui.components.SuccessBanner
 import com.example.postopeprom.ui.components.TabletContentContainer
 import com.example.postopeprom.ui.components.detectActiveFill
 import com.example.postopeprom.ui.components.rememberFormActiveFillClock
+import com.example.postopeprom.ui.components.rememberQuestionnaireTelemetryHolder
 import com.example.postopeprom.ui.theme.HospitalBrand
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
@@ -484,6 +486,40 @@ private fun VomitBlock(
 }
 
 @Composable
+private fun SelfEfficacyBlock(
+    selected: Int?,
+    onSelect: (Int) -> Unit,
+    enabled: Boolean,
+    incomplete: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    IncompleteQuestionFrame(incomplete = incomplete, modifier = modifier) {
+        Text(
+            text = DigitalSelfEfficacy.QUESTION,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            (DigitalSelfEfficacy.MIN..DigitalSelfEfficacy.MAX).forEach { score ->
+                val label = DigitalSelfEfficacy.likertLabelsKo.getOrNull(score - 1).orEmpty()
+                LargeChoiceButton(
+                    text = "$score · $label",
+                    selected = selected == score,
+                    enabled = enabled,
+                    onClick = { onSelect(score) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun DeviceUseBlock(
     selected: DeviceUseFrequency?,
     onSelect: (DeviceUseFrequency) -> Unit,
@@ -688,6 +724,9 @@ private fun WardPromPageContent(
     showDeviceUseQuestion: Boolean = false,
     deviceUseFrequency: DeviceUseFrequency? = null,
     onDeviceUseFrequency: (DeviceUseFrequency) -> Unit = {},
+    showSelfEfficacyQuestion: Boolean = false,
+    selfEfficacy1to5: Int? = null,
+    onSelfEfficacy: (Int) -> Unit = {},
     painRest: Int?,
     onPainRest: (Int) -> Unit,
     painMove: Int?,
@@ -717,7 +756,15 @@ private fun WardPromPageContent(
     qor15Requesters: List<BringIntoViewRequester>
 ) {
     when {
-        showDeviceUseQuestion && formPage == PromFormIncomplete.deviceUsePage() -> {
+        showSelfEfficacyQuestion && formPage == PromFormIncomplete.selfEfficacyPage() -> {
+            SelfEfficacyBlock(
+                selected = selfEfficacy1to5,
+                onSelect = onSelfEfficacy,
+                enabled = true,
+                incomplete = PromFormIncomplete.ID_SELF_EFFICACY in highlightedIds
+            )
+        }
+        showDeviceUseQuestion && formPage == PromFormIncomplete.deviceUsePage(showSelfEfficacyQuestion) -> {
             DeviceUseBlock(
                 selected = deviceUseFrequency,
                 onSelect = onDeviceUseFrequency,
@@ -725,7 +772,7 @@ private fun WardPromPageContent(
                 incomplete = PromFormIncomplete.ID_DEVICE_USE in highlightedIds
             )
         }
-        formPage == PromFormIncomplete.painPage(showDeviceUseQuestion) -> {
+        formPage == PromFormIncomplete.painPage(showDeviceUseQuestion, showSelfEfficacyQuestion) -> {
             NrsQuestion(
                 title = "안정 시 통증",
                 description = "침상에 편안히 누워 있을 때의 통증 정도를 선택해 주세요.",
@@ -756,7 +803,7 @@ private fun WardPromPageContent(
                 modifier = Modifier.bringIntoViewRequester(nauseaRequester)
             )
         }
-        formPage == PromFormIncomplete.symptomsPage(showDeviceUseQuestion) -> {
+        formPage == PromFormIncomplete.symptomsPage(showDeviceUseQuestion, showSelfEfficacyQuestion) -> {
             NrsQuestion(
                 title = "졸림",
                 description = "지금 졸리거나 멍해서 깨어 있기 어려운 정도를 선택해 주세요.",
@@ -790,7 +837,7 @@ private fun WardPromPageContent(
                 modifier = Modifier.bringIntoViewRequester(vomitRequester)
             )
         }
-        formPage == PromFormIncomplete.bowelPage(showDeviceUseQuestion) && showBowelGasQuestion -> {
+        formPage == PromFormIncomplete.bowelPage(showDeviceUseQuestion, showSelfEfficacyQuestion) && showBowelGasQuestion -> {
             BowelGasBlock(
                 bowelGasPassed = bowelGasPassed,
                 onBowelGasPassedChange = onBowelGasPassed,
@@ -803,7 +850,8 @@ private fun WardPromPageContent(
             Qor15PagedPage(
                 pageIndex = formPage - PromFormIncomplete.qorFirstPage(
                     showBowelGasQuestion,
-                    showDeviceUseQuestion
+                    showDeviceUseQuestion,
+                    showSelfEfficacyQuestion
                 ),
                 scores = qor15Scores,
                 onScoreChange = onQor15Score,
@@ -829,8 +877,10 @@ private fun ActivePromForm(
 ) {
     val includeQor15 = AppConstants.includesQor15(targetHour)
     val isPreop = formKind == PromSurveyFormKind.PreopBaseline
-    val showDeviceUseQuestion = isPreop
+    val showDeviceUseQuestion = false
+    val showSelfEfficacyQuestion = isPreop
     var deviceUseFrequency by remember(assessmentId) { mutableStateOf<DeviceUseFrequency?>(null) }
+    var selfEfficacy1to5 by remember(assessmentId) { mutableStateOf<Int?>(null) }
     var painRest by remember(assessmentId) { mutableStateOf<Int?>(null) }
     var painMove by remember(assessmentId) { mutableStateOf<Int?>(null) }
     var nausea by remember(assessmentId) { mutableStateOf<Int?>(null) }
@@ -855,10 +905,13 @@ private fun ActivePromForm(
     val totalPages = PromFormIncomplete.totalPages(
         showBowelGasQuestion,
         includeQor15,
-        showDeviceUseQuestion
+        showDeviceUseQuestion,
+        showSelfEfficacyQuestion
     )
     val scope = rememberCoroutineScope()
     val fillClock = rememberFormActiveFillClock(assessmentId)
+    val telemetry = rememberQuestionnaireTelemetryHolder(assessmentId)
+    var firstAnswerRecorded by remember(assessmentId) { mutableStateOf(false) }
     val pageTopRequester = remember(assessmentId) { BringIntoViewRequester() }
     val painRestRequester = remember(assessmentId) { BringIntoViewRequester() }
     val painMoveRequester = remember(assessmentId) { BringIntoViewRequester() }
@@ -896,7 +949,8 @@ private fun ActivePromForm(
             bowelGasAnswered = true,
             qor15Scores = qor15ScoresForSave(),
             activeFillMs = fillClock.snapshot(),
-            deviceUseFrequency = deviceUseFrequency?.code
+            deviceUseFrequency = deviceUseFrequency?.code,
+            selfEfficacy1to5 = selfEfficacy1to5
         )
     } else {
         vm.autoSavePatientProm(
@@ -926,10 +980,13 @@ private fun ActivePromForm(
         includeQor15 = includeQor15,
         qor15Scores = qor15Scores,
         showDeviceUseQuestion = showDeviceUseQuestion,
-        deviceUseFrequency = deviceUseFrequency
+        deviceUseFrequency = deviceUseFrequency,
+        showSelfEfficacyQuestion = showSelfEfficacyQuestion,
+        selfEfficacy1to5 = selfEfficacy1to5
     )
 
     fun requesterFor(id: String): BringIntoViewRequester? = when (id) {
+        PromFormIncomplete.ID_SELF_EFFICACY -> pageTopRequester
         PromFormIncomplete.ID_DEVICE_USE -> pageTopRequester
         PromFormIncomplete.ID_PAIN_REST -> painRestRequester
         PromFormIncomplete.ID_PAIN_MOVE -> painMoveRequester
@@ -1021,7 +1078,22 @@ private fun ActivePromForm(
             }
             fillClock.restore(existing?.activeFillMs ?: 0L)
             fillClock.onInteraction()
+            firstAnswerRecorded = existing != null && (
+                existing.painRestNrs != null ||
+                    existing.painMovementNrs != null ||
+                    existing.nauseaScore != null ||
+                    existing.deviceUseFrequency != null
+                )
+            vm.loadQuestionnaireTelemetry(assessmentId) { open, first ->
+                telemetry.restore(open, first)
+                telemetry.open()
+                if (first != null) firstAnswerRecorded = true
+                vm.persistQuestionnaireTelemetry(assessmentId, telemetry.state)
+            }
             draftLoaded = true
+        }
+        if (isPreop) {
+            selfEfficacy1to5 = vm.selfEfficacyForAssessment(assessmentId)
         }
     }
 
@@ -1050,6 +1122,7 @@ private fun ActivePromForm(
         snapshotFlow {
             listOf(
                 deviceUseFrequency,
+                selfEfficacy1to5,
                 painRest,
                 painMove,
                 nausea,
@@ -1066,6 +1139,19 @@ private fun ActivePromForm(
             .debounce(450)
             .distinctUntilChanged()
             .collect {
+                if (!firstAnswerRecorded) {
+                    val answered = painRest != null ||
+                        painMove != null ||
+                        nausea != null ||
+                        selfEfficacy1to5 != null ||
+                        deviceUseFrequency != null ||
+                        qor15Scores.any { score -> score != null }
+                    if (answered) {
+                        telemetry.interaction(isFirstAnswer = true)
+                        firstAnswerRecorded = true
+                        vm.persistQuestionnaireTelemetry(assessmentId, telemetry.state)
+                    }
+                }
                 persistDraft()
             }
     }
@@ -1086,7 +1172,9 @@ private fun ActivePromForm(
         modifier = modifier
             .fillMaxWidth()
             .then(if (stickyNavigation) Modifier.fillMaxSize() else Modifier)
-            .detectActiveFill(fillClock)
+            .detectActiveFill(fillClock) {
+                telemetry.interaction(isFirstAnswer = false)
+            }
     ) {
     if (!draftLoaded) {
         Box(
@@ -1124,12 +1212,15 @@ private fun ActivePromForm(
                 includeQor15 = includeQor15,
                 qor15Scores = qor15Scores,
                 showDeviceUseQuestion = showDeviceUseQuestion,
-                deviceUseFrequency = deviceUseFrequency
+                deviceUseFrequency = deviceUseFrequency,
+                showSelfEfficacyQuestion = showSelfEfficacyQuestion,
+                selfEfficacy1to5 = selfEfficacy1to5
             ),
             totalCount = PromFormIncomplete.requiredCount(
                 showBowelGasQuestion,
                 includeQor15,
-                showDeviceUseQuestion
+                showDeviceUseQuestion,
+                showSelfEfficacyQuestion
             ),
             currentPage = formPage,
             totalPages = totalPages,
@@ -1158,6 +1249,9 @@ private fun ActivePromForm(
                 showDeviceUseQuestion = showDeviceUseQuestion,
                 deviceUseFrequency = deviceUseFrequency,
                 onDeviceUseFrequency = { deviceUseFrequency = it },
+                showSelfEfficacyQuestion = showSelfEfficacyQuestion,
+                selfEfficacy1to5 = selfEfficacy1to5,
+                onSelfEfficacy = { selfEfficacy1to5 = it },
                 painRest = painRest,
                 onPainRest = { painRest = it },
                 painMove = painMove,
@@ -1263,6 +1357,10 @@ private fun ActivePromForm(
                             showSubmitConfirm = false
                             scope.launch {
                                 persistDraft()
+                                vm.saveQuestionnaireTelemetryNow(
+                                    assessmentId,
+                                    telemetry.submit()
+                                )
                                 if (!isPreop &&
                                     windowEndInclusiveEpochMs != null &&
                                     System.currentTimeMillis() > windowEndInclusiveEpochMs
@@ -1419,6 +1517,7 @@ fun Qor15PreviewScreen(
     var inspectKind by remember { mutableStateOf(WardInspectSurveyKind.Qor) }
     var formPage by remember { mutableIntStateOf(0) }
     var deviceUseFrequency by remember { mutableStateOf<DeviceUseFrequency?>(null) }
+    var selfEfficacy1to5 by remember { mutableStateOf<Int?>(null) }
     var painRest by remember { mutableStateOf<Int?>(null) }
     var painMove by remember { mutableStateOf<Int?>(null) }
     var nausea by remember { mutableStateOf<Int?>(null) }
@@ -1432,12 +1531,14 @@ fun Qor15PreviewScreen(
     var showPreviewNotice by remember { mutableStateOf(false) }
     var usability by remember { mutableStateOf(OutpatientUsabilityAnswers.EMPTY) }
     var usabilityPage by remember { mutableIntStateOf(0) }
-    val showDeviceUseQuestion = inspectKind == WardInspectSurveyKind.Preop
+    val showDeviceUseQuestion = false
+    val showSelfEfficacyQuestion = inspectKind == WardInspectSurveyKind.Preop
     val includeQor15 = inspectKind != WardInspectSurveyKind.General
     val totalPages = PromFormIncomplete.totalPages(
         showBowelGasQuestion = false,
         includeQor15 = includeQor15,
-        showDeviceUseQuestion = showDeviceUseQuestion
+        showDeviceUseQuestion = showDeviceUseQuestion,
+        showSelfEfficacyQuestion = showSelfEfficacyQuestion
     )
     val qor15Requesters = remember { List(15) { BringIntoViewRequester() } }
     val painRestRequester = remember { BringIntoViewRequester() }
@@ -1460,7 +1561,9 @@ fun Qor15PreviewScreen(
         includeQor15 = includeQor15,
         qor15Scores = qor15Scores,
         showDeviceUseQuestion = showDeviceUseQuestion,
-        deviceUseFrequency = deviceUseFrequency
+        deviceUseFrequency = deviceUseFrequency,
+        showSelfEfficacyQuestion = showSelfEfficacyQuestion,
+        selfEfficacy1to5 = selfEfficacy1to5
     )
 
     fun goToPage(page: Int) {
@@ -1616,12 +1719,15 @@ fun Qor15PreviewScreen(
                             includeQor15 = includeQor15,
                             qor15Scores = qor15Scores,
                             showDeviceUseQuestion = showDeviceUseQuestion,
-                            deviceUseFrequency = deviceUseFrequency
+                            deviceUseFrequency = deviceUseFrequency,
+                            showSelfEfficacyQuestion = showSelfEfficacyQuestion,
+                            selfEfficacy1to5 = selfEfficacy1to5
                         ),
                         totalCount = PromFormIncomplete.requiredCount(
                             false,
                             includeQor15,
-                            showDeviceUseQuestion
+                            showDeviceUseQuestion,
+                            showSelfEfficacyQuestion
                         ),
                         currentPage = formPage,
                         totalPages = totalPages
@@ -1635,6 +1741,9 @@ fun Qor15PreviewScreen(
                             showDeviceUseQuestion = showDeviceUseQuestion,
                             deviceUseFrequency = deviceUseFrequency,
                             onDeviceUseFrequency = { deviceUseFrequency = it },
+                            showSelfEfficacyQuestion = showSelfEfficacyQuestion,
+                            selfEfficacy1to5 = selfEfficacy1to5,
+                            onSelfEfficacy = { selfEfficacy1to5 = it },
                             painRest = painRest,
                             onPainRest = { painRest = it },
                             painMove = painMove,

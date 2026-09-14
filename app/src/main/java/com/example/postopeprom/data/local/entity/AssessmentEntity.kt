@@ -41,5 +41,17 @@ data class AssessmentEntity(
     val patientFinalized: Boolean = false,
     /** missed 시점 이유 코드 (MissingReason.code). 거절·방해금지는 자동, 퇴원·기타는 연구진 사후 입력. */
     @ColumnInfo(name = "missing_reason")
-    val missingReason: String? = null
+    val missingReason: String? = null,
+    @ColumnInfo(name = "questionnaire_open_datetime_epoch_ms")
+    val questionnaireOpenDatetimeEpochMs: Long? = null,
+    @ColumnInfo(name = "first_response_datetime_epoch_ms")
+    val firstResponseDatetimeEpochMs: Long? = null,
+    @ColumnInfo(name = "elapsed_completion_duration_sec")
+    val elapsedCompletionDurationSec: Long? = null,
+    @ColumnInfo(name = "active_completion_duration_sec")
+    val activeCompletionDurationSec: Long? = null,
+    @ColumnInfo(name = "questionnaire_resume_count")
+    val questionnaireResumeCount: Int? = null,
+    @ColumnInfo(name = "opening_to_submission_duration_sec")
+    val openingToSubmissionDurationSec: Long? = null
 )

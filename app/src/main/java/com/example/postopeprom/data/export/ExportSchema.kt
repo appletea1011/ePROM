@@ -4,9 +4,10 @@ import com.example.postopeprom.data.local.entity.AssessmentEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.data.model.AssessmentStatus
-import com.example.postopeprom.domain.DeviceUseFrequency
+import com.example.postopeprom.domain.DigitalSelfEfficacy
 import com.example.postopeprom.domain.MissingReason
 import com.example.postopeprom.domain.OutpatientUsability
+import com.example.postopeprom.domain.PatientExperienceExtra
 import com.example.postopeprom.domain.TimepointEvaluator
 
 object ExportRecordKind {
@@ -25,8 +26,7 @@ object ExportStatus {
 
     /**
      * 내보내기용 시점 상태.
-     * 앱 내부 [AssessmentStatus]와 달리, 거부·방해금지는 missed,
-     * 연구 중단 후 미제출 시점은 discontinued 입니다.
+     * 거부만 missed로 강제하고, 예전 quiet_hours 코드는 창 평가에 맡깁니다.
      */
     fun of(
         patientFinalized: Boolean,
@@ -41,9 +41,7 @@ object ExportStatus {
         if (patientFinalized) return COMPLETED
         if (isWithdrawn) return DISCONTINUED
         val reason = MissingReason.canonicalCode(missingReason) ?: missingReason
-        if (reason == MissingReason.REFUSED.code || reason == MissingReason.QUIET_HOURS.code) {
-            return MISSED
-        }
+        if (reason == MissingReason.REFUSED.code) return MISSED
         if (targetHour == AppConstants.PREOP_BASELINE_TARGET_HOUR) return PENDING
         return when (
             evaluator.evaluate(
@@ -74,6 +72,7 @@ object ExportStatus {
 }
 
 data class ExportColumnDoc(
+    val file: String,
     val name: String,
     val applies: String,
     val type: String,
@@ -81,51 +80,9 @@ data class ExportColumnDoc(
 )
 
 object ExportSchema {
-    const val VERSION = 5
+    const val VERSION = 7
 
-    /**
-     * 제출 확정 시각이 고른 첫 알림 시각보다 앞이면 true.
-     * 알람을 고르지 않았거나 미제출이면 null(CSV 빈 칸).
-     */
-    fun submittedBeforeAlarm(
-        selectedAlarmEpochMs: Long?,
-        submittedAtEpochMs: Long?
-    ): Boolean? {
-        val selected = selectedAlarmEpochMs?.takeIf { it > 0L } ?: return null
-        val submitted = submittedAtEpochMs?.takeIf { it > 0L } ?: return null
-        return submitted < selected
-    }
-
-    val csvHeader: List<String> = listOf(
-        "record_kind",
-        "study_id",
-        "patient_registration_number",
-        "group_name",
-        "device_label",
-        "app_version",
-        "surgery_end_at",
-        "timepoint",
-        "target_hour",
-        "includes_qor15",
-        "status",
-        "window_closed",
-        "missing_reason",
-        "planned_at",
-        "form_opened_at",
-        "submitted_at",
-        "time_to_complete_sec",
-        "active_fill_sec",
-        "selected_alarm_at",
-        "submitted_before_alarm",
-        "alarm_shown_count",
-        "alarm_suppressed_dnd_count",
-        DeviceUseFrequency.COLUMN,
-        "pain_rest",
-        "pain_movement",
-        "nausea",
-        "vomiting_count",
-        "bowel_gas_passed",
-        "qor15_total",
+    val qor15ItemColumns: List<String> = listOf(
         "qor15_breathing",
         "qor15_eating",
         "qor15_resting",
@@ -140,136 +97,307 @@ object ExportSchema {
         "qor15_severe_pain",
         "qor15_nausea_vomiting",
         "qor15_anxiety",
-        "qor15_sadness",
-        "dizziness",
-        "sedation",
-        "satisfaction",
-        "free_text",
-        "updated_at",
-        "age_years",
-        "sex",
-        "administered_on",
-        "pain_control_satisfaction_7",
-        OutpatientUsability.COLUMN_BURDEN
-    ) + OutpatientUsability.likertItems.map { it.column } + listOf(
+        "qor15_sadness"
+    )
+
+    val usabilityColumns: List<String> =
+        listOf(OutpatientUsability.COLUMN_BURDEN) + OutpatientUsability.likertItems.map { it.column }
+
+    val patientHeader: List<String> = listOf(
+        "study_id",
+        "group_name",
+        "surgery_end_at",
+        "t0_activation_status",
+        "t0_activation_datetime",
+        "activation_failure_reason",
+        "activation_failure_other_text",
+        DigitalSelfEfficacy.COLUMN,
+        "onboarding_assistance_level",
+        "additional_instruction_count",
+        "onboarding_duration_sec",
+        "discharge_datetime",
+        "dnd_initial_enabled",
         "is_withdrawn",
         "withdrawal_reason",
         "withdrawn_at",
         "exit_survey_refused"
+    ) + usabilityColumns + listOf(
+        PatientExperienceExtra.COMMENT_COLUMN,
+        "patient_experience_completion_status",
+        "patient_experience_admin_context"
     )
 
+    val assessmentHeader: List<String> = listOf(
+        "study_id",
+        "timepoint",
+        "status",
+        "missing_reason",
+        "planned_at",
+        "opened_at",
+        "first_response_at",
+        "submitted_at",
+        "active_fill_sec",
+        "questionnaire_resume_count",
+        "selected_alarm_at",
+        "alarm_shown_count",
+        "alarm_suppressed_dnd_count",
+        "dnd_unalerted_opportunity",
+        "pain_rest",
+        "pain_movement",
+        "nausea",
+        "vomiting_count",
+        "bowel_gas_passed",
+        "qor15_total"
+    ) + qor15ItemColumns + listOf(
+        "dizziness",
+        "sedation"
+    )
+
+    val outpatientHeader: List<String> = listOf(
+        "visit_id",
+        "opened_at",
+        "submitted_at",
+        "active_fill_sec",
+        "age_years",
+        "sex",
+        "administered_on",
+        "pain_control_satisfaction_7",
+        "qor15_total"
+    ) + qor15ItemColumns + usabilityColumns
+
+    /** 식별자 정책 검사용. 분석 CSV 어디에도 등록번호가 없습니다. */
+    val analysisHeaders: List<List<String>> = listOf(
+        patientHeader,
+        assessmentHeader,
+        outpatientHeader
+    )
+
+    /** 내부 집계용. 보내기 칸은 없습니다. */
+    fun submittedBeforeAlarm(
+        selectedAlarmEpochMs: Long?,
+        submittedAtEpochMs: Long?
+    ): Boolean? {
+        val selected = selectedAlarmEpochMs?.takeIf { it > 0L } ?: return null
+        val submitted = submittedAtEpochMs?.takeIf { it > 0L } ?: return null
+        return submitted < selected
+    }
+
+    fun openedAtEpochMs(
+        questionnaireOpenEpochMs: Long?,
+        formOpenedEpochMs: Long?
+    ): Long? = questionnaireOpenEpochMs?.takeIf { it > 0L }
+        ?: formOpenedEpochMs?.takeIf { it > 0L }
+
+    fun exportMissingReason(raw: String?): String {
+        val code = MissingReason.canonicalCode(raw) ?: raw.orEmpty()
+        if (code.isBlank()) return ""
+        return if (code == MissingReason.QUIET_HOURS.code) "" else code
+    }
+
     val columns: List<ExportColumnDoc> = listOf(
-        ExportColumnDoc("record_kind", "둘 다", "코드", "inpatient(병동 등록) | outpatient(외래 방문). 수술전 행도 병동 등록이면 inpatient이며 timepoint=preop로 구분합니다."),
-        ExportColumnDoc("study_id", "병동", "문자열", "연구 ID. 예: Welpass-001. 외래 행은 빈 칸."),
-        ExportColumnDoc("patient_registration_number", "둘 다", "문자열", "병원 환자등록번호."),
-        ExportColumnDoc("group_name", "병동", "문자열", "연구명(Welpass, Maxigesic 등). 외래 행은 빈 칸."),
-        ExportColumnDoc("device_label", "둘 다", "문자열", "관리자가 기기에 넣은 짧은 이름."),
-        ExportColumnDoc("app_version", "둘 다", "문자열", "내보내기 시점 앱 버전."),
-        ExportColumnDoc("surgery_end_at", "병동", "시각", "수술 종료(T0). 수술 종료 전·수술전 대기 행은 빈 칸."),
-        ExportColumnDoc("timepoint", "둘 다", "코드", "preop | 4h | 8h | … | 72h | outpatient."),
-        ExportColumnDoc("target_hour", "병동", "정수", "시점 숫자. 수술전=0. 외래 행은 빈 칸."),
-        ExportColumnDoc("includes_qor15", "둘 다", "0/1", "프로토콜상 QoR-15K가 있는 시점인지."),
+        ExportColumnDoc("patients", "study_id", "병동", "문자열", "연구 ID. 예: Welpass-001."),
+        ExportColumnDoc("patients", "group_name", "병동", "문자열", "연구명(Welpass, Maxigesic 등)."),
+        ExportColumnDoc("patients", "surgery_end_at", "병동", "시각", "수술 종료(T0). 수술전 대기 행은 빈 칸."),
+        ExportColumnDoc("patients", "t0_activation_status", "병동", "코드", "activated | not_activated. 기존 v16 행은 빈 칸."),
+        ExportColumnDoc("patients", "t0_activation_datetime", "병동", "시각", "활성화 결정 시각."),
         ExportColumnDoc(
-            "status",
-            "둘 다",
+            "patients",
+            "activation_failure_reason",
+            "병동",
             "코드",
-            "completed=제출 확정. pending=아직 창 전. active=지금 입력 창. missed=창이 지났거나 이번 설문만 거부·방해금지. discontinued=연구 중단 후 남은 미제출 시점. 외래 제출 행은 completed."
+            "icu_admission | immediate_postoperative_clinical_inability | unable_independent_use_after_onboarding | surgery_cancelled | other."
         ),
-        ExportColumnDoc("window_closed", "둘 다", "0/1", "환자가 해당 시점을 제출 확정했는지(patient_finalized)."),
+        ExportColumnDoc("patients", "activation_failure_other_text", "병동", "문자열", "other일 때만 선택 입력."),
+        ExportColumnDoc("patients", DigitalSelfEfficacy.COLUMN, "병동", "1–5", DigitalSelfEfficacy.QUESTION),
+        ExportColumnDoc("patients", "onboarding_assistance_level", "병동", "0–4", "연구자 온보딩 도움 수준. 4는 활성화 차단."),
+        ExportColumnDoc("patients", "additional_instruction_count", "병동", "정수", "추가 설명 횟수."),
+        ExportColumnDoc("patients", "onboarding_duration_sec", "병동", "초", "온보딩 시간."),
+        ExportColumnDoc("patients", "discharge_datetime", "병동", "시각", "실제 퇴원 시각. ePROM 중단 실패가 아님."),
+        ExportColumnDoc("patients", "dnd_initial_enabled", "병동", "0/1", "최초 DND 설정. 기존 불완전 이력은 빈 칸."),
+        ExportColumnDoc("patients", "is_withdrawn", "병동", "0/1", "연구 중단 여부."),
         ExportColumnDoc(
+            "patients",
+            "withdrawal_reason",
+            "병동",
+            "코드",
+            "patient_request | investigator_judgment | app_tablet_problem | discharge."
+        ),
+        ExportColumnDoc("patients", "withdrawn_at", "병동", "시각", "연구 중단 시각."),
+        ExportColumnDoc("patients", "exit_survey_refused", "병동", "0/1", "중단 사용성 설문을 거부했는지. 중단하지 않은 행은 빈 칸."),
+        ExportColumnDoc(
+            "patients",
+            OutpatientUsability.COLUMN_BURDEN,
+            "중단",
+            "0–10",
+            "연구 중단 사용성: 반복 설문의 전반적 부담."
+        )
+    ) + OutpatientUsability.likertItems.map { item ->
+        ExportColumnDoc("patients", item.column, "중단", "1–5", item.text)
+    } + listOf(
+        ExportColumnDoc(
+            "patients",
+            PatientExperienceExtra.COMMENT_COLUMN,
+            "병동",
+            "문자열",
+            "환자경험 전용 자유기술."
+        ),
+        ExportColumnDoc("patients", "patient_experience_completion_status", "병동", "코드", "completed | not_completed."),
+        ExportColumnDoc(
+            "patients",
+            "patient_experience_admin_context",
+            "병동",
+            "코드",
+            "planned_completion | discontinuation."
+        ),
+        ExportColumnDoc("assessments", "study_id", "병동", "문자열", "patients.study_id와 조인."),
+        ExportColumnDoc("assessments", "timepoint", "병동", "코드", "preop | 4h | 8h | … | 72h. QoR-15K는 preop·24h·48h·72h."),
+        ExportColumnDoc(
+            "assessments",
+            "status",
+            "병동",
+            "코드",
+            "completed=제출 확정. pending=아직 창 전. active=지금 입력 창. missed=창이 지났거나 이번 설문만 거부. discontinued=연구 중단 후 남은 미제출 시점."
+        ),
+        ExportColumnDoc(
+            "assessments",
             "missing_reason",
             "병동",
             "코드",
-            "refused=이번 설문만 거부. quiet_hours=입력 창의 절반 이상이 방해금지와 겹침(자동). discharged=연구진 사후 입력 또는 퇴원 중단의 잔여 시점. other=검사·상태 등 또는 퇴원 이외 연구 중단의 잔여 시점."
+            "refused=이번 설문만 거부. discharged=연구진 사후 입력 또는 퇴원 중단의 잔여 시점. other=검사·상태 등 또는 퇴원 이외 연구 중단의 잔여 시점. 예전 quiet_hours는 비움."
         ),
-        ExportColumnDoc("planned_at", "병동", "시각", "수술후 목표 시각(입력 창의 중앙). 수술전·외래는 빈 칸."),
-        ExportColumnDoc("form_opened_at", "둘 다", "시각", "해당 시점 설문을 연 시각. 초안만 열고 미제출이어도 남을 수 있습니다."),
-        ExportColumnDoc("submitted_at", "둘 다", "시각", "제출 확정 시각."),
-        ExportColumnDoc("time_to_complete_sec", "둘 다", "초", "폼을 연 뒤 제출까지 벽시계 초."),
-        ExportColumnDoc("active_fill_sec", "둘 다", "초", "입력이 이어진 동안만 센 초(한동안 멈추면 일시정지)."),
+        ExportColumnDoc("assessments", "planned_at", "병동", "시각", "수술후 목표 시각(입력 창의 중앙). 수술전은 빈 칸."),
         ExportColumnDoc(
+            "assessments",
+            "opened_at",
+            "병동",
+            "시각",
+            "해당 설문 인스턴스를 연 시각. 초안만 열고 미제출이어도 남을 수 있습니다."
+        ),
+        ExportColumnDoc("assessments", "first_response_at", "병동", "시각", "첫 응답 시각. 이후 수정으로 덮지 않음."),
+        ExportColumnDoc("assessments", "submitted_at", "병동", "시각", "제출 확정 시각."),
+        ExportColumnDoc(
+            "assessments",
+            "active_fill_sec",
+            "병동",
+            "초",
+            "입력이 이어진 동안만 센 초(한동안 멈추면 일시정지). 벽시계 차는 opened_at·first_response_at·submitted_at으로 계산."
+        ),
+        ExportColumnDoc("assessments", "questionnaire_resume_count", "병동", "정수", "30초 이상 무조작 후 재개 횟수."),
+        ExportColumnDoc(
+            "assessments",
             "selected_alarm_at",
             "병동",
             "시각",
-            "환자가 대기 화면에서 고른 첫 알림 시각. 고르지 않았고 알람도 안 울렸으면 빈 칸(기본 슬롯만 있는 상태는 넣지 않음). 수술전은 빈 칸."
+            "환자가 대기 화면에서 고른 첫 알림 시각. 고르지 않았고 알람도 안 울렸으면 빈 칸. 수술전은 빈 칸."
         ),
+        ExportColumnDoc("assessments", "alarm_shown_count", "병동", "정수", "해당 시점에 알람이 실제로 울린 횟수. 수술전은 빈 칸."),
         ExportColumnDoc(
-            "submitted_before_alarm",
-            "병동",
-            "0/1",
-            "제출 확정이 고른 첫 알림 시각보다 앞이면 1. 입력 창이 알람보다 먼저 열려 그 사이에 낸 경우입니다. 알람을 고르지 않았거나 미제출이면 빈 칸."
-        ),
-        ExportColumnDoc("alarm_shown_count", "병동", "정수", "해당 시점에 알람이 실제로 울린 횟수. 반복 알림이면 2 이상. 수술전·외래는 빈 칸."),
-        ExportColumnDoc(
+            "assessments",
             "alarm_suppressed_dnd_count",
             "병동",
             "정수",
-            "방해금지 시간이라 알람을 억제한 횟수(종료 시각으로 미루거나, 창이 끝나 버린 경우 포함). 수술전·외래는 빈 칸."
+            "방해금지라서 알람을 억제한 횟수. 수술전은 빈 칸."
         ),
         ExportColumnDoc(
-            DeviceUseFrequency.COLUMN,
+            "assessments",
+            "dnd_unalerted_opportunity",
             "병동",
-            "코드",
-            "수술전 전용. 평소 스마트폰·태블릿 사용 빈도. rarely=거의 사용하지 않음, sometimes=가끔 사용함, daily=거의 매일 사용함. 수술후·외래는 빈 칸."
+            "0/1",
+            "창 전체가 당시 DND로 덮이고 posted/shown=0일 때만 1."
         ),
-        ExportColumnDoc("pain_rest", "병동", "0–10", "안정 시 통증. 미제출·초안 제외 행은 빈 칸."),
-        ExportColumnDoc("pain_movement", "병동", "0–10", "움직임 시 통증."),
-        ExportColumnDoc("nausea", "병동", "0–10", "메스꺼움."),
-        ExportColumnDoc("vomiting_count", "병동", "0–3", "구토 횟수. 문항을 답한 경우만."),
-        ExportColumnDoc("bowel_gas_passed", "병동", "0/1", "장내 가스 통과. 문항을 답한 경우만. 이미 통과한 뒤 숨긴 시점은 앱이 0으로 저장할 수 있음."),
-        ExportColumnDoc("qor15_total", "둘 다", "0–150", "QoR-15K 15문항 합. 2부는 앱에서 이미 뒤집어 저장(높을수록 좋음). 분석 시 재역채점 금지. 미완성이면 빈 칸."),
-        ExportColumnDoc("qor15_breathing", "둘 다", "0–10", "QoR-15K 1번. 해당 시점이 아니면 빈 칸."),
-        ExportColumnDoc("qor15_eating", "둘 다", "0–10", "2번."),
-        ExportColumnDoc("qor15_resting", "둘 다", "0–10", "3번."),
-        ExportColumnDoc("qor15_sleeping", "둘 다", "0–10", "4번."),
-        ExportColumnDoc("qor15_hygiene", "둘 다", "0–10", "5번."),
-        ExportColumnDoc("qor15_communication", "둘 다", "0–10", "6번."),
-        ExportColumnDoc("qor15_support", "둘 다", "0–10", "7번."),
-        ExportColumnDoc("qor15_work", "둘 다", "0–10", "8번."),
-        ExportColumnDoc("qor15_emotion_control", "둘 다", "0–10", "9번."),
-        ExportColumnDoc("qor15_happiness", "둘 다", "0–10", "10번."),
-        ExportColumnDoc("qor15_moderate_pain", "둘 다", "0–10", "11번. 이미 역채점되어 저장."),
-        ExportColumnDoc("qor15_severe_pain", "둘 다", "0–10", "12번. 이미 역채점되어 저장."),
-        ExportColumnDoc("qor15_nausea_vomiting", "둘 다", "0–10", "13번. 이미 역채점되어 저장."),
-        ExportColumnDoc("qor15_anxiety", "둘 다", "0–10", "14번. 이미 역채점되어 저장."),
-        ExportColumnDoc("qor15_sadness", "둘 다", "0–10", "15번. 이미 역채점되어 저장."),
-        ExportColumnDoc("dizziness", "병동", "0–10", "어지럼."),
-        ExportColumnDoc("sedation", "병동", "0–10", "졸림."),
-        ExportColumnDoc("satisfaction", "병동", "정수", "병동 PROM에 남겨 둔 칸. 현재 환자 화면에서는 0으로 저장됩니다."),
-        ExportColumnDoc("free_text", "병동", "문자열", "자유 기술. 있으면 CSV에서 따옴표 처리."),
+        ExportColumnDoc("assessments", "pain_rest", "병동", "0–10", "안정 시 통증. 미제출·초안 제외 행은 빈 칸."),
+        ExportColumnDoc("assessments", "pain_movement", "병동", "0–10", "움직임 시 통증."),
+        ExportColumnDoc("assessments", "nausea", "병동", "0–10", "메스꺼움."),
+        ExportColumnDoc("assessments", "vomiting_count", "병동", "0–3", "구토 횟수. 문항을 답한 경우만."),
         ExportColumnDoc(
-            "updated_at",
-            "둘 다",
-            "시각",
-            "응답 행을 마지막으로 저장한 시각(작성 중 자동저장 포함). 제출 행에서는 보통 submitted_at과 같거나 그 직전입니다."
+            "assessments",
+            "bowel_gas_passed",
+            "병동",
+            "0/1",
+            "장내 가스 통과. 문항을 답한 경우만."
         ),
-        ExportColumnDoc("age_years", "외래", "정수", "외래 방문 시 입력한 나이. 병동 행은 빈 칸."),
-        ExportColumnDoc("sex", "외래", "코드", "M | F."),
-        ExportColumnDoc("administered_on", "외래", "날짜", "외래 설문 시행일(yyyy-MM-dd)."),
-        ExportColumnDoc("pain_control_satisfaction_7", "외래", "1–7", "수술 후 통증 조절 만족도."),
-        ExportColumnDoc(OutpatientUsability.COLUMN_BURDEN, "외래·중단", "0–10", "반복 설문의 전반적 부담. 외래 방문 또는 연구 중단 사용성 설문."),
-    ) + OutpatientUsability.likertItems.map { item ->
-        ExportColumnDoc(item.column, "외래·중단", "1–5", item.text)
+        ExportColumnDoc(
+            "assessments",
+            "qor15_total",
+            "병동",
+            "0–150",
+            "QoR-15K 15문항 합. 2부는 이미 역채점(높을수록 좋음). 분석 시 재역채점 금지. 미완성이면 빈 칸."
+        )
+    ) + qor15ItemColumns.mapIndexed { index, name ->
+        val note = if (index >= 10) " 이미 역채점되어 저장." else ""
+        ExportColumnDoc("assessments", name, "병동", "0–10", "QoR-15K ${index + 1}번.$note")
     } + listOf(
-        ExportColumnDoc("is_withdrawn", "병동", "0/1", "연구 중단 여부. 외래 행은 빈 칸."),
-        ExportColumnDoc("withdrawal_reason", "병동", "코드", "patient_request | investigator_judgment | app_tablet_problem | discharge."),
-        ExportColumnDoc("withdrawn_at", "병동", "시각", "연구 중단 시각."),
-        ExportColumnDoc("exit_survey_refused", "병동", "0/1", "중단 사용성 설문을 거부했는지. 중단하지 않은 행은 빈 칸.")
-    )
-
-    fun dictionaryCsv(): String = buildString {
-        append('\uFEFF')
-        appendLine("column,applies,type,description_ko")
-        columns.forEach { column ->
-            append(column.name)
-            append(',')
-            append(column.applies)
-            append(',')
-            append(column.type)
-            append(',')
-            append('"')
-            append(column.descriptionKo.replace("\"", "\"\""))
-            appendLine('"')
-        }
+        ExportColumnDoc("assessments", "dizziness", "병동", "0–10", "어지럼."),
+        ExportColumnDoc("assessments", "sedation", "병동", "0–10", "졸림."),
+        ExportColumnDoc("outpatient_visits", "visit_id", "외래", "문자열", "외래 방문 가명 키."),
+        ExportColumnDoc("outpatient_visits", "opened_at", "외래", "시각", "외래 설문을 연 시각."),
+        ExportColumnDoc("outpatient_visits", "submitted_at", "외래", "시각", "제출 확정 시각."),
+        ExportColumnDoc("outpatient_visits", "active_fill_sec", "외래", "초", "입력이 이어진 동안만 센 초."),
+        ExportColumnDoc("outpatient_visits", "age_years", "외래", "정수", "외래 방문 시 입력한 나이."),
+        ExportColumnDoc("outpatient_visits", "sex", "외래", "코드", "M | F."),
+        ExportColumnDoc("outpatient_visits", "administered_on", "외래", "날짜", "외래 설문 시행일(yyyy-MM-dd)."),
+        ExportColumnDoc("outpatient_visits", "pain_control_satisfaction_7", "외래", "1–7", "수술 후 통증 조절 만족도."),
+        ExportColumnDoc(
+            "outpatient_visits",
+            "qor15_total",
+            "외래",
+            "0–150",
+            "QoR-15K 합. 2부 재역채점 금지."
+        )
+    ) + qor15ItemColumns.mapIndexed { index, name ->
+        ExportColumnDoc("outpatient_visits", name, "외래", "0–10", "QoR-15K ${index + 1}번.")
+    } + listOf(
+        ExportColumnDoc(
+            "outpatient_visits",
+            OutpatientUsability.COLUMN_BURDEN,
+            "외래",
+            "0–10",
+            "반복 설문의 전반적 부담."
+        )
+    ) + OutpatientUsability.likertItems.map { item ->
+        ExportColumnDoc("outpatient_visits", item.column, "외래", "1–5", item.text)
     }
+
+    fun dictionaryCsv(): String = AnalysisCatalog.dictionaryCsv()
+
+    fun analystReadme(): String = """
+        SNUBH ePROM ANALYSIS (export_version $VERSION)
+
+        LLM에 넣을 때
+        1) 이 README
+        2) JSON 한 개 (환자 객체 1회 + assessments[])
+        3) 질문이 알람·DND·방문·지원·기술사건일 때만 해당 이벤트 CSV
+        patients.csv / assessments.csv / outpatient_visits.csv 는 같은 내용의 표입니다.
+        RESTRICTED_LINKAGE 와 등록번호는 넣지 마세요.
+
+        키
+        - 병동 환자: study_id
+        - 병동 시점: study_id + timepoint
+        - 외래: visit_id (환자 객체에 넣지 않음. study_id 없음)
+        - 환자 불변 값(활성화·온보딩·퇴원·중단·환자경험)은 patients / JSON 환자 객체에만 있습니다.
+
+        이 파일은 보낸 태블릿 한 대의 스냅샷입니다. 병동 기기와 외래 기기가 다르면 visit_id 로 study_id 를 알 수 없습니다.
+        저장소 해석본: docs/analysis_guide.md . 열 사전: data_dictionary.csv . 파일 지도: file_map.csv .
+
+        준수율
+        - 분모: assessments 행. 분자: status=completed
+        - discontinued 는 연구 중단 후 받지 않은 시점. missed 와 나누세요.
+        - is_withdrawn 은 환자 플래그입니다. 이미 제출한 시점은 completed 로 남습니다.
+
+        DND
+        - 제외 플래그는 dnd_unalerted_opportunity (창 전체 DND + posted/shown=0) 만 씁니다.
+        - missing_reason 에 quiet_hours 는 없습니다.
+
+        작성 시간
+        - opened_at, first_response_at, submitted_at, active_fill_sec
+        - 벽시계 초는 시각을 빼서 계산하세요. 미리 계산한 초 칸은 없습니다.
+
+        QoR-15K
+        - 문항 11–15는 이미 역채점(높을수록 좋음). 다시 뒤집지 마세요.
+        - 총점은 qor15_total. QoR 시점: preop, 24h, 48h, 72h.
+
+        missing_reason
+        - refused | discharged | other
+        - 창이 지났는데 이유가 없으면 빈 칸 + status=missed
+    """.trimIndent()
 }

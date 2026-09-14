@@ -66,6 +66,7 @@ class NotificationScheduler(private val context: Context) {
             }
             cancelAssessmentReminder(studyId, h, REPEAT_CHAIN_OPTION_INDEX)
             cancelAssessmentReminder(studyId, h, FINAL_REMINDER_OPTION_INDEX)
+            cancelAssessmentReminder(studyId, h, WINDOW_EXPIRED_OPTION_INDEX)
         }
     }
 
@@ -75,11 +76,13 @@ class NotificationScheduler(private val context: Context) {
         }
         cancelAssessmentReminder(studyId, targetHour, REPEAT_CHAIN_OPTION_INDEX)
         cancelAssessmentReminder(studyId, targetHour, FINAL_REMINDER_OPTION_INDEX)
+        cancelAssessmentReminder(studyId, targetHour, WINDOW_EXPIRED_OPTION_INDEX)
     }
 
     companion object {
         const val FINAL_REMINDER_OPTION_INDEX = 100
         const val REPEAT_CHAIN_OPTION_INDEX = 101
+        const val WINDOW_EXPIRED_OPTION_INDEX = 102
         private const val MAX_REMINDER_OPTIONS = 12
     }
 }

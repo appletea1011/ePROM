@@ -1,0 +1,16 @@
+---
+description: 세션 시작 시 읽을 파일과 바꾸면 안 되는 연구 계약
+alwaysApply: true
+---
+
+# Project
+
+새 세션이면 `AGENTS.md` → `docs/DECISIONS.md` → `docs/CURRENT_WORK.md` 순으로 읽는다. 채팅 기록에 의존하지 않는다.
+
+끝낼 때 `docs/CURRENT_WORK.md`만 현재 상태에 맞게 고친다. 커밋·푸시는 사용자가 요청할 때만.
+
+- QoR-15K 2부는 이미 역채점. 문항 문구·12시점·PIN·`USE_DEBUG_SHORT_TIMEPOINTS=false`를 바꾸지 않는다.
+- ANALYSIS에는 등록번호 없음. LINKAGE와 섞지 않는다.
+- 보내기 칸을 바꾸면 `AnalysisCatalog`, `docs/analysis_guide.md`, 샘플 `data_dictionary.csv`/`file_map.csv`를 같이 고친다.
+- 병동 실제 DB를 지우거나 덮지 않는다. Git commit 해시를 지어 넣지 않는다.
+- 사용자 대면 답변은 한국어.

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +56,7 @@ fun StudyDiscontinueFlowScreen(
     var surveyPage by remember { mutableIntStateOf(0) }
     var incompleteDialogItems by remember { mutableStateOf<List<IncompletePromItem>>(emptyList()) }
     var showIncompleteHighlight by remember { mutableStateOf(false) }
+    var pxComment by remember { mutableStateOf("") }
     val lockedId = uiState.lockedStudyId
     val registration = uiState.adminPatientSummary?.patientRegistrationNumber
         ?.takeIf { it.isNotBlank() }
@@ -143,6 +145,8 @@ fun StudyDiscontinueFlowScreen(
                     registration = registration,
                     reason = reason,
                     surveyRefused = surveyRefused,
+                    pxComment = pxComment,
+                    onPxComment = { pxComment = it },
                     onBack = { step = DiscontinueStep.Survey },
                     onConfirm = {
                         val selected = reason ?: return@ConfirmStep
@@ -150,6 +154,7 @@ fun StudyDiscontinueFlowScreen(
                             reason = selected,
                             exitSurveyRefused = surveyRefused,
                             usability = usability,
+                            patientExperienceComment = pxComment,
                             onDone = onBackToHub
                         )
                     }
@@ -286,6 +291,8 @@ private fun ConfirmStep(
     registration: String,
     reason: StudyDiscontinuationReason?,
     surveyRefused: Boolean,
+    pxComment: String,
+    onPxComment: (String) -> Unit,
     onBack: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -305,6 +312,13 @@ private fun ConfirmStep(
                     if (surveyRefused) "중단 설문  환자가 거부하여 시행하지 않음"
                     else "중단 설문  작성 완료",
                     style = MaterialTheme.typography.bodyLarge
+                )
+                OutlinedTextField(
+                    value = pxComment,
+                    onValueChange = onPxComment,
+                    label = { Text("환자경험 자유기술(선택)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2
                 )
                 Text(
                     "확인을 누르면 알람이 취소되고 연결이 해제되며, 해제 시각이 기록됩니다. 같은 환자에게 다시 연결할 수 없습니다.",

@@ -30,13 +30,17 @@ fun rememberFormActiveFillClock(key: Any): FormActiveFillClock {
     return clock
 }
 
-fun Modifier.detectActiveFill(clock: FormActiveFillClock): Modifier =
-    pointerInput(clock) {
+fun Modifier.detectActiveFill(
+    clock: FormActiveFillClock,
+    onInteraction: () -> Unit = {}
+): Modifier =
+    pointerInput(clock, onInteraction) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 if (event.changes.any { it.pressed || it.previousPressed }) {
                     clock.onInteraction()
+                    onInteraction()
                 }
             }
         }

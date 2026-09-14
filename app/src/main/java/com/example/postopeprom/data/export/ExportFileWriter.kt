@@ -22,8 +22,34 @@ object ExportFileWriter {
     data class WrittenFiles(
         val csvName: String,
         val jsonName: String,
-        val hint: String
+        val hint: String,
+        val extraNames: List<String> = emptyList()
     )
+
+    fun writeNamedTexts(context: Context, files: Map<String, String>): WrittenFiles {
+        files.forEach { (name, body) ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                writeMediaStoreFile(context, name, mimeFor(name), body)
+            } else {
+                val dir = context.applicationContext.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+                    ?: error("외부 저장소를 사용할 수 없습니다.")
+                if (!dir.exists() && !dir.mkdirs()) error("저장 폴더를 만들 수 없습니다.")
+                File(dir, name).writeText(body, Charsets.UTF_8)
+            }
+        }
+        val names = files.keys.toList()
+        return WrittenFiles(
+            csvName = names.firstOrNull { it.endsWith(".csv") }.orEmpty(),
+            jsonName = names.firstOrNull { it.endsWith(".json") && !it.contains("manifest") }.orEmpty(),
+            hint = "다운로드: ${names.joinToString(", ")}",
+            extraNames = names
+        )
+    }
+
+    private fun mimeFor(name: String): String = when {
+        name.endsWith(".csv") -> "text/csv"
+        else -> "application/json"
+    }
 
     fun writeForPcImport(context: Context, csv: String, json: String): WrittenFiles {
         val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())

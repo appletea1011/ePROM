@@ -1,5 +1,7 @@
 # Domain and Room Schema
 
+Room **17**. v16에서 올라온 기존 행의 활성화·온보딩·DND 최초값·퇴원 시각은 **null(legacy/unknown)** 이며 migration이 값을 추정하지 않습니다.
+
 ## Tables
 - `patients`
   - `study_id` TEXT PK
@@ -24,7 +26,7 @@
   - `late_flag` INTEGER (0/1) — 창 밖 제출 허용 안 함. 제출 행은 0
   - `first_submitted_at_epoch_ms` INTEGER nullable
   - `patient_finalized` INTEGER (0/1)
-  - `missing_reason` TEXT nullable — `refused` / `quiet_hours` (자동), `discharged` / `other` (연구진 사후)
+  - `missing_reason` TEXT nullable — `refused` (자동), `discharged` / `other` (연구진 사후). 예전 `quiet_hours`는 읽기만 하고 내보내지 않음
   - Unique index: (`study_id`, `target_hour`)
 
 - `prom_responses`
@@ -91,3 +93,8 @@
   - `new_dnd_start_minute_of_day` INTEGER nullable
   - `new_dnd_end_minute_of_day` INTEGER nullable
   - `reason` TEXT
+  - `study_id` TEXT nullable (v17; 기존 행은 null)
+  - `prev_dnd_enabled` / `new_dnd_enabled` INTEGER nullable
+  - `event_kind` TEXT nullable (`initial` | `change`)
+
+- `follow_up_events`, `routine_visits`, `unscheduled_support_events`, `technical_events` — feasibility 운영 로그. `study_id`만 쓰고 등록번호를 복제하지 않습니다. 스키마 JSON: `app/schemas/com.example.postopeprom.data.local.AppDatabase/17.json`.

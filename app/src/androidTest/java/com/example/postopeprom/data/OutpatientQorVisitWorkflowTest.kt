@@ -56,9 +56,8 @@ class OutpatientQorVisitWorkflowTest {
         assertEquals(0, repository.countSubmittedOutpatientVisits())
         assertTrue(repository.listSubmittedOutpatientVisits().isEmpty())
 
-        val csvDraft = CsvExporter(ZoneId.of("Asia/Seoul")).export(
-            rows = emptyList(),
-            outpatientVisits = repository.listSubmittedOutpatientVisits()
+        val csvDraft = CsvExporter(ZoneId.of("Asia/Seoul")).exportOutpatientVisits(
+            repository.listSubmittedOutpatientVisits()
         )
         assertFalse(csvDraft.contains("31589189"))
 
@@ -88,14 +87,12 @@ class OutpatientQorVisitWorkflowTest {
         assertEquals(2, submitted.usabilityGlobalBurden0to10)
         assertEquals(4, submitted.usabilityFutureUse5)
 
-        val csv = CsvExporter(ZoneId.of("Asia/Seoul")).export(
-            rows = emptyList(),
-            outpatientVisits = repository.listSubmittedOutpatientVisits(),
-            deviceLabel = "외래패드",
-            appVersion = "1.38"
+        val csv = CsvExporter(ZoneId.of("Asia/Seoul")).exportOutpatientVisits(
+            repository.listSubmittedOutpatientVisits()
         )
-        assertTrue(csv.contains("outpatient,,"))
-        assertTrue(csv.contains("31589189"))
+        assertTrue(csv.contains(visitId))
+        assertFalse(csv.contains("31589189"))
+        assertFalse(csv.contains("patient_registration_number"))
         assertTrue(csv.contains(",64,M,2024-01-01,6"))
     }
 

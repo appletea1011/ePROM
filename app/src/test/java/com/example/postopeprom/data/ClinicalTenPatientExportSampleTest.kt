@@ -2,6 +2,7 @@ package com.example.postopeprom.data
 
 import androidx.room.Room
 import com.example.postopeprom.BuildConfig
+import com.example.postopeprom.data.export.AnalysisCatalog
 import com.example.postopeprom.data.export.CsvExporter
 import com.example.postopeprom.data.export.ExportRecordKind
 import com.example.postopeprom.data.export.ExportSchema
@@ -84,7 +85,7 @@ class ClinicalTenPatientExportSampleTest {
         val rows = repository.buildExportRows(appVersion)
         val outpatient = repository.listSubmittedOutpatientVisits()
         val exportedAt = epoch(2026, 9, 11, 15, 0)
-        val csv = CsvExporter(zone).export(rows, outpatient, "샘플패드", appVersion)
+        val bundle = CsvExporter(zone).exportBundle(rows, outpatient)
         val json = JsonExporter(
             zoneId = zone,
             appVersion = appVersion,
@@ -92,9 +93,13 @@ class ClinicalTenPatientExportSampleTest {
         ).export(rows, outpatient, "샘플패드")
 
         val outDir = sampleExportDir()
-        writeUtf8(File(outDir, "postop_eprom_sample_10patients.csv"), csv)
+        writeUtf8(File(outDir, "ANALYST_README.md"), ExportSchema.analystReadme())
+        writeUtf8(File(outDir, "patients.csv"), bundle.patients)
+        writeUtf8(File(outDir, "assessments.csv"), bundle.assessments)
+        writeUtf8(File(outDir, "outpatient_visits.csv"), bundle.outpatientVisits)
         writeUtf8(File(outDir, "postop_eprom_sample_10patients.json"), json)
-        writeUtf8(File(outDir, "data_dictionary.csv"), ExportSchema.dictionaryCsv())
+        writeUtf8(File(outDir, "data_dictionary.csv"), AnalysisCatalog.dictionaryCsv())
+        writeUtf8(File(outDir, "file_map.csv"), AnalysisCatalog.fileMapCsv())
         writeUtf8(File(outDir, "scenarios.txt"), SCENARIOS_TXT)
 
         val registrations = (rows.map { it.patient.patientRegistrationNumber } +
@@ -113,13 +118,15 @@ class ClinicalTenPatientExportSampleTest {
         assertEquals(ExportStatus.COMPLETED, p1Preop.status)
         assertNotNull(p1Preop.response)
         assertEquals(135, p1Preop.qor15Total)
-        val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
-        val preopCsv = csv.lineSequence().drop(1).first { it.contains(",preop,") }
+        val header = bundle.assessments.lineSequence().first().removePrefix("\uFEFF").split(',')
+        val preopCsv = bundle.assessments.lineSequence().drop(1).first {
+            it.startsWith("$SID_COMPLETE,preop,")
+        }
         val preopFields = preopCsv.split(',')
         assertEquals("", preopFields[header.indexOf("planned_at")])
         assertEquals("", preopFields[header.indexOf("alarm_shown_count")])
         assertEquals("", preopFields[header.indexOf("alarm_suppressed_dnd_count")])
-        assertEquals("daily", preopFields[header.indexOf("device_use_frequency")])
+        assertFalse(header.contains("device_use_frequency"))
         val p1h12 = rows.single { it.patient.studyId == SID_COMPLETE && it.assessment.targetHour == 12 }
         assertNull(p1h12.selectedAlarmEpochMs)
         assertNull(p1h12.submittedBeforeAlarm)
@@ -146,7 +153,7 @@ class ClinicalTenPatientExportSampleTest {
         assertEquals(AssessmentStatus.COMPLETED, afterRefuse.assessment.status)
 
         val quiet4 = rows.single { it.patient.studyId == SID_DND && it.assessment.targetHour == 4 }
-        assertEquals(MissingReason.QUIET_HOURS.code, quiet4.missingReason)
+        assertTrue(quiet4.missingReason.isNullOrBlank())
         assertEquals(ExportStatus.MISSED, quiet4.status)
         assertTrue(quiet4.alarmSuppressedDndCount >= 1)
         val dndDay = rows.single { it.patient.studyId == SID_DND && it.assessment.targetHour == 12 }
@@ -192,16 +199,16 @@ class ClinicalTenPatientExportSampleTest {
         assertTrue(outpatient.any { it.patientRegistrationNumber == "88000010" })
         assertEquals(3, repository.listOutpatientVisitsForAdmin().size)
 
-        assertTrue(csv.startsWith("\uFEFF"))
-        assertTrue(csv.contains("record_kind,study_id,patient_registration_number"))
-        assertTrue(csv.contains("inpatient,"))
-        assertFalse(csv.contains("qor15_part2_stored_as"))
-        assertFalse(csv.contains(",late,"))
-        assertFalse(csv.contains("actual_at"))
-        assertFalse(csv.contains("alarm_first_shown_at"))
-        assertTrue(csv.contains("submitted_before_alarm"))
-        assertTrue(json.contains("\"export_version\": 5"))
-        assertTrue(json.contains("\"device_use_frequency\": \"daily\""))
+        assertTrue(bundle.assessments.startsWith("\uFEFF"))
+        assertTrue(bundle.patients.contains("study_id,group_name"))
+        assertFalse(bundle.assessments.contains("patient_registration_number"))
+        assertFalse(bundle.patients.contains("patient_registration_number"))
+        assertFalse(bundle.assessments.contains("window_closed"))
+        assertFalse(bundle.assessments.contains("qor15_part2_stored_as"))
+        assertFalse(bundle.assessments.contains("submitted_before_alarm"))
+        assertTrue(json.contains("\"export_version\": 7"))
+        assertFalse(json.contains("device_use_frequency"))
+        assertFalse(json.contains("quiet_hours"))
         assertFalse(json.contains("\"actual_at\""))
         assertFalse(json.contains("first_shown_at"))
         assertTrue(json.contains("\"outpatient_visits\""))
@@ -801,9 +808,9 @@ class ClinicalTenPatientExportSampleTest {
             SNUBH ePROM 샘플 내보내기 (10명) — 병동 태블릿 DB에 넣지 않은 in-memory 시드입니다.
             앱 버전은 생성 시점 BuildConfig, 기기 이름 샘플패드, 수술 종료는 2026-09-01 전후입니다.
 
-            88000001  Welpass-801   교과서형 완료. 수술전+전 시점 제출(24h 장내가스 통과 후 이후 문항은 앱처럼 숨김 저장). 4h는 알람 후 제출, 16h는 알람 시각 전에 제출(submitted_before_alarm=1). 같은 등록번호 외래 방문.
+            88000001  Welpass-801   교과서형 완료. 수술전+전 시점 제출(24h 장내가스 통과 후 이후 문항은 앱처럼 숨김 저장). 4h는 알람 후 제출, 16h는 알람 시각 전에 제출. 같은 등록번호 외래 방문.
             88000002  Maxigesic-801 4h 제출 후 8h 「이번 설문만 거부」, 이후 12–24h는 이어서 작성.
-            88000003  Welpass-802   야간 수술(22:00). 4h/8h 창이 방해금지와 겹쳐 quiet_hours 자동. 12h·24h만 제출. 4h 알람 DND 억제 로그.
+            88000003  Welpass-802   야간 수술(22:00). 4h/8h는 missed(이유 없음). DND 제외는 dnd_unalerted_opportunity. 12h·24h만 제출. 4h 알람 DND 억제 로그.
             88000004  Maxigesic-802 4h·8h 제출 후 퇴원 중단. 잔여 시점 missing_reason=discharged. 중단 사용성 설문 작성.
             88000005  Welpass-803   4h 제출 후 환자 요청 중단, 중단 설문 거부. 잔여 시점 missing_reason=other.
             88000006  Maxigesic-803 수술전만 제출, 수술 종료 미입력(수술실 대기).
@@ -812,8 +819,9 @@ class ClinicalTenPatientExportSampleTest {
             88000009  Welpass-805   고증상(구토 3, 가스 48h). 72h는 초안만 남겨 내보내기에서 PROM 제외.
             88000010  (외래만)      외래 QoR+만족도+사용성 제출. 같은 번호의 두 번째 방문 초안은 내보내지 않음.
 
-            CSV status: completed=제출, missed=거부·방해금지·창 지남, discontinued=연구 중단 후 남은 시점, pending=아직 창 전(수술전 미제출 포함).
-            컬럼 설명은 같은 폴더의 data_dictionary.csv 와 docs/export_spec.md 를 보세요.
+            CSV는 patients / assessments / outpatient_visits 로 나뉩니다. LLM 원본은 JSON입니다.
+            status: completed=제출, missed=거부·창 지남, discontinued=연구 중단 후 남은 시점, pending=아직 창 전.
+            컬럼 설명은 ANALYST_README.md, data_dictionary.csv, docs/export_spec.md 를 보세요.
         """.trimIndent()
     }
 }

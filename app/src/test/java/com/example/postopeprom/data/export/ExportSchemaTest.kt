@@ -1,5 +1,6 @@
 package com.example.postopeprom.data.export
 
+import com.example.postopeprom.data.export.AnalysisCatalog
 import com.example.postopeprom.data.local.entity.AssessmentEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.model.AppConstants
@@ -13,12 +14,17 @@ import org.junit.Test
 class ExportSchemaTest {
 
     @Test
-    fun dictionary_names_match_csv_header_order() {
-        assertEquals(ExportSchema.csvHeader, ExportSchema.columns.map { it.name })
+    fun dictionary_covers_split_csv_headers() {
+        val namesByFile = AnalysisCatalog.allColumns().groupBy { it.file }.mapValues { (_, docs) ->
+            docs.map { it.name }
+        }
+        assertEquals(ExportSchema.patientHeader, namesByFile["patients"])
+        assertEquals(ExportSchema.assessmentHeader, namesByFile["assessments"])
+        assertEquals(ExportSchema.outpatientHeader, namesByFile["outpatient_visits"])
     }
 
     @Test
-    fun refused_and_quiet_hours_export_as_missed() {
+    fun refused_exports_as_missed() {
         val now = 1_800_000_000_000L
         assertEquals(
             ExportStatus.MISSED,
@@ -33,6 +39,11 @@ class ExportSchemaTest {
                 nowEpochMs = now
             )
         )
+    }
+
+    @Test
+    fun legacy_quiet_hours_after_window_is_missed_and_blanked() {
+        val now = 1_800_000_000_000L
         assertEquals(
             ExportStatus.MISSED,
             ExportStatus.of(
@@ -46,6 +57,9 @@ class ExportSchemaTest {
                 nowEpochMs = now
             )
         )
+        assertEquals("", ExportSchema.exportMissingReason("quiet_hours"))
+        assertEquals("", ExportSchema.exportMissingReason("asleep"))
+        assertEquals("refused", ExportSchema.exportMissingReason("refused"))
     }
 
     @Test
@@ -141,52 +155,14 @@ class ExportSchemaTest {
     fun dictionary_csv_has_bom_and_no_removed_columns() {
         val csv = ExportSchema.dictionaryCsv()
         assertTrue(csv.startsWith("\uFEFF"))
-        assertTrue(csv.contains("record_kind"))
-        assertTrue(csv.contains("inpatient"))
+        assertTrue(csv.contains("opened_at"))
+        assertTrue(csv.contains("dnd_unalerted_opportunity"))
+        assertFalse(csv.contains("record_kind"))
+        assertFalse(csv.contains("window_closed"))
+        assertFalse(csv.contains("device_use_frequency"))
+        assertFalse(csv.contains("submitted_before_alarm"))
         assertFalse(csv.contains("qor15_part2_stored_as"))
-        assertFalse(csv.lineSequence().drop(1).any { it.startsWith("late,") })
-        assertFalse(csv.lineSequence().drop(1).any { it.startsWith("actual_at,") })
-        assertFalse(csv.lineSequence().drop(1).any { it.startsWith("alarm_first_shown_at,") })
-        assertTrue(csv.contains("submitted_before_alarm"))
-        assertTrue(csv.contains("device_use_frequency"))
-    }
-
-    @Test
-    fun submitted_before_alarm_is_true_only_when_submit_precedes_selected_slot() {
-        assertEquals(
-            true,
-            ExportSchema.submittedBeforeAlarm(
-                selectedAlarmEpochMs = 2_000L,
-                submittedAtEpochMs = 1_000L
-            )
-        )
-        assertEquals(
-            false,
-            ExportSchema.submittedBeforeAlarm(
-                selectedAlarmEpochMs = 1_000L,
-                submittedAtEpochMs = 1_000L
-            )
-        )
-        assertEquals(
-            false,
-            ExportSchema.submittedBeforeAlarm(
-                selectedAlarmEpochMs = 1_000L,
-                submittedAtEpochMs = 2_000L
-            )
-        )
-        assertEquals(
-            null,
-            ExportSchema.submittedBeforeAlarm(
-                selectedAlarmEpochMs = null,
-                submittedAtEpochMs = 1_000L
-            )
-        )
-        assertEquals(
-            null,
-            ExportSchema.submittedBeforeAlarm(
-                selectedAlarmEpochMs = 1_000L,
-                submittedAtEpochMs = null
-            )
-        )
+        assertFalse(csv.contains("git_commit"))
+        assertTrue(ExportSchema.analystReadme().contains("quiet_hours 는 없습니다"))
     }
 }

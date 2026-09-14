@@ -122,7 +122,7 @@ class OutpatientQorStressTest {
 
     @Test
     fun clinic_morning_sixteen_next_patients_all_export() = runBlocking {
-        val regs = (1..16).map { index ->
+        val started = (1..16).map { index ->
             val reg = "%08d".format(31000000 + index)
             val visitId = start(reg, age = 30 + index, sex = if (index % 2 == 0) "M" else "F")
             assertTrue(
@@ -134,27 +134,27 @@ class OutpatientQorStressTest {
                     usability = completeUsability
                 )
             )
-            reg
+            reg to visitId
         }
         assertEquals(16, repository.countSubmittedOutpatientVisits())
-        val csv = CsvExporter(seoul).export(
-            rows = emptyList(),
-            outpatientVisits = repository.listSubmittedOutpatientVisits(),
-            deviceLabel = "외래패드",
-            appVersion = "1.39"
+        val csv = CsvExporter(seoul).exportOutpatientVisits(
+            repository.listSubmittedOutpatientVisits()
         )
         val json = JsonExporter(zoneId = seoul, appVersion = "1.39").export(
             emptyList(),
             repository.listSubmittedOutpatientVisits(),
             "외래패드"
         )
-        regs.forEach { reg ->
-            assertTrue(csv.contains(reg))
-            assertTrue(json.contains(reg))
+        started.forEach { (reg, visitId) ->
+            assertTrue(csv.contains(visitId))
+            assertTrue(json.contains(visitId))
+            assertFalse(csv.contains(reg))
+            assertFalse(json.contains(reg))
         }
+        assertFalse(csv.contains("patient_registration_number"))
         assertEquals(16, csv.lineSequence().drop(1).filter { it.isNotBlank() }.count())
         assertFalse(csv.contains("epoch_ms"))
-        assertTrue(json.contains("\"record_kind\": \"outpatient\""))
+        assertFalse(json.contains("\"record_kind\""))
     }
 
     @Test
@@ -284,8 +284,7 @@ class OutpatientQorStressTest {
             assertTrue(stored.isDraft)
         }
         assertEquals(0, repository.countSubmittedOutpatientVisits())
-        val csv = CsvExporter(seoul).export(
-            emptyList(),
+        val csv = CsvExporter(seoul).exportOutpatientVisits(
             repository.listSubmittedOutpatientVisits()
         )
         assertFalse(csv.contains("31583333"))
@@ -365,23 +364,26 @@ class OutpatientQorStressTest {
         repository.setDeviceLabel("외래패드")
         val wardRows = repository.buildExportRows("1.39")
         val outpatient = repository.listSubmittedOutpatientVisits()
+        assertTrue(wardRows.any { it.patient.studyId == "Welpass-080" })
         assertTrue(wardRows.any { it.patient.patientRegistrationNumber == "88880000" })
         assertEquals(1, outpatient.size)
-        val csv = CsvExporter(seoul).export(wardRows, outpatient, "외래패드", "1.39")
+        val bundle = CsvExporter(seoul).exportBundle(wardRows, outpatient)
         val json = JsonExporter(zoneId = seoul, appVersion = "1.39").export(wardRows, outpatient, "외래패드")
-        assertTrue(csv.contains("88880000"))
-        assertTrue(csv.contains("31585555"))
-        assertTrue(csv.contains("outpatient"))
-        val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
-        val wardLine = csv.lineSequence().drop(1).first { it.contains("88880000") }.split(',')
-        assertEquals("", wardLine[header.indexOf("age_years")])
-        assertEquals("", wardLine[header.indexOf("pain_control_satisfaction_7")])
-        val outLine = csv.lineSequence().drop(1).first { it.contains("31585555") }.split(',')
-        assertEquals("64", outLine[header.indexOf("age_years")])
-        assertEquals("5", outLine[header.indexOf("pain_control_satisfaction_7")])
-        assertEquals("2", outLine[header.indexOf("usability_global_burden_0_10")])
-        assertEquals("4", outLine[header.indexOf("usability_future_use_5")])
-        assertEquals("", wardLine[header.indexOf("usability_global_burden_0_10")])
+        assertTrue(bundle.patients.contains("Welpass-080"))
+        assertTrue(bundle.assessments.contains("Welpass-080"))
+        assertTrue(bundle.outpatientVisits.contains(visitId))
+        assertFalse(bundle.patients.contains("88880000"))
+        assertFalse(bundle.assessments.contains("88880000"))
+        assertFalse(bundle.outpatientVisits.contains("31585555"))
+        assertFalse(json.contains("88880000"))
+        assertFalse(json.contains("31585555"))
+        assertFalse(bundle.patients.contains("patient_registration_number"))
+        val outHeader = bundle.outpatientVisits.lineSequence().first().removePrefix("\uFEFF").split(',')
+        val outLine = bundle.outpatientVisits.lineSequence().drop(1).first { it.contains(visitId) }.split(',')
+        assertEquals("64", outLine[outHeader.indexOf("age_years")])
+        assertEquals("5", outLine[outHeader.indexOf("pain_control_satisfaction_7")])
+        assertEquals("2", outLine[outHeader.indexOf("usability_global_burden_0_10")])
+        assertEquals("4", outLine[outHeader.indexOf("usability_future_use_5")])
         assertTrue(json.contains("\"patients\""))
         assertTrue(json.contains("\"outpatient_visits\""))
         assertTrue(wardRows.isNotEmpty())

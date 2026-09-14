@@ -51,6 +51,14 @@ class AssessmentReminderReceiver : BroadcastReceiver() {
         if (assessment.patientFinalized) return
 
         val firedAt = System.currentTimeMillis()
+        if (optionIndex == NotificationScheduler.WINDOW_EXPIRED_OPTION_INDEX) {
+            repository.logNotificationEvent(
+                assessment.assessmentId, scheduledAtEpochMs, firedAt,
+                NotificationJobEntity.STATUS_DROPPED_EXPIRED
+            )
+            PatientReminderSynchronizer(appContext).syncForStudy(studyId)
+            return
+        }
         val windowEnd = AppConstants.windowEndInclusiveEpochMs(
             assessment.plannedTimeEpochMs,
             assessment.targetHour
@@ -72,6 +80,7 @@ class AssessmentReminderReceiver : BroadcastReceiver() {
                     assessment.assessmentId, scheduledAt, firedAt,
                     NotificationJobEntity.STATUS_DROPPED_EXPIRED
                 )
+                PatientReminderSynchronizer(appContext).syncForStudy(studyId)
                 return
             }
             ReminderFireDecision.SuppressDrop -> {

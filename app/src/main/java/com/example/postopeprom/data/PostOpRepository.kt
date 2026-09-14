@@ -9,6 +9,7 @@ import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.local.entity.PatientReminderSlotEntity
 import com.example.postopeprom.data.local.entity.NotificationPreferencesEntity
+import com.example.postopeprom.data.export.AnalysisSideDatasets
 import com.example.postopeprom.data.export.ExportRow
 import com.example.postopeprom.data.export.ExportSchema
 import com.example.postopeprom.data.export.ExportStatus
@@ -16,19 +17,38 @@ import com.example.postopeprom.domain.AdminPin
 import com.example.postopeprom.domain.ExportInclusion
 import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.MissingReason
-import com.example.postopeprom.domain.MissingReasonAutoAssign
 import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
 import com.example.postopeprom.domain.OutpatientVisitRules
 import com.example.postopeprom.domain.PainControlSatisfaction
 import com.example.postopeprom.domain.Qor15Scoring
 import com.example.postopeprom.domain.SexCode
-import com.example.postopeprom.domain.TimepointEvaluator
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.data.model.AssessmentStatus
+import com.example.postopeprom.data.local.entity.FollowUpEventEntity
+import com.example.postopeprom.data.local.entity.RoutineVisitEntity
+import com.example.postopeprom.data.local.entity.TechnicalEventEntity
+import com.example.postopeprom.data.local.entity.UnscheduledSupportEntity
+import com.example.postopeprom.domain.ActivationFailureReason
 import com.example.postopeprom.domain.AssessmentSubmissionGuard
+import com.example.postopeprom.domain.DndPolicyChangeEvent
+import com.example.postopeprom.domain.DndPolicyHistory
+import com.example.postopeprom.domain.DndPolicySnapshot
+import com.example.postopeprom.domain.DndUnalertedOpportunity
+import com.example.postopeprom.domain.FollowUpEndRules
+import com.example.postopeprom.domain.FollowUpEndStatus
+import com.example.postopeprom.domain.FollowUpInitiator
+import com.example.postopeprom.domain.NotificationLifecycleType
+import com.example.postopeprom.domain.PatientExperienceAdminContext
+import com.example.postopeprom.domain.PatientExperienceCompletionStatus
+import com.example.postopeprom.domain.PatientExperienceExtra
+import com.example.postopeprom.domain.OnboardingAssistance
+import com.example.postopeprom.domain.QuestionnaireTelemetryState
 import com.example.postopeprom.domain.StudyDiscontinuationReason
 import com.example.postopeprom.domain.StudyIds
+import com.example.postopeprom.domain.StudyProtocol
+import com.example.postopeprom.domain.T0ActivationRules
+import com.example.postopeprom.domain.T0ActivationStatus
 import java.util.UUID
 
 /** 현재 빌드의 시점 프로그램과 DB 일정을 맞춘 결과 */
@@ -70,6 +90,11 @@ sealed class StartOutpatientVisitResult {
     data class Failed(val message: String) : StartOutpatientVisitResult()
 }
 
+sealed class ActivationResult {
+    data object Ok : ActivationResult()
+    data class Failed(val message: String) : ActivationResult()
+}
+
 class PostOpRepository(private val db: AppDatabase) {
     suspend fun getLockedStudyId(): String? {
         val s = db.sessionDao().getAppSession() ?: return null
@@ -79,6 +104,9 @@ class PostOpRepository(private val db: AppDatabase) {
 
     suspend fun getPatient(studyId: String): PatientEntity? =
         db.patientDao().getByStudyId(studyId)
+
+    suspend fun listAllPatientsForLinkage(): List<PatientEntity> =
+        db.patientDao().listAll()
 
     /**
      * 수술 전 환자 등록. 수술 종료 시각·알람·세션 잠금은 하지 않습니다.
@@ -99,9 +127,18 @@ class PostOpRepository(private val db: AppDatabase) {
         }
         val existing = db.patientDao().getByStudyId(sid)
         val studyName = StudyIds.parse(sid)?.study
+        val initialEnabled = existing?.dndInitialEnabled ?: isDndEnabled
+        val initialStart = existing?.dndInitialStartMinuteOfDay ?: dndStartMinuteOfDay
+        val initialEnd = existing?.dndInitialEndMinuteOfDay ?: dndEndMinuteOfDay
+        val initialAt = existing?.dndInitialRecordedDatetimeEpochMs ?: nowMs
         db.patientDao().upsert(
-            PatientEntity(
+            (existing ?: PatientEntity(
                 studyId = sid,
+                patientRegistrationNumber = reg,
+                surgeryEndTimeEpochMs = 0L,
+                groupName = studyName ?: "A",
+                createdAtEpochMs = nowMs
+            )).copy(
                 patientRegistrationNumber = reg,
                 surgeryEndTimeEpochMs = existing?.surgeryEndTimeEpochMs ?: 0L,
                 groupName = existing?.groupName?.takeIf { it.isNotBlank() && it != "A" }
@@ -113,9 +150,31 @@ class PostOpRepository(private val db: AppDatabase) {
                 dndEndMinuteOfDay = dndEndMinuteOfDay,
                 isPreopOnly = false,
                 staffNote = existing?.staffNote.orEmpty(),
-                isWithdrawn = false
+                isWithdrawn = existing?.isWithdrawn ?: false,
+                dndInitialEnabled = initialEnabled,
+                dndInitialStartMinuteOfDay = initialStart,
+                dndInitialEndMinuteOfDay = initialEnd,
+                dndInitialRecordedDatetimeEpochMs = initialAt
             )
         )
+        if (existing == null) {
+            db.sessionDao().insertPolicyHistory(
+                NotificationPolicyHistoryEntity(
+                    historyId = UUID.randomUUID().toString(),
+                    changedAtEpochMs = nowMs,
+                    changedBy = "enrollment",
+                    prevDndStartMinuteOfDay = null,
+                    prevDndEndMinuteOfDay = null,
+                    newDndStartMinuteOfDay = dndStartMinuteOfDay,
+                    newDndEndMinuteOfDay = dndEndMinuteOfDay,
+                    reason = "initial",
+                    studyId = sid,
+                    prevDndEnabled = null,
+                    newDndEnabled = isDndEnabled,
+                    eventKind = "initial"
+                )
+            )
+        }
         ensurePreopBaselineAssessment(sid, nowMs)
     }
 
@@ -140,7 +199,13 @@ class PostOpRepository(private val db: AppDatabase) {
     ): ScheduleSyncResult {
         val patient = db.patientDao().getByStudyId(studyId)
         if (patient?.isPreopOnly == true) return ScheduleSyncResult()
-        if (surgeryEndEpochMs <= 0L) return ScheduleSyncResult()
+        if (!T0ActivationRules.mayCreatePostoperativeSchedule(
+                patient?.t0ActivationStatus,
+                surgeryEndEpochMs
+            )
+        ) {
+            return ScheduleSyncResult()
+        }
 
         val programHours = AppConstants.TARGET_HOURS
         val programSet = programHours.toSet()
@@ -235,8 +300,349 @@ class PostOpRepository(private val db: AppDatabase) {
     suspend fun updateSurgeryEndForStudy(studyId: String, newSurgeryEndEpochMs: Long) {
         val patient = db.patientDao().getByStudyId(studyId) ?: return
         db.patientDao().upsert(patient.copy(surgeryEndTimeEpochMs = newSurgeryEndEpochMs))
-        syncAssessmentScheduleForStudy(studyId, newSurgeryEndEpochMs)
+        if (T0ActivationRules.mayCreatePostoperativeSchedule(
+                patient.t0ActivationStatus,
+                newSurgeryEndEpochMs
+            )
+        ) {
+            syncAssessmentScheduleForStudy(studyId, newSurgeryEndEpochMs)
+        }
     }
+
+    suspend fun recordOnboarding(
+        studyId: String,
+        level: Int,
+        additionalInstructionCount: Int,
+        durationSec: Int,
+        nowMs: Long
+    ): ActivationResult {
+        OnboardingAssistance.validate(level, additionalInstructionCount, durationSec)?.let {
+            return ActivationResult.Failed(it)
+        }
+        val patient = db.patientDao().getByStudyId(studyId)
+            ?: return ActivationResult.Failed("환자를 찾을 수 없습니다.")
+        db.patientDao().upsert(
+            patient.copy(
+                onboardingAssistanceLevel = level,
+                additionalInstructionCount = additionalInstructionCount,
+                onboardingDurationSec = durationSec,
+                onboardingRecordedDatetimeEpochMs = patient.onboardingRecordedDatetimeEpochMs ?: nowMs
+            )
+        )
+        return ActivationResult.Ok
+    }
+
+    suspend fun recordSelfEfficacy(studyId: String, score: Int, nowMs: Long) {
+        val patient = db.patientDao().getByStudyId(studyId) ?: return
+        db.patientDao().upsert(
+            patient.copy(
+                digitalSelfEfficacy1to5 = score,
+                selfEfficacyRecordedDatetimeEpochMs = patient.selfEfficacyRecordedDatetimeEpochMs ?: nowMs
+            )
+        )
+    }
+
+    suspend fun recordDischargeDatetime(studyId: String, dischargeEpochMs: Long): ActivationResult {
+        if (dischargeEpochMs <= 0L) return ActivationResult.Failed("퇴원 시각을 확인해 주세요.")
+        val patient = db.patientDao().getByStudyId(studyId)
+            ?: return ActivationResult.Failed("환자를 찾을 수 없습니다.")
+        db.patientDao().upsert(patient.copy(dischargeDatetimeEpochMs = dischargeEpochMs))
+        return ActivationResult.Ok
+    }
+
+    suspend fun recordPatientExperience(
+        studyId: String,
+        comment: String?,
+        completionStatus: PatientExperienceCompletionStatus,
+        noncompletionReason: String?,
+        adminContext: PatientExperienceAdminContext,
+        nowMs: Long
+    ): ActivationResult {
+        val patient = db.patientDao().getByStudyId(studyId)
+            ?: return ActivationResult.Failed("환자를 찾을 수 없습니다.")
+        db.patientDao().upsert(
+            patient.copy(
+                patientExperienceComment = comment?.trim()?.takeIf { it.isNotEmpty() },
+                patientExperienceCompletionStatus = completionStatus.code,
+                patientExperienceNoncompletionReason = if (
+                    completionStatus == PatientExperienceCompletionStatus.NotCompleted
+                ) {
+                    noncompletionReason?.trim()?.takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                },
+                patientExperienceAdminContext = adminContext.code,
+                patientExperienceInstrumentVersion = PatientExperienceExtra.INSTRUMENT_VERSION,
+                patientExperienceAdministeredAtEpochMs =
+                    patient.patientExperienceAdministeredAtEpochMs ?: nowMs
+            )
+        )
+        return ActivationResult.Ok
+    }
+
+    suspend fun activatePostoperative(
+        studyId: String,
+        surgeryEndEpochMs: Long,
+        decisionEpochMs: Long
+    ): ActivationResult {
+        val patient = db.patientDao().getByStudyId(studyId)
+            ?: return ActivationResult.Failed("환자를 찾을 수 없습니다.")
+        if (patient.t0ActivationStatus == T0ActivationStatus.NotActivated.code) {
+            return ActivationResult.Failed("활성화하지 않기로 확정된 대상입니다.")
+        }
+        T0ActivationRules.validateActivate(surgeryEndEpochMs, patient.onboardingAssistanceLevel)?.let {
+            return ActivationResult.Failed(it)
+        }
+        if (patient.onboardingAssistanceLevel == null) {
+            return ActivationResult.Failed("활성화 전에 온보딩을 입력해 주세요.")
+        }
+        db.patientDao().upsert(
+            patient.copy(
+                surgeryEndTimeEpochMs = surgeryEndEpochMs,
+                t0ActivationStatus = T0ActivationStatus.Activated.code,
+                t0ActivationDatetimeEpochMs = patient.t0ActivationDatetimeEpochMs ?: decisionEpochMs,
+                activationScreenFailure = false,
+                activationFailureReason = null,
+                activationFailureOtherText = null
+            )
+        )
+        syncAssessmentScheduleForStudy(studyId, surgeryEndEpochMs)
+        return ActivationResult.Ok
+    }
+
+    suspend fun doNotActivatePostoperative(
+        studyId: String,
+        reason: ActivationFailureReason,
+        otherText: String?,
+        decisionEpochMs: Long
+    ): ActivationResult {
+        val patient = db.patientDao().getByStudyId(studyId)
+            ?: return ActivationResult.Failed("환자를 찾을 수 없습니다.")
+        if (patient.t0ActivationStatus == T0ActivationStatus.Activated.code) {
+            return ActivationResult.Failed("이미 활성화된 대상입니다.")
+        }
+        T0ActivationRules.validateDoNotActivate(reason, otherText)?.let {
+            return ActivationResult.Failed(it)
+        }
+        db.patientDao().upsert(
+            patient.copy(
+                t0ActivationStatus = T0ActivationStatus.NotActivated.code,
+                t0ActivationDatetimeEpochMs = patient.t0ActivationDatetimeEpochMs ?: decisionEpochMs,
+                activationScreenFailure = true,
+                activationFailureReason = reason.code,
+                activationFailureOtherText = if (reason == ActivationFailureReason.Other) {
+                    otherText?.trim()?.takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
+            )
+        )
+        return ActivationResult.Ok
+    }
+
+    suspend fun saveQuestionnaireTelemetry(
+        assessmentId: String,
+        state: QuestionnaireTelemetryState
+    ) {
+        val a = db.assessmentDao().getById(assessmentId) ?: return
+        db.assessmentDao().update(
+            a.copy(
+                questionnaireOpenDatetimeEpochMs = a.questionnaireOpenDatetimeEpochMs ?: state.openEpochMs,
+                firstResponseDatetimeEpochMs = a.firstResponseDatetimeEpochMs ?: state.firstResponseEpochMs,
+                elapsedCompletionDurationSec = state.elapsedCompletionDurationSec
+                    ?: a.elapsedCompletionDurationSec,
+                activeCompletionDurationSec = state.activeCompletionDurationSec,
+                questionnaireResumeCount = state.resumeCount,
+                openingToSubmissionDurationSec = state.openingToSubmissionDurationSec
+                    ?: a.openingToSubmissionDurationSec
+            )
+        )
+    }
+
+    suspend fun recordFollowUpEvent(
+        studyId: String,
+        status: FollowUpEndStatus,
+        eventDatetimeEpochMs: Long,
+        initiator: String?,
+        primaryReason: String?,
+        detailReason: String?,
+        isTemporary: Boolean,
+        interruptionStartEpochMs: Long?,
+        interruptionEndEpochMs: Long?,
+        resumptionDatetimeEpochMs: Long?,
+        resolved: Boolean?,
+        affectedAssessmentId: String?,
+        freeText: String?
+    ): ActivationResult {
+        FollowUpEndRules.validate(status, eventDatetimeEpochMs, detailReason)?.let {
+            return ActivationResult.Failed(it)
+        }
+        if (db.patientDao().getByStudyId(studyId) == null) {
+            return ActivationResult.Failed("환자를 찾을 수 없습니다.")
+        }
+        db.feasibilityEventDao().insertFollowUp(
+            FollowUpEventEntity(
+                eventId = UUID.randomUUID().toString(),
+                studyId = studyId,
+                eventDatetimeEpochMs = eventDatetimeEpochMs,
+                status = status.code,
+                initiator = initiator,
+                primaryReason = primaryReason,
+                detailReason = detailReason,
+                isTemporary = isTemporary,
+                interruptionStartEpochMs = interruptionStartEpochMs,
+                interruptionEndEpochMs = interruptionEndEpochMs,
+                resumptionDatetimeEpochMs = resumptionDatetimeEpochMs,
+                resolved = resolved,
+                affectedAssessmentId = affectedAssessmentId,
+                freeText = freeText
+            )
+        )
+        return ActivationResult.Ok
+    }
+
+    suspend fun recordRoutineVisit(
+        studyId: String,
+        visitDatetimeEpochMs: Long,
+        startEpochMs: Long?,
+        endEpochMs: Long?,
+        durationSec: Int?,
+        checklistActivities: String?
+    ): ActivationResult {
+        if (visitDatetimeEpochMs <= 0L) return ActivationResult.Failed("방문 시각을 입력해 주세요.")
+        if (db.patientDao().getByStudyId(studyId) == null) {
+            return ActivationResult.Failed("환자를 찾을 수 없습니다.")
+        }
+        db.feasibilityEventDao().insertVisit(
+            RoutineVisitEntity(
+                visitId = UUID.randomUUID().toString(),
+                studyId = studyId,
+                visitDatetimeEpochMs = visitDatetimeEpochMs,
+                startEpochMs = startEpochMs,
+                endEpochMs = endEpochMs,
+                durationSec = durationSec,
+                checklistActivities = checklistActivities
+            )
+        )
+        return ActivationResult.Ok
+    }
+
+    suspend fun recordUnscheduledSupport(
+        studyId: String,
+        datetimeEpochMs: Long,
+        durationSec: Int?,
+        initiator: String,
+        type: String,
+        action: String?,
+        resolved: Boolean?,
+        affectedAssessmentId: String?,
+        completedInWindowAfterRestore: Boolean?,
+        promptingOccurred: Boolean,
+        promptingProtocolDeviation: Boolean
+    ): ActivationResult {
+        if (datetimeEpochMs <= 0L) return ActivationResult.Failed("지원 시각을 입력해 주세요.")
+        if (db.patientDao().getByStudyId(studyId) == null) {
+            return ActivationResult.Failed("환자를 찾을 수 없습니다.")
+        }
+        db.feasibilityEventDao().insertSupport(
+            UnscheduledSupportEntity(
+                supportId = UUID.randomUUID().toString(),
+                studyId = studyId,
+                datetimeEpochMs = datetimeEpochMs,
+                durationSec = durationSec,
+                initiator = initiator,
+                type = type,
+                action = action,
+                resolved = resolved,
+                affectedAssessmentId = affectedAssessmentId,
+                completedInWindowAfterRestore = completedInWindowAfterRestore,
+                promptingOccurred = promptingOccurred,
+                promptingProtocolDeviation = promptingProtocolDeviation
+            )
+        )
+        return ActivationResult.Ok
+    }
+
+    suspend fun recordTechnicalEvent(
+        studyId: String?,
+        deviceId: String?,
+        eventDatetimeEpochMs: Long,
+        affectedFunction: String?,
+        affectedAssessmentId: String?,
+        type: String,
+        resolved: Boolean?,
+        restorationOrReplacement: String?,
+        permanentDataLoss: Boolean,
+        primaryOutcomeImpact: Boolean?,
+        appVersion: String?,
+        materialChange: Boolean
+    ) {
+        db.feasibilityEventDao().insertTechnical(
+            TechnicalEventEntity(
+                eventId = UUID.randomUUID().toString(),
+                studyId = studyId,
+                deviceId = deviceId,
+                eventDatetimeEpochMs = eventDatetimeEpochMs,
+                affectedFunction = affectedFunction,
+                affectedAssessmentId = affectedAssessmentId,
+                type = type,
+                resolved = resolved,
+                restorationOrReplacement = restorationOrReplacement,
+                permanentDataLoss = permanentDataLoss,
+                primaryOutcomeImpact = primaryOutcomeImpact,
+                appVersion = appVersion,
+                configurationRef = StudyProtocol.CONFIGURATION_VERSION,
+                materialChange = materialChange
+            )
+        )
+    }
+
+    suspend fun dndTimelineForStudy(studyId: String): List<DndPolicySnapshot> {
+        val patient = db.patientDao().getByStudyId(studyId)
+        val initial = if (patient?.dndInitialRecordedDatetimeEpochMs != null &&
+            patient.dndInitialEnabled != null &&
+            patient.dndInitialStartMinuteOfDay != null &&
+            patient.dndInitialEndMinuteOfDay != null
+        ) {
+            DndPolicySnapshot(
+                enabled = patient.dndInitialEnabled,
+                startMinuteOfDay = patient.dndInitialStartMinuteOfDay,
+                endMinuteOfDay = patient.dndInitialEndMinuteOfDay,
+                effectiveFromEpochMs = patient.dndInitialRecordedDatetimeEpochMs
+            )
+        } else {
+            null
+        }
+        val changes = db.sessionDao().listPolicyHistoryForStudy(studyId)
+            .filter { it.eventKind != "initial" }
+            .map { row ->
+                DndPolicyChangeEvent(
+                    eventId = row.historyId,
+                    changedDatetimeEpochMs = row.changedAtEpochMs,
+                    enabled = row.newDndEnabled ?: patient?.isDndEnabled ?: true,
+                    startMinuteOfDay = row.newDndStartMinuteOfDay ?: patient?.dndStartMinuteOfDay ?: 1380,
+                    endMinuteOfDay = row.newDndEndMinuteOfDay ?: patient?.dndEndMinuteOfDay ?: 420,
+                    previousEnabled = row.prevDndEnabled,
+                    previousStartMinuteOfDay = row.prevDndStartMinuteOfDay,
+                    previousEndMinuteOfDay = row.prevDndEndMinuteOfDay,
+                    changeReason = row.reason,
+                    changedBy = row.changedBy
+                )
+            }
+        return DndPolicyHistory.timeline(initial, changes)
+    }
+
+    suspend fun dndUnalertedOpportunity(
+        studyId: String,
+        windowStart: Long,
+        windowEnd: Long,
+        postedOrShownCount: Int
+    ): Boolean = DndUnalertedOpportunity.isTrue(
+        timeline = dndTimelineForStudy(studyId),
+        windowStartInclusive = windowStart,
+        windowEndInclusive = windowEnd,
+        postedOrShownCount = postedOrShownCount
+    )
 
     suspend fun lockPatientSession(studyId: String, nowMs: Long) {
         val patient = db.patientDao().getByStudyId(studyId) ?: return
@@ -288,11 +694,15 @@ class PostOpRepository(private val db: AppDatabase) {
                 historyId = UUID.randomUUID().toString(),
                 changedAtEpochMs = nowMs,
                 changedBy = changedBy,
-                prevDndStartMinuteOfDay = null,
-                prevDndEndMinuteOfDay = null,
+                prevDndStartMinuteOfDay = patient.dndStartMinuteOfDay,
+                prevDndEndMinuteOfDay = patient.dndEndMinuteOfDay,
                 newDndStartMinuteOfDay = startMinute,
                 newDndEndMinuteOfDay = endMinute,
-                reason = reason
+                reason = reason,
+                studyId = studyId,
+                prevDndEnabled = patient.isDndEnabled,
+                newDndEnabled = enabled,
+                eventKind = "change"
             )
         )
     }
@@ -304,19 +714,98 @@ class PostOpRepository(private val db: AppDatabase) {
         firedAtEpochMs: Long?,
         status: String
     ) {
+        val assessment = db.assessmentDao().getById(assessmentId)
+        val patient = assessment?.let { db.patientDao().getByStudyId(it.studyId) }
+        logNotificationLifecycle(
+            assessmentId = assessmentId,
+            studyId = assessment?.studyId,
+            targetHour = assessment?.targetHour,
+            legacyStatus = status,
+            eventType = NotificationLifecycleType.fromLegacyStatus(status)?.code
+                ?: NotificationLifecycleType.Other.code,
+            intendedTimestampEpochMs = scheduledAtEpochMs,
+            osScheduledTimestampEpochMs = scheduledAtEpochMs,
+            actualFiredOrPostedEpochMs = firedAtEpochMs,
+            eventRecordedEpochMs = firedAtEpochMs ?: System.currentTimeMillis(),
+            suppressed = status == NotificationJobEntity.STATUS_SUPPRESSED_BY_DND ||
+                status == NotificationJobEntity.STATUS_SUPPRESSED_DROPPED,
+            suppressionReason = when (status) {
+                NotificationJobEntity.STATUS_SUPPRESSED_BY_DND,
+                NotificationJobEntity.STATUS_SUPPRESSED_DROPPED -> "dnd"
+                NotificationJobEntity.STATUS_DROPPED_EXPIRED -> "window_expired"
+                else -> null
+            },
+            rescheduledDestinationEpochMs = null,
+            sourceEventId = null,
+            dndEnabledSnapshot = patient?.isDndEnabled,
+            dndStartSnapshot = patient?.dndStartMinuteOfDay,
+            dndEndSnapshot = patient?.dndEndMinuteOfDay,
+            windowStartEpochMs = assessment?.let {
+                AppConstants.windowStartEpochMs(it.plannedTimeEpochMs, it.targetHour)
+            },
+            windowEndEpochMs = assessment?.let {
+                AppConstants.windowEndInclusiveEpochMs(it.plannedTimeEpochMs, it.targetHour)
+            }
+        )
+        if (status == NotificationJobEntity.STATUS_SHOWN && assessment != null) {
+            lockReminderSlotSelection(assessment.studyId, assessment.targetHour)
+        }
+    }
+
+    suspend fun logNotificationLifecycle(
+        assessmentId: String,
+        studyId: String?,
+        targetHour: Int?,
+        legacyStatus: String,
+        eventType: String,
+        intendedTimestampEpochMs: Long?,
+        osScheduledTimestampEpochMs: Long?,
+        actualFiredOrPostedEpochMs: Long?,
+        eventRecordedEpochMs: Long,
+        suppressed: Boolean,
+        suppressionReason: String?,
+        rescheduledDestinationEpochMs: Long?,
+        sourceEventId: String?,
+        dndEnabledSnapshot: Boolean?,
+        dndStartSnapshot: Int?,
+        dndEndSnapshot: Int?,
+        windowStartEpochMs: Long?,
+        windowEndEpochMs: Long?,
+        dndPolicyEventId: String? = null,
+        appVersion: String? = null
+    ) {
         db.notificationJobDao().upsert(
             NotificationJobEntity(
                 jobId = UUID.randomUUID().toString(),
                 assessmentId = assessmentId,
-                scheduledAtEpochMs = scheduledAtEpochMs,
-                firedAtEpochMs = firedAtEpochMs,
-                status = status
+                scheduledAtEpochMs = osScheduledTimestampEpochMs ?: intendedTimestampEpochMs ?: 0L,
+                firedAtEpochMs = actualFiredOrPostedEpochMs,
+                status = legacyStatus,
+                studyId = studyId,
+                targetHour = targetHour,
+                eventType = eventType,
+                intendedTimestampEpochMs = intendedTimestampEpochMs,
+                osScheduledTimestampEpochMs = osScheduledTimestampEpochMs,
+                actualPostedTimestampEpochMs = if (NotificationLifecycleType.isPostedOrShown(eventType)) {
+                    actualFiredOrPostedEpochMs
+                } else {
+                    null
+                },
+                eventRecordedTimestampEpochMs = eventRecordedEpochMs,
+                suppressed = suppressed,
+                suppressionReason = suppressionReason,
+                rescheduledDestinationEpochMs = rescheduledDestinationEpochMs,
+                sourceEventId = sourceEventId,
+                dndPolicyEventId = dndPolicyEventId,
+                dndEnabledSnapshot = dndEnabledSnapshot,
+                dndStartSnapshot = dndStartSnapshot,
+                dndEndSnapshot = dndEndSnapshot,
+                windowStartEpochMs = windowStartEpochMs,
+                windowEndEpochMs = windowEndEpochMs,
+                appVersion = appVersion,
+                reminderConfigurationRef = StudyProtocol.REMINDER_CONFIGURATION_REF
             )
         )
-        if (status == NotificationJobEntity.STATUS_SHOWN) {
-            val assessment = db.assessmentDao().getById(assessmentId) ?: return
-            lockReminderSlotSelection(assessment.studyId, assessment.targetHour)
-        }
     }
 
     suspend fun lockReminderSlotSelection(studyId: String, targetHour: Int) {
@@ -369,43 +858,15 @@ class PostOpRepository(private val db: AppDatabase) {
     }
 
     /**
-     * 창이 지났고 이유가 비어 있으며, 입력 창의 절반 이상이 방해금지와 겹치면
-     * [MissingReason.QUIET_HOURS]를 자동으로 넣습니다. 거절·퇴원·기타는 덮어쓰지 않습니다.
+     * 예전 50% DND 겹침(`quiet_hours`) 자동부여는 하지 않습니다.
+     * 호출부는 호환을 위해 남겨 두었습니다.
      */
+    @Suppress("UNUSED_PARAMETER")
     suspend fun applyAutomaticMissingReasons(
         studyId: String,
         nowEpochMs: Long = System.currentTimeMillis()
     ) {
-        val patient = db.patientDao().getByStudyId(studyId) ?: return
-        if (patient.isPreopOnly) return
-        if (patient.surgeryEndTimeEpochMs <= 0L) return
-        val evaluator = TimepointEvaluator()
-        for (a in db.assessmentDao().listAssessmentsForStudy(studyId)) {
-            if (a.patientFinalized) continue
-            if (a.targetHour == AppConstants.PREOP_BASELINE_TARGET_HOUR) continue
-            if (!a.missingReason.isNullOrBlank()) continue
-            val status = evaluator.evaluate(
-                nowEpochMs = nowEpochMs,
-                plannedTimeEpochMs = a.plannedTimeEpochMs,
-                targetHour = a.targetHour,
-                completedAtEpochMs = a.actualTimeEpochMs,
-                firstSubmittedAtEpochMs = a.firstSubmittedAtEpochMs
-            ).status
-            if (status != AssessmentStatus.MISSED) continue
-            val windowStart = AppConstants.windowStartEpochMs(a.plannedTimeEpochMs, a.targetHour)
-            val windowEnd = AppConstants.windowEndInclusiveEpochMs(a.plannedTimeEpochMs, a.targetHour)
-            if (
-                MissingReasonAutoAssign.shouldAssignQuietHours(
-                    windowStartEpochMs = windowStart,
-                    windowEndInclusiveEpochMs = windowEnd,
-                    quietHoursEnabled = patient.isDndEnabled,
-                    startMinuteOfDay = patient.dndStartMinuteOfDay,
-                    endMinuteOfDay = patient.dndEndMinuteOfDay
-                )
-            ) {
-                db.assessmentDao().update(a.copy(missingReason = MissingReason.QUIET_HOURS.code))
-            }
-        }
+        return
     }
 
     suspend fun buildExportRows(appVersion: String): List<ExportRow> {
@@ -437,8 +898,11 @@ class PostOpRepository(private val db: AppDatabase) {
                 }
                 val events = db.notificationJobDao().getByAssessmentId(a.assessmentId)
                 val shownTimes = events
-                    .filter { it.status == NotificationJobEntity.STATUS_SHOWN }
-                    .mapNotNull { it.firedAtEpochMs }
+                    .filter {
+                        it.status == NotificationJobEntity.STATUS_SHOWN ||
+                            NotificationLifecycleType.isPostedOrShown(it.eventType)
+                    }
+                    .mapNotNull { it.actualPostedTimestampEpochMs ?: it.firedAtEpochMs }
                 val patientChoseOrLockedSlot = events.any {
                     it.status == NotificationJobEntity.STATUS_SLOT_SELECTED
                 } || slot?.selectionLocked == true
@@ -474,6 +938,24 @@ class PostOpRepository(private val db: AppDatabase) {
                         timeToCompleteSec = response?.timeToCompleteSec,
                         activeFillSec = FormTelemetry.activeFillSec(stored?.activeFillMs),
                         qor15Total = response?.let { Qor15Scoring.total(it) },
+                        dndUnalertedOpportunity = if (hasAlarm) {
+                            val windowStart = AppConstants.windowStartEpochMs(
+                                a.plannedTimeEpochMs,
+                                a.targetHour
+                            )
+                            val windowEnd = AppConstants.windowEndInclusiveEpochMs(
+                                a.plannedTimeEpochMs,
+                                a.targetHour
+                            )
+                            dndUnalertedOpportunity(
+                                studyId = patient.studyId,
+                                windowStart = windowStart,
+                                windowEnd = windowEnd,
+                                postedOrShownCount = shownTimes.size
+                            )
+                        } else {
+                            null
+                        },
                         status = ExportStatus.of(patient, a, now)
                     )
                 )
@@ -481,12 +963,21 @@ class PostOpRepository(private val db: AppDatabase) {
         }
         return rows.sortedWith(
             compareBy(
-                { it.patient.patientRegistrationNumber },
+                { it.patient.studyId },
                 { if (it.patient.isPreopOnly) 0 else 1 },
                 { it.assessment.targetHour }
             )
         )
     }
+
+    suspend fun loadAnalysisSideDatasets(): AnalysisSideDatasets = AnalysisSideDatasets(
+        notificationJobs = db.notificationJobDao().listAll(),
+        dndHistory = db.sessionDao().listAllPolicyHistory(),
+        followUps = db.feasibilityEventDao().listAllFollowUp(),
+        visits = db.feasibilityEventDao().listAllVisits(),
+        supports = db.feasibilityEventDao().listAllSupport(),
+        technical = db.feasibilityEventDao().listAllTechnical()
+    )
 
     /** 알람 취소는 호출 측(스케줄러)에서 먼저 처리한 뒤 호출하세요. */
     suspend fun deleteAllStudyPayloadAndClearSessionLock() {
@@ -562,6 +1053,33 @@ class PostOpRepository(private val db: AppDatabase) {
                 exitSurveyRefused = exitSurveyRefused
             )
         )
+        recordFollowUpEvent(
+            studyId = sid,
+            status = FollowUpEndRules.fromStudyDiscontinuation(reason),
+            eventDatetimeEpochMs = withdrawnAtEpochMs,
+            initiator = FollowUpInitiator.Investigator.code,
+            primaryReason = reason.code,
+            detailReason = null,
+            isTemporary = false,
+            interruptionStartEpochMs = withdrawnAtEpochMs,
+            interruptionEndEpochMs = null,
+            resumptionDatetimeEpochMs = null,
+            resolved = true,
+            affectedAssessmentId = null,
+            freeText = null
+        )
+        recordPatientExperience(
+            studyId = sid,
+            comment = patient.patientExperienceComment,
+            completionStatus = if (exitSurveyRefused) {
+                PatientExperienceCompletionStatus.NotCompleted
+            } else {
+                PatientExperienceCompletionStatus.Completed
+            },
+            noncompletionReason = if (exitSurveyRefused) "exit_survey_refused" else null,
+            adminContext = PatientExperienceAdminContext.Discontinuation,
+            nowMs = withdrawnAtEpochMs
+        )
         val remainingReason = reason.remainingMissingReason.code
         db.assessmentDao().listAssessmentsForStudy(sid).forEach { assessment ->
             if (assessment.targetHour == AppConstants.PREOP_BASELINE_TARGET_HOUR) return@forEach
@@ -604,7 +1122,8 @@ class PostOpRepository(private val db: AppDatabase) {
             .filter { patient ->
                 !patient.isPreopOnly &&
                     !patient.isWithdrawn &&
-                    patient.surgeryEndTimeEpochMs <= 0L
+                    patient.surgeryEndTimeEpochMs <= 0L &&
+                    patient.t0ActivationStatus != T0ActivationStatus.NotActivated.code
             }
             .mapNotNull { patient ->
                 val preop = db.assessmentDao().getByStudyAndHour(

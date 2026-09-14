@@ -40,6 +40,10 @@ object AppConstants {
     }
 
     /** 제출 후 10분 수정창. 환자는 제출 확정 후 재진입하지 않으므로 현재 UI에서 사용하지 않습니다. */
+    /**
+     * TimepointEvaluator 호환용 상수. 환자 재제출 창이 아닙니다.
+     * 제출 확정(`patient_finalized`) 뒤에는 수정·재제출할 수 없습니다.
+     */
     const val EDIT_WINDOW_MINUTES = 10L
 
     val REMINDER_INTERVAL_MINUTES: Long

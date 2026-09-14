@@ -182,12 +182,7 @@ class OutpatientWorkflowStressTest {
                 satisfaction = (index % 7) + 1
             )
         }
-        val csv = CsvExporter(seoul).export(
-            rows = emptyList(),
-            outpatientVisits = visits,
-            deviceLabel = "외래패드",
-            appVersion = "1.39"
-        )
+        val csv = CsvExporter(seoul).exportOutpatientVisits(visits)
         val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
         assertTrue(header.contains("age_years"))
         assertTrue(header.contains("pain_control_satisfaction_7"))
@@ -195,13 +190,15 @@ class OutpatientWorkflowStressTest {
         assertTrue(header.contains("usability_future_use_5"))
         val body = csv.lineSequence().drop(1).filter { it.isNotBlank() }.toList()
         assertEquals(24, body.size)
+        assertFalse(header.contains("patient_registration_number"))
         visits.forEach { visit ->
-            assertTrue(csv.contains(visit.patientRegistrationNumber))
+            assertTrue(csv.contains(visit.visitId))
+            assertFalse(csv.contains(visit.patientRegistrationNumber))
         }
         val firstLine = body.first().split(',')
         assertEquals(header.size, firstLine.size)
-        assertEquals("outpatient", firstLine[header.indexOf("record_kind")])
-        assertEquals("", firstLine[header.indexOf("study_id")])
+        assertFalse(header.contains("record_kind"))
+        assertFalse(header.contains("study_id"))
         assertFalse(header.contains("qor15_part2_stored_as"))
 
         val json = JsonExporter(

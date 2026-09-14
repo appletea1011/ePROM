@@ -1,0 +1,17 @@
+---
+description: 보내기 칸·파일을 바꾸면 분석 사전·해석본을 같이 고친다
+globs: app/src/main/java/com/example/postopeprom/data/export/**,docs/export_spec.md,docs/analysis_guide.md,docs/sample_clinical_export/**
+alwaysApply: false
+---
+
+# Export docs
+
+CSV 헤더나 보내기 파일을 바꾸면 한 번에:
+
+1. exporter 헤더 (`ExportSchema` / `AnalysisEventsExporter` / `LinkageExporter`)
+2. `AnalysisCatalog` 파일 지도와 열 설명
+3. `docs/analysis_guide.md` (조인·합본·해석이 바뀌면)
+4. 계약이면 `docs/DECISIONS.md`
+5. `.\gradlew.bat :app:testDebugUnitTest --tests "*.AnalysisDocsSyncTest" --tests "*.ClinicalTenPatientExportSampleTest"` 로 `docs/sample_clinical_export/` 의 `data_dictionary.csv`, `file_map.csv`, `ANALYST_README.md` 갱신
+
+헤더만 넣고 사전을 안 고치면 `AnalysisDocsSyncTest`가 실패한다.

@@ -1,8 +1,9 @@
 # 수술 후 ePROM 평가 일정 (최종안)
 
 > **상태:** 2026-08-27 기준 앱 구현과 일치하는 **최종안**  
+> **연구 계약:** 식별자·DND·보내기·준수율은 [`DECISIONS.md`](DECISIONS.md)가 우선.  
 > **코드 기준:** `app/src/main/java/com/example/postopeprom/data/model/AppConstants.kt`  
-> **빌드:** Debug / Release 모두 동일 스케줄 (`USE_DEBUG_SHORT_TIMEPOINTS = false`, versionName 1.36)
+> **빌드:** Debug / Release 모두 동일 스케줄 (`USE_DEBUG_SHORT_TIMEPOINTS = false`, versionName 1.76, Room 17). 창을 놓친 뒤에도 window-expired 예약으로 N+1 초기 알람이 등록됩니다.
 
 수술 **종료 시각**을 time zero(0)로 두고, 아래 시점에 PROM을 수집한다.
 
@@ -47,7 +48,7 @@
 | `missed` | 입력 창 종료 후 미제출 |
 | `completed` | 제출 완료 |
 
-- **late_flag (저장값):** 환자는 `active` 창에서만 제출하므로 제출 행은 항상 `false`. 창이 지난 미제출은 `missed` + `missing_reason`(거절·방해금지는 자동, 퇴원·기타는 연구진)
+- **late_flag (저장값):** 환자는 `active` 창에서만 제출하므로 제출 행은 항상 `false`. 창이 지난 미제출은 `missed`. `missing_reason`은 `refused` / `discharged` / `other`만. `quiet_hours`는 신규 부여하지 않음.
 - 입력 창 경계: 시작·종료 시각 **포함** (inclusive)
 
 ---
