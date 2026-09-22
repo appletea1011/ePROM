@@ -78,6 +78,9 @@ class JsonExporter(
                             field("onboarding_assistance_level", patient.onboardingAssistanceLevel)
                             field("discharge_datetime", at(patient.dischargeDatetimeEpochMs).ifEmpty { null })
                             field("dnd_initial_enabled", patient.dndInitialEnabled)
+                            field("dnd_initial_start_minute_of_day", patient.dndInitialStartMinuteOfDay)
+                            field("dnd_initial_end_minute_of_day", patient.dndInitialEndMinuteOfDay)
+                            field("dnd_change_count", studyRows.first().dndChangeCount)
                             field("staff_note", patient.staffNote.takeIf { it.isNotBlank() })
                             field(
                                 "patient_experience_comment",

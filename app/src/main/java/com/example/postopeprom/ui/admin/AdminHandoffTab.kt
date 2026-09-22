@@ -18,7 +18,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.postopeprom.domain.ActivationFailureReason
+import com.example.postopeprom.domain.ActivationPreflightGate
+import com.example.postopeprom.domain.ActivationReadiness
+import android.content.Context
+import com.example.postopeprom.domain.PreflightSetting
+import com.example.postopeprom.notification.AlarmPermissionHelper
 import com.example.postopeprom.domain.OnboardingAssistanceLevel
 import com.example.postopeprom.domain.StaffTourTarget
 import com.example.postopeprom.ui.HandoffCandidateUi
@@ -49,6 +60,30 @@ fun AdminHandoffTab(
     val candidates = if (touring) tourExamples else uiState.handoffCandidates
     val selected = candidates.firstOrNull { it.studyId == selectedStudyId }
     val dropping = candidates.firstOrNull { it.studyId == droppingStudyId }
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val preflightGate = remember { ActivationPreflightGate() }
+    var showPreflight by remember { mutableStateOf(false) }
+    var preflightReadiness by remember { mutableStateOf(ActivationReadiness.allGranted) }
+    var preflightClockConfirmed by remember { mutableStateOf(false) }
+
+    fun readReadiness(): ActivationReadiness = ActivationReadiness(
+        notificationsGranted = AlarmPermissionHelper.canPostNotifications(context),
+        exactAlarmGranted = !AlarmPermissionHelper.needsExactAlarmPermission(context),
+        fullScreenGranted = !AlarmPermissionHelper.needsFullScreenIntentPermission(context),
+        batteryExemptionGranted = !AlarmPermissionHelper.needsBatteryOptimizationExemption(context)
+    )
+
+    DisposableEffect(lifecycleOwner, showPreflight) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (showPreflight && event == Lifecycle.Event.ON_RESUME && preflightGate.onResume()) {
+                preflightClockConfirmed = false
+                preflightReadiness = readReadiness()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(touring, candidates) {
         if (touring && selectedStudyId == null) {
@@ -176,18 +211,59 @@ fun AdminHandoffTab(
                         text = "활성화하고 이 환자에게 전달",
                         enabled = !touring,
                         onClick = {
-                            vm.confirmHandoff(
-                                studyId = selected.studyId,
-                                surgeryDateYyyyMmDd = surgeryDate,
-                                surgeryTimeHhMm = surgeryTime
-                            )
+                            preflightGate.setClockConfirmed(false)
+                            preflightClockConfirmed = false
+                            preflightReadiness = readReadiness()
+                            showPreflight = true
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
         }
+        if (showPreflight && selected != null) {
+            ActivationPreflightDialog(
+                readiness = preflightReadiness,
+                clockConfirmed = preflightClockConfirmed,
+                onClockConfirmedChange = { confirmed ->
+                    preflightGate.setClockConfirmed(confirmed)
+                    preflightClockConfirmed = confirmed
+                },
+                onOpenSetting = { setting ->
+                    preflightGate.markLeavingForSettings()
+                    val opened = openPreflightSetting(context, setting)
+                    if (!opened) {
+                        preflightGate.cancelLeave()
+                        Toast.makeText(
+                            context,
+                            "이 기기에서 해당 설정 화면을 열 수 없습니다. 태블릿 설정에서 직접 확인해 주세요.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
+                onConfirm = {
+                    val live = readReadiness()
+                    preflightReadiness = live
+                    if (!preflightGate.canActivate(live)) return@ActivationPreflightDialog
+                    showPreflight = false
+                    vm.confirmHandoff(
+                        studyId = selected.studyId,
+                        surgeryDateYyyyMmDd = surgeryDate,
+                        surgeryTimeHhMm = surgeryTime
+                    )
+                },
+                onDismiss = { showPreflight = false }
+            )
+        }
     }
+}
+
+private fun openPreflightSetting(context: Context, setting: PreflightSetting): Boolean = when (setting) {
+    PreflightSetting.NOTIFICATIONS -> AlarmPermissionHelper.openAppNotificationSettings(context)
+    PreflightSetting.EXACT_ALARM -> AlarmPermissionHelper.openExactAlarmSettings(context)
+    PreflightSetting.FULL_SCREEN -> AlarmPermissionHelper.openFullScreenIntentSettings(context)
+    PreflightSetting.BATTERY -> AlarmPermissionHelper.requestBatteryOptimizationExemption(context)
+    PreflightSetting.DATE_TIME -> AlarmPermissionHelper.openDateTimeSettings(context)
 }
 
 private fun tourHandoffExamples(): List<HandoffCandidateUi> = listOf(

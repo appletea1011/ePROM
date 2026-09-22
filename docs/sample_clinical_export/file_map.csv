@@ -2,4 +2,4 @@
 patients.csv,ANALYSIS,병동 환자 1명,study_id,—,core,yes
 assessments.csv,ANALYSIS,병동 시점 1개,study_id + timepoint,patients.study_id,core,yes
 outpatient_visits.csv,ANALYSIS,외래 방문 1회,visit_id,없음 (병동 study_id와 붙이지 않음),core,yes
-restricted_linkage.csv,RESTRICTED_LINKAGE,병동 등록 환자 1명,study_id + patient_registration_number,patients.study_id. 분석 프롬프트에 넣지 않음,never,yes
+restricted_linkage.csv,RESTRICTED_LINKAGE,병동 환자 1명 또는 제출된 외래 방문 1회,"ward는 study_id, outpatient는 visit_id","ward는 patients.study_id, outpatient는 outpatient_visits.visit_id. 분석 프롬프트에 넣지 않음",never,yes

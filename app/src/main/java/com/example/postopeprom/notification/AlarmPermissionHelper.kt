@@ -94,6 +94,14 @@ object AlarmPermissionHelper {
             appDetailsIntent(context)
         )
 
+    /** 오프라인 태블릿. 날짜·시간 화면을 못 열면 일반 설정으로 넘깁니다. */
+    fun openDateTimeSettings(context: Context): Boolean =
+        SettingsActivityLauncher.start(
+            context,
+            Intent(Settings.ACTION_DATE_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+
     private fun appDetailsIntent(context: Context): Intent =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
             data = Uri.parse("package:${context.packageName}")

@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.postopeprom.domain.DndTimeFormat
+import com.example.postopeprom.domain.StaffMemoCopy
 import com.example.postopeprom.domain.StaffTourTarget
 import com.example.postopeprom.domain.SubmittedPromReview
 import com.example.postopeprom.domain.SurgeryEndDateTime
@@ -279,11 +280,12 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                 enabled = !touring,
                 onClick = { vm.updateSurgeryEndFromAdmin(editSurgeryDate, editSurgeryTime) }
             )
-            Text("연구진 특이사항", style = MaterialTheme.typography.titleMedium)
+            Text(StaffMemoCopy.STAFF_NOTE_TITLE, style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = staffNote,
                 onValueChange = { staffNote = it },
-                label = { Text("특이사항") },
+                label = { Text(StaffMemoCopy.STAFF_NOTE_FIELD) },
+                supportingText = { Text(StaffMemoCopy.STAFF_NOTE_HINT) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3,
                 enabled = !touring

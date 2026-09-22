@@ -67,6 +67,19 @@ class CsvExporterTest {
         assertEquals("0", line[header.indexOf("exit_survey_refused")])
         assertEquals("3", line[header.indexOf("usability_global_burden_0_10")])
         assertEquals("5", line[header.indexOf("usability_future_use_5")])
+        assertEquals(
+            header.indexOf("dnd_initial_enabled") + 1,
+            header.indexOf("dnd_initial_start_minute_of_day")
+        )
+        assertEquals(
+            header.indexOf("dnd_initial_start_minute_of_day") + 1,
+            header.indexOf("dnd_initial_end_minute_of_day")
+        )
+        assertEquals(
+            header.indexOf("dnd_initial_end_minute_of_day") + 1,
+            header.indexOf("dnd_change_count")
+        )
+        assertEquals("0", line[header.indexOf("dnd_change_count")])
         assertEquals("의료진 메모", line[header.indexOf("staff_note")])
         assertEquals("경험 메모", line[header.indexOf("patient_experience_comment")])
         assertFalse(header.contains("activation_screen_failure"))

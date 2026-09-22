@@ -13,9 +13,11 @@ Room **17**. v16에서 올라온 기존 행의 활성화·온보딩·DND 최초�
   - `dnd_start_minute_of_day` INTEGER 0..1439 (기본 1380 = 23:00)
   - `dnd_end_minute_of_day` INTEGER 0..1439 (기본 420 = 07:00)
   - `is_preop_only` INTEGER (0/1) — 예전 수술 전 전용 임시 레코드. 신규 등록은 사용하지 않음
-  - `staff_note` TEXT — 연구진 특이사항. ANALYSIS `patients` / JSON에 내보냄. 환자경험 자유기술과 별개. 환자 화면에는 보이지 않음
-  - `patient_experience_comment` TEXT — 환자경험 자유기술. ANALYSIS에 내보냄
+  - `staff_note` TEXT — 연구진 시행상황·운영 메모. ANALYSIS에 내보냄. 환자 화면에는 보이지 않음. 성명·등록번호·병실을 적지 않음
+  - `patient_experience_comment` TEXT — 환자 구두의견을 연구진이 선택 입력. 사용성 점수에 넣지 않음. ANALYSIS에 내보냄
   - `patient_experience_completion_status` / `patient_experience_admin_context` 등 — Room 잔여. 보내기 없음
+  - `dnd_initial_enabled` / `dnd_initial_start_minute_of_day` / `dnd_initial_end_minute_of_day` — 최초 DND. ANALYSIS에 내보냄
+  - `dnd_change_count` — 저장 칸이 아님. 보내기 때 policy history를 30분 episode로 묶어 계산
   - `is_withdrawn` INTEGER (0/1) — 중도 탈락. 수술 종료 입력 대기 목록에서 제외
   - `onboarding_assistance_level` INTEGER 0–4 — 수집·보내기 대상. 4는 활성화 차단
   - `additional_instruction_count` / `onboarding_duration_sec` INTEGER — Room 잔여. 신규 저장·보내기 없음

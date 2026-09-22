@@ -50,9 +50,9 @@ object AnalysisCatalog {
         AnalysisFileSpec(
             stem = "restricted_linkage",
             packageKind = PACKAGE_LINKAGE,
-            grainKo = "병동 등록 환자 1명",
-            keyKo = "study_id + patient_registration_number",
-            joinKo = "patients.study_id. 분석 프롬프트에 넣지 않음",
+            grainKo = "병동 환자 1명 또는 제출된 외래 방문 1회",
+            keyKo = "ward는 study_id, outpatient는 visit_id",
+            joinKo = "ward는 patients.study_id, outpatient는 outpatient_visits.visit_id. 분석 프롬프트에 넣지 않음",
             llmAttach = LLM_NEVER
         )
     )
@@ -61,8 +61,10 @@ object AnalysisCatalog {
         docs("restricted_linkage", "연결", LinkageExporter.header, mapOf(
             "export_id" to ("문자열" to "연결파일 보내기 키. ANALYSIS export_id 와 다름."),
             "generated_at" to ("시각" to "생성 시각."),
-            "study_id" to ("문자열" to "병동 연구 ID."),
-            "patient_registration_number" to ("문자열" to "병원 등록번호. 분석 LLM에 넣지 않음.")
+            "linkage_record_type" to ("코드" to "ward=병동 환자. outpatient=ANALYSIS에 포함된 제출 외래 방문."),
+            "study_id" to ("문자열" to "병동 행만. 외래 행은 빈 칸."),
+            "visit_id" to ("문자열" to "외래 행만. 병동 행은 빈 칸. 앱이 만든 방문 키이며 등록번호가 아님."),
+            "patient_registration_number" to ("문자열" to "병원 등록번호. 분석 LLM에 넣지 않음. 최종 분석자료에서는 제거하고 비식별 longitudinal ID만 남김.")
         ))
 
     fun allColumns(): List<ExportColumnDoc> = ExportSchema.columns + extraColumns
@@ -125,6 +127,11 @@ object AnalysisCatalog {
         add("outpatient_visits")
         add("on_device")
         add("표 3개")
+        add("dnd_change_count")
+        add("linkage_record_type")
+        add("all-scheduled")
+        add("alert-opportunity")
+        add("administrative observation end")
     }
 
     private fun docs(

@@ -27,6 +27,7 @@ data class ExportRow(
     val activeFillSec: Int? = null,
     val qor15Total: Int? = null,
     val dndUnalertedOpportunity: Boolean? = null,
+    val dndChangeCount: Int = 0,
     val status: String = when {
         assessment.patientFinalized -> ExportStatus.COMPLETED
         patient.isWithdrawn -> ExportStatus.DISCONTINUED
@@ -67,11 +68,10 @@ class CsvExporter(
 
     fun exportPatients(rows: List<ExportRow>): String {
         val patients = rows
-            .map { it.patient to it.surgeryEndEpochMs }
-            .distinctBy { it.first.studyId }
-            .sortedBy { it.first.studyId }
-        return csv(ExportSchema.patientHeader, patients.map { (patient, surgeryEnd) ->
-            patientLine(patient, surgeryEnd)
+            .distinctBy { it.patient.studyId }
+            .sortedBy { it.patient.studyId }
+        return csv(ExportSchema.patientHeader, patients.map { row ->
+            patientLine(row.patient, row.surgeryEndEpochMs, row.dndChangeCount)
         })
     }
 
@@ -85,7 +85,11 @@ class CsvExporter(
         return csv(ExportSchema.outpatientHeader, sorted.map { outpatientLine(it) })
     }
 
-    private fun patientLine(patient: PatientEntity, surgeryEndEpochMs: Long?): List<String> {
+    private fun patientLine(
+        patient: PatientEntity,
+        surgeryEndEpochMs: Long?,
+        dndChangeCount: Int
+    ): List<String> {
         val answers = patient.exitUsabilityAnswers()
         val fillUsability = patient.isWithdrawn &&
             !patient.exitSurveyRefused &&
@@ -108,6 +112,9 @@ class CsvExporter(
             patient.onboardingAssistanceLevel?.toString().orEmpty(),
             at(patient.dischargeDatetimeEpochMs),
             optionalFlag(patient.dndInitialEnabled),
+            patient.dndInitialStartMinuteOfDay?.toString().orEmpty(),
+            patient.dndInitialEndMinuteOfDay?.toString().orEmpty(),
+            dndChangeCount.toString(),
             flag(patient.isWithdrawn),
             patient.withdrawalReasonCode.orEmpty(),
             at(patient.withdrawnAtEpochMs.takeIf { it > 0L }),

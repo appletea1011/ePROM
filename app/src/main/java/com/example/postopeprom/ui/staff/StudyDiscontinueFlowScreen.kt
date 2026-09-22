@@ -33,6 +33,7 @@ import com.example.postopeprom.domain.ExitSurveyIncomplete
 import com.example.postopeprom.domain.IncompletePromItem
 import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
+import com.example.postopeprom.domain.StaffMemoCopy
 import com.example.postopeprom.domain.StudyDiscontinuationReason
 import com.example.postopeprom.domain.SurgeryEndDateTime
 import com.example.postopeprom.ui.MainViewModel
@@ -439,7 +440,8 @@ private fun ConfirmStep(
                 OutlinedTextField(
                     value = pxComment,
                     onValueChange = onPxComment,
-                    label = { Text("환자경험 자유기술(선택)") },
+                    label = { Text(StaffMemoCopy.PATIENT_COMMENT_FIELD) },
+                    supportingText = { Text(StaffMemoCopy.PATIENT_COMMENT_HINT) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2
                 )

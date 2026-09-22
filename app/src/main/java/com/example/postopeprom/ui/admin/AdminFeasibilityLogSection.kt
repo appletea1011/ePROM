@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.postopeprom.domain.StaffMemoCopy
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.components.PrimaryBlueButton
 
@@ -28,17 +29,18 @@ fun AdminFeasibilityLogSection(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("환자경험 부가 기록", style = MaterialTheme.typography.titleMedium)
+        Text(StaffMemoCopy.PATIENT_COMMENT_TITLE, style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = pxComment,
             onValueChange = { pxComment = it },
-            label = { Text("환자경험 자유기술(선택)") },
+            label = { Text(StaffMemoCopy.PATIENT_COMMENT_FIELD) },
+            supportingText = { Text(StaffMemoCopy.PATIENT_COMMENT_HINT) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             enabled = !touring
         )
         PrimaryBlueButton(
-            text = "환자경험 부가정보 저장",
+            text = StaffMemoCopy.PATIENT_COMMENT_SAVE,
             enabled = !touring,
             onClick = { vm.recordPatientExperienceFromAdmin(studyId, pxComment, completed = true) },
             modifier = Modifier.fillMaxWidth()

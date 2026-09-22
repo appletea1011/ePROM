@@ -571,6 +571,7 @@ class MainViewModel(
                     .format(Date())
                 val csv = LinkageExporter.export(
                     patients = repository.listAllPatientsForLinkage(),
+                    outpatientVisits = repository.listSubmittedOutpatientVisits(),
                     exportId = exportId,
                     generatedAt = generatedAt
                 )
@@ -820,7 +821,7 @@ class MainViewModel(
                     _uiState.value = _uiState.value.copy(message = result.message)
                 ActivationResult.Ok -> {
                     refreshAdminPatientSummary()
-                    showTransientToast("환자경험 부가정보를 저장했습니다.")
+                    showTransientToast("환자 구두의견을 저장했습니다.")
                 }
             }
         }

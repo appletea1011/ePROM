@@ -21,8 +21,12 @@ class IdentifierPolicyTest {
     @Test
     fun linkage_has_only_mapping_columns() {
         assertTrue(LinkageExporter.header.contains("study_id"))
+        assertTrue(LinkageExporter.header.contains("visit_id"))
+        assertTrue(LinkageExporter.header.contains("linkage_record_type"))
         assertTrue(LinkageExporter.header.contains("patient_registration_number"))
-        assertFalse(LinkageExporter.containsOutcomeOrEventColumns("export_id,generated_at,study_id,patient_registration_number"))
+        assertFalse(LinkageExporter.header.contains("age_years"))
+        assertFalse(LinkageExporter.header.contains("sex"))
+        assertFalse(LinkageExporter.containsOutcomeOrEventColumns(LinkageExporter.header.joinToString(",")))
     }
 
     @Test

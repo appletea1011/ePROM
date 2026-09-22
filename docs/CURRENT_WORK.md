@@ -1,6 +1,6 @@
 # Current work
 
-갱신: 2026-09-14. 코딩 세션이 바뀌면 이 파일만 고치면 된다. 연구 계약은 [`DECISIONS.md`](DECISIONS.md).
+갱신: 2026-09-22. 코딩 세션이 바뀌면 이 파일만 고치면 된다. 연구 계약은 [`DECISIONS.md`](DECISIONS.md).
 
 ## Goal
 
@@ -12,22 +12,24 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - P1: 디지털 자기효능, 설문 텔레메트리, 환자경험 코멘트, 추적종료·방문·지원·기술사건, provenance(커밋 해시 없음)
 - P2: 제출 불변, Room 16→17 가산 마이그레이션, schema export, 문서
 - 기기 instrumentation 46/46 (등록번호 단언을 visit_id/study_id로 수정한 뒤)
-- 태블릿 TB336FU(`HA2DZ46F`)에 debug **1.82** 설치 (2026-09-14 17:46, `versionCode` 182). Room 17은 그대로라 병동 DB는 덮지 않음.
+- 태블릿 TB336FU(`HA2DZ46F`)에 debug **1.83** 설치 (2026-09-22 09:24, `versionCode` 183). Room 17은 그대로라 병동 DB는 덮지 않음.
 - UI: 수술전 미제출 임의 종료 시 등록 삭제(Study ID 재사용). 수술 종료 전달은 T0만, 「드랍」=활성화하지 않음. 연결된 환자에서 퇴원·추적·방문·지원·기술 입력 제거. 퇴원 시각은 연구 중단(퇴원)에서 기록.
 - **export_version 9**: 정기 방문·비정기 지원·기술 사건을 ANALYSIS 카탈로그·JSON·열 사전·`file_map`에서 뺌. 기기 묶음은 README + JSON + 표 3개. JSON에는 알람·DND·추적 종료만. Room 테이블은 그대로.
 - **export_version 10**: `additional_instruction_count`·`onboarding_duration_sec`를 ANALYSIS CSV/JSON에서 뺌. 수집은 `onboarding_assistance_level`만. Room 칸은 가산 마이그레이션으로 남기고 신규 저장 시 0으로 덮지 않음.
 - **export_version 11**: DND 제외 칸 이름을 `dnd_unalerted_opportunity` → `full_window_dnd_no_alert`.
 - **export_version 12**: `patient_experience_completion_status`·`patient_experience_admin_context`를 ANALYSIS에서 뺌. `staff_note`를 `patient_experience_comment` 왼쪽 칸으로 추가. 기기에서 쓰지 않는 이벤트 CSV(`notification_events`/`dnd_history`/`follow_up`/`provenance`)를 열 사전·`file_map`에서 삭제. Room 칸은 그대로.
+- **export_version 13**: `dnd_initial_start/end_minute_of_day`와 30분 sessionized `dnd_change_count`를 patients에 추가. RESTRICTED_LINKAGE에 제출 외래 `visit_id` 행 추가. Primary와 all-scheduled 준수율을 문서에서 분리. `patient_experience_comment` 라벨을 환자 구두의견으로 명확히 함.
+- **활성화 전 확인**: 「활성화하고 이 환자에게 전달」 전에 알림 표시·정확한 알람이 없으면 활성화하지 않음. 전체 화면 알림·배터리 최적화 제외는 경고 후 계속 가능. 병원 표준시와 기기 시각을 연구진이 확인하고, 5분 미만 확인 전에는 활성화하지 않음. 설정에서 돌아오면 확인을 다시 받음. Room·export는 그대로.
 - 외래 QoR: 통증 조절 만족도(0–10)와 전반적 부담(0–10)을 **한 화면**. 총 10쪽. 연구 중단 종료설문의 부담 화면은 그대로 따로.
 - 연결된 환자 탭: 연구진 특이사항·환자경험 부가 기록의 작은 설명글 제거 (제목·입력칸은 유지).
 - 10케이스 샘플을 실제 경로(등록→수술전→온보딩→활성화→시점)로 다시 채움. `docs/sample_clinical_export/` 갱신.
 - 인수인계 파일: `AGENTS.md`, `.cursor/rules/project.mdc`, 이 파일, `DECISIONS.md`
 - 분석 해석본 `docs/analysis_guide.md`, 열 사전·파일 지도, `AnalysisDocsSyncTest`
-- UI: 외래 직원 홈 중복 제거, 수술전 거부는 보이되 동작 안 함, 수술전 제출 직후 온보딩 0–4, 연결된 환자 특이사항=`staff_note`
+- 12:51 이후 변경 요약: [`changes_2026-09-14_after_1251.md`](changes_2026-09-14_after_1251.md)
 
 ## Remaining
 
-- [ ] TB336FU **1.82** 수동 점검 (테스트 환자 `99999999`만) — 보내기에 `staff_note`, PE 완료상태/시행맥락 없음, `full_window_dnd_no_alert`
+- [ ] TB336FU **1.83** 수동 점검 (테스트 환자 `99999999`만) — `dnd_change_count`, 외래 linkage 행, 활성화 전 알림·시각 확인
 - [ ] [`device_followups.md`](device_followups.md) 수동 점검 — 테스트 환자만
 - [ ] Hermes와 연구 설계·분석 논의 (`DECISIONS.md` + `analysis_guide.md` + `sample_clinical_export/`)
 - [ ] 3대 보내기 합본 시 병동 `study_id`가 기기 간에 안 겹치게 운영

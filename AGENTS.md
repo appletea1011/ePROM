@@ -16,7 +16,7 @@ PC·세션이 바뀌면 채팅을 이어받지 말고 아래를 읽는다.
 | | |
 |---|---|
 | applicationId | `com.postopeprom.recorder` |
-| version | 1.82 (`versionCode` 182) |
+| version | 1.83 (`versionCode` 183) |
 | Room | 17, `exportSchema=true` |
 | 일정 디버그 단축 | `USE_DEBUG_SHORT_TIMEPOINTS = false` (debug/release 동일) |
 | 관리자 PIN | `1234` |
@@ -48,7 +48,7 @@ PC·세션이 바뀌면 채팅을 이어받지 말고 아래를 읽는다.
 
 - 마이그레이션은 가산만. destructive migration 금지.
 - 스키마 JSON: `app/schemas/com.example.postopeprom.data.local.AppDatabase/`
-- ANALYSIS(`study_id`만)와 RESTRICTED_LINKAGE(`study_id`+등록번호)는 분리. export_version **12**.
+- ANALYSIS(`study_id`만)와 RESTRICTED_LINKAGE(`study_id`+등록번호, 외래는 `visit_id`)는 분리. export_version **13**.
 - 해석: `docs/analysis_guide.md`. 열 사전: `docs/sample_clinical_export/data_dictionary.csv`. 파일 지도: `file_map.csv`.
 - 보내기 칸/파일을 바꾸면 `AnalysisCatalog` + 해석본 + 샘플 사전을 같이 고친다. `AnalysisDocsSyncTest`가 누락을 막는다.
 - 상세 생성 규칙: `docs/export_spec.md`.

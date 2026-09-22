@@ -38,7 +38,7 @@ See **[`docs/assessment_schedule_final.md`](docs/assessment_schedule_final.md)**
 4. [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) — in-flight work only
 
 ## Documents
-- **`docs/DECISIONS.md`** — protocol, identifiers, DND, export v12
+- **`docs/DECISIONS.md`** — protocol, identifiers, DND, export v13
 - **`docs/analysis_guide.md`** — analysis interpretation, joins, 3-tablet pooling
 - **`docs/assessment_schedule_final.md`** — timepoints and windows
 - `docs/export_spec.md` — ANALYSIS / LINKAGE files

@@ -14,6 +14,7 @@ import com.example.postopeprom.data.export.ExportRow
 import com.example.postopeprom.data.export.ExportSchema
 import com.example.postopeprom.data.export.ExportStatus
 import com.example.postopeprom.domain.AdminPin
+import com.example.postopeprom.domain.DndChangeEpisodes
 import com.example.postopeprom.domain.ExportInclusion
 import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.MissingReason
@@ -872,6 +873,18 @@ class PostOpRepository(private val db: AppDatabase) {
         val deviceLabel = getDeviceLabel()
         val rows = mutableListOf<ExportRow>()
         for (patient in listAllPatientsOrdered()) {
+            val dndChangeCount = DndChangeEpisodes.count(
+                initial = dndInitialSnapshot(patient),
+                events = db.sessionDao().listPolicyHistoryForStudy(patient.studyId).map { row ->
+                    DndChangeEpisodes.Event(
+                        atEpochMs = row.changedAtEpochMs,
+                        enabled = row.newDndEnabled,
+                        startMinuteOfDay = row.newDndStartMinuteOfDay,
+                        endMinuteOfDay = row.newDndEndMinuteOfDay,
+                        initial = row.eventKind == "initial"
+                    )
+                }
+            )
             for (a in db.assessmentDao().listAssessmentsForStudy(patient.studyId)) {
                 val stored = db.promResponseDao().getByAssessmentId(a.assessmentId)
                 val response = stored?.takeIf {
@@ -953,6 +966,7 @@ class PostOpRepository(private val db: AppDatabase) {
                         } else {
                             null
                         },
+                        dndChangeCount = dndChangeCount,
                         status = ExportStatus.of(patient, a, now)
                     )
                 )
@@ -1347,5 +1361,12 @@ class PostOpRepository(private val db: AppDatabase) {
         db.sessionDao().upsertAppSession(
             cur.copy(id = 1, adminPinHash = AdminPin.hash(newPin.trim()))
         )
+    }
+
+    private fun dndInitialSnapshot(patient: PatientEntity): DndChangeEpisodes.Snapshot? {
+        val enabled = patient.dndInitialEnabled ?: return null
+        val start = patient.dndInitialStartMinuteOfDay ?: return null
+        val end = patient.dndInitialEndMinuteOfDay ?: return null
+        return DndChangeEpisodes.Snapshot(enabled, start, end)
     }
 }

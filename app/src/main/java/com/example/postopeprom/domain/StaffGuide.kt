@@ -135,7 +135,7 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "환자를 선택하고 종료 시간을 입력합니다",
-                    body = "환자를 고르고 수술 종료 날짜·시각을 넣은 뒤 「활성화하고 이 환자에게 전달」을 누릅니다. 바로 환자 화면으로 갑니다. 활성화하지 않으려면 오른쪽 「드랍」에서 사유를 고릅니다.",
+                    body = "환자를 고르고 수술 종료 날짜·시각을 넣은 뒤 「활성화하고 이 환자에게 전달」을 누릅니다. 알림 권한과 병원 표준시를 확인한 다음 환자 화면으로 갑니다. 활성화하지 않으려면 오른쪽 「드랍」에서 사유를 고릅니다.",
                     destination = StaffTourDestination.Handoff,
                     target = StaffTourTarget.HandoffBody
                 ),

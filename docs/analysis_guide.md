@@ -1,6 +1,6 @@
 # Analysis guide
 
-보내기 **export_version 12**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
+보내기 **export_version 13**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
 
 | 산출 | 역할 |
 |---|---|
@@ -23,8 +23,9 @@
 
 **RESTRICTED_LINKAGE** (별도 버튼)
 
-- `ePROM_RESTRICTED_LINKAGE_*.csv` — `study_id` + `patient_registration_number`만
+- `ePROM_RESTRICTED_LINKAGE_*.csv` — `linkage_record_type`이 `ward`(study_id+등록번호) 또는 `outpatient`(visit_id+등록번호)
 - 분석 LLM·Hermes 프롬프트에 **넣지 않는다**
+- 제한 환경에서 등록번호로 붙인 뒤, ANALYSIS의 `age_years`·`sex`로 close-miss를 볼 수 있다. 최종 자료에는 등록번호 대신 비식별 longitudinal ID만 남긴다. 그 ID는 앱이 만들지 않는다.
 
 JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기 설정에 적은 값). CSV 행마다 없고 비어 있을 수 있다.
 
@@ -35,11 +36,11 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 | `patients.csv` | 병동 환자 1명 | `study_id` | — |
 | `assessments.csv` | 병동 시점 1개 | `study_id` + `timepoint` | `patients.study_id` |
 | `outpatient_visits.csv` | 외래 방문 1회 | `visit_id` | **없음** |
-| `restricted_linkage.csv` | 병동 등록 환자 | `study_id` + 등록번호 | `patients.study_id` |
+| `restricted_linkage.csv` | 병동 환자 1명 또는 제출된 외래 1회 | ward는 `study_id`, outpatient는 `visit_id` | 등록번호. 분석 프롬프트 금지 |
 
 연구 중단 시 `follow_up` 사건은 JSON에 자동으로 남는다. 정기 방문·비정기 지원·기술 사건은 더 이상 수집·보내지 않는다.
 
-`patients` 끝 칸: `staff_note`(연결된 환자 탭의 연구진 특이사항) 다음에 `patient_experience_comment`. 완료상태·시행맥락 칸은 없다.
+`patients`의 DND 칸: `dnd_initial_enabled`, `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`. 끝 칸은 `staff_note`(연구진 시행·운영 메모) 다음에 `patient_experience_comment`(환자 구두의견, 연구진 선택 입력). 완료상태·시행맥락 칸은 없다.
 
 ## 조인 / 하지 말 것
 
@@ -47,8 +48,8 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 
 붙이지 않는 것:
 
-- 외래 `visit_id` → 병동 `study_id` (ANALYSIS·LINKAGE 어디에도 그 매핑 없음)
-- 등록번호로 분석표 조인 (등록번호는 LINKAGE에만, 프롬프트 금지)
+- ANALYSIS 안에서 외래 `visit_id` → 병동 `study_id` (ANALYSIS에는 등록번호가 없음)
+- 등록번호로 분석표를 프롬프트에 넣어 조인 (등록번호는 `linkage_record_type`이 있는 LINKAGE에만)
 - 한 JSON 환자 객체 안의 `assessments`에 외래 방문이 들어 있다고 가정 (외래는 최상위 `outpatient_visits`)
 
 ## 3대 태블릿 합본
@@ -64,12 +65,26 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 
 ## 준수율
 
-- 분모: `assessments` 행 (수술후 pending/missed/discontinued 포함)
-- 분자: `status=completed`
-- `discontinued`: 연구 중단 후 **아직 제출하지 않은** 잔여 시점. `missed`와 나눈다
-- `is_withdrawn`: 환자 플래그. 이미 낸 시점은 `completed`로 남는다
+**Primary**는 alert-opportunity protocol-adherent completion이다.
+
+- 분모: `t0_activation_status=activated`이고, 수술후 `planned_at`가 actual `discharge_datetime`보다 이전 또는 같으며, `full_window_dnd_no_alert=1`이 아닌 시점
+- `discharge_datetime`이 비어 있으면 퇴원 시각으로 분모를 자르지 않는다
+- `full_window_dnd_no_alert=1`은 자발 제출 여부와 관계없이 분모에서 뺀다
+- 그 분모에서 창 안 완료는 분자, 미완료는 failure
+- `status`, `is_withdrawn`, `withdrawal_reason`, `missing_reason`으로 분모 자격을 뒤집지 않는다
+
+**all-scheduled** descriptive completion은 `status=completed` / `assessments` 행이다. Primary가 아니다. key secondary로 함께 본다.
+
+- `discontinued`: 연구 중단 후 **아직 제출하지 않은** 잔여 시점. all-scheduled에서는 `missed`와 나눈다
+- `is_withdrawn`: 환자 플래그. 이미 낸 시점은 `completed`로 남는다. 이것만으로 Primary 분모를 정하지 않는다
 - 수술전만 있고 한 번도 제출하지 않은 행은 내보내기에 없음
 - 초안 PROM은 없음
+
+`withdrawal_reason=discharge`는 administrative observation end이다. ePROM discontinuation rate나 feasibility failure로 세지 않는다.
+
+- 퇴원 전 target가 미완료이면 status와 무관하게 primary noncompletion이다
+- 퇴원 후 target는 `discontinued`여도 Primary 분모에서 제외한다
+- 앱은 퇴원 중단 때 `is_withdrawn=1`, `withdrawal_reason=discharge`, 잔여 시점 `status=discontinued`를 그대로 만든다
 
 ## status / missing_reason
 
@@ -93,7 +108,11 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 
 ## DND
 
-제외 플래그는 `full_window_dnd_no_alert`만 (창 **전체**가 당시 DND이고 표시된 알람=0).
+Primary 제외의 source는 exported `full_window_dnd_no_alert`만이다 (창 **전체**가 당시 DND이고 표시된 알람=0).
+
+`dnd_change_count`는 최초 설정 이후, 직전 유효값과 다른 저장만 실제 변경으로 보고, 마지막 실제 변경 시각부터 30분 이내(30분 포함)면 같은 episode다. 30분을 넘기면 1을 더한다. 같은 값 재저장과 최초 설정은 0이다.
+
+`dnd_initial_enabled`, 시작·끝 분, `dnd_change_count`, `alarm_shown_count`, `alarm_suppressed_dnd_count`는 QC와 기술적 기술에 쓴다. JSON의 `dnd_policy_history[]`와 `notification_events[]`는 그대로다. 그 이력만으로 시점별 DND 구간을 완전히 다시 만들 수는 없다.
 
 `posted/shown` ≠ 환자 acknowledgement.
 
@@ -114,6 +133,10 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 3. 표가 필요하면 patients / assessments / outpatient_visits
 
 넣지 말 것: `restricted_linkage`, 등록번호, 없는 wide 84열. 이벤트 전용 CSV는 기기에 없음.
+
+## 운영 로그 (앱 밖)
+
+정기 연구자 방문은 입원 중 평일(월–금) 하루 1회다. 토·일요일 정기 방문은 없다. 주말을 포함한 문제 대응은 별도 운영로그의 `unscheduled_support`로 남긴다. 앱에 정기 방문·비정기 지원·기술 사건 화면을 다시 넣지 않는다.
 
 ## 빠진 칸(의도)
 

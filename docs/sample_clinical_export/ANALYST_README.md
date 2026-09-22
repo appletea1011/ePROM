@@ -1,4 +1,4 @@
-SNUBH ePROM ANALYSIS (export_version 12)
+SNUBH ePROM ANALYSIS (export_version 13)
 
 LLM에 넣을 때
 1) 이 README
@@ -13,18 +13,28 @@ RESTRICTED_LINKAGE 와 등록번호는 넣지 마세요.
 - 병동 시점: study_id + timepoint
 - 외래: visit_id (환자 객체에 넣지 않음. study_id 없음)
 - 환자 불변 값(활성화·온보딩·퇴원·중단·연구진 특이사항·환자경험 메모)은 patients / JSON 환자 객체에만 있습니다.
-- staff_note 는 연결된 환자 탭의 연구진 특이사항. patient_experience_comment 는 환자경험 자유기술. 완료상태·시행맥락 칸은 없습니다.
+- staff_note 는 연구진 시행상황·운영 메모. patient_experience_comment 는 환자가 말한 앱 사용 경험을 연구진이 선택 입력. 둘 다 성명·등록번호·병실을 넣지 않습니다. 사용성 점수에 넣지 않습니다. 완료상태·시행맥락 칸은 없습니다.
 
 이 파일은 보낸 태블릿 한 대의 스냅샷입니다. 병동 기기와 외래 기기가 다르면 visit_id 로 study_id 를 알 수 없습니다.
 저장소 해석본: docs/analysis_guide.md . 열 사전: data_dictionary.csv . 파일 지도: file_map.csv .
 
 준수율
-- 분모: assessments 행. 분자: status=completed
-- discontinued 는 연구 중단 후 받지 않은 시점. missed 와 나누세요.
-- is_withdrawn 은 환자 플래그입니다. 이미 제출한 시점은 completed 로 남습니다.
+- Primary는 alert-opportunity protocol-adherent completion 입니다.
+  t0_activation_status=activated 이고, 수술후 planned_at 가 actual discharge_datetime 보다 이전 또는 같으며,
+  full_window_dnd_no_alert=1 이 아닌 시점만 분모입니다. discharge_datetime 이 비어 있으면 퇴원으로 자르지 않습니다.
+  status, is_withdrawn, withdrawal_reason, missing_reason 으로 분모 자격을 뒤집지 않습니다.
+- all-scheduled descriptive completion 은 status=completed / assessments 행입니다. Primary가 아닙니다. key secondary 입니다.
+- discontinued 는 연구 중단 후 받지 않은 시점입니다. missed 와 나누세요.
+- withdrawal_reason=discharge 는 administrative observation end 입니다. ePROM discontinuation rate 로 세지 않습니다.
+- 퇴원 전 target 가 미완료이면 status 와 무관하게 primary noncompletion 입니다.
+- 퇴원 후 target 은 discontinued 여도 primary 분모에서 뺍니다. is_withdrawn 만으로 분모를 정하지 않습니다.
 
 DND
-- 제외 플래그는 full_window_dnd_no_alert (창 전체 DND + 표시된 알람 0) 만 씁니다.
+- Primary 제외는 exported full_window_dnd_no_alert 입니다. 앱이 계산한 값을 그대로 씁니다.
+- dnd_initial_enabled, dnd_initial_start_minute_of_day, dnd_initial_end_minute_of_day, dnd_change_count,
+  alarm shown/suppressed count 는 QC·기술 기술용입니다.
+- dnd_change_count 는 최초 설정 이후 실제 값 변경을 마지막 실제 변경부터 30분 rolling gap 으로 묶은 episode 수입니다.
+- 이력만으로 시점별 DND 구간을 완전히 다시 만들 수는 없습니다.
 - missing_reason 에 quiet_hours 는 없습니다.
 
 작성 시간

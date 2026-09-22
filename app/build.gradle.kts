@@ -14,8 +14,8 @@ android {
         minSdk = 28
         targetSdk = 35
         // versionCode = major*100 + minor (예: 1.33 → 133). 릴리스마다 함께 올립니다.
-        versionCode = 182
-        versionName = "1.82"
+        versionCode = 183
+        versionName = "1.83"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
