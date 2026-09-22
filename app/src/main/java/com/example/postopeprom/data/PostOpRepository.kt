@@ -16,6 +16,7 @@ import com.example.postopeprom.data.export.ExportStatus
 import com.example.postopeprom.domain.AdminPin
 import com.example.postopeprom.domain.DndChangeEpisodes
 import com.example.postopeprom.domain.ExportInclusion
+import com.example.postopeprom.domain.FinalAssessmentWindow
 import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.MissingReason
 import com.example.postopeprom.domain.OutpatientUsability
@@ -670,6 +671,21 @@ class PostOpRepository(private val db: AppDatabase) {
         )
     }
 
+    /** 72시간 입력 창이 닫히면 태블릿 연결만 해제합니다. 연구 중단으로 바꾸지 않습니다. */
+    suspend fun releasePatientLockIfFinalWindowClosed(nowMs: Long): Boolean {
+        val studyId = getLockedStudyId() ?: return false
+        val patient = getPatient(studyId) ?: return false
+        if (!FinalAssessmentWindow.hasClosed(
+                patient.surgeryEndTimeEpochMs,
+                nowMs
+            )
+        ) {
+            return false
+        }
+        clearActivePatientSession()
+        return true
+    }
+
     suspend fun updatePatientDnd(
         studyId: String,
         changedBy: String,
@@ -1117,6 +1133,15 @@ class PostOpRepository(private val db: AppDatabase) {
             if (assessment.targetHour == AppConstants.PREOP_BASELINE_TARGET_HOUR) return@forEach
             if (assessment.patientFinalized) return@forEach
             if (!assessment.missingReason.isNullOrBlank()) return@forEach
+            if (
+                ExportStatus.alreadyMissedBeforeWithdrawal(
+                    withdrawnAtEpochMs = withdrawnAtEpochMs,
+                    plannedTimeEpochMs = assessment.plannedTimeEpochMs,
+                    targetHour = assessment.targetHour
+                )
+            ) {
+                return@forEach
+            }
             db.assessmentDao().update(
                 assessment.copy(
                     missingReason = remainingReason,

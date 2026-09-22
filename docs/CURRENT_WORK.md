@@ -12,7 +12,8 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - P1: 디지털 자기효능, 설문 텔레메트리, 환자경험 코멘트, 추적종료·방문·지원·기술사건, provenance(커밋 해시 없음)
 - P2: 제출 불변, Room 16→17 가산 마이그레이션, schema export, 문서
 - 기기 instrumentation 46/46 (등록번호 단언을 visit_id/study_id로 수정한 뒤)
-- 태블릿 TB336FU(`HA2DZ46F`)에 debug **1.83** 설치 (2026-09-22 09:24, `versionCode` 183). Room 17은 그대로라 병동 DB는 덮지 않음.
+- 태블릿 TB336FU(`HA2DZ46F`)에 debug **1.84** 설치 (2026-09-22 12:24, `versionCode` 184). Room 17이라 병동 DB는 덮지 않음. 분석 status는 completed 또는 missed. 72시간 창이 닫히면 환자 연결만 자동 해제.
+- 72시간 시점의 입력 창(±2시간)이 닫히면 태블릿의 환자 연결만 자동으로 해제한다. `is_withdrawn`으로 바꾸지 않는다. 그 시각 이후 수술후 시점은 `completed` 또는 `missed`이다.
 - UI: 수술전 미제출 임의 종료 시 등록 삭제(Study ID 재사용). 수술 종료 전달은 T0만, 「드랍」=활성화하지 않음. 연결된 환자에서 퇴원·추적·방문·지원·기술 입력 제거. 퇴원 시각은 연구 중단(퇴원)에서 기록.
 - **export_version 9**: 정기 방문·비정기 지원·기술 사건을 ANALYSIS 카탈로그·JSON·열 사전·`file_map`에서 뺌. 기기 묶음은 README + JSON + 표 3개. JSON에는 알람·DND·추적 종료만. Room 테이블은 그대로.
 - **export_version 10**: `additional_instruction_count`·`onboarding_duration_sec`를 ANALYSIS CSV/JSON에서 뺌. 수집은 `onboarding_assistance_level`만. Room 칸은 가산 마이그레이션으로 남기고 신규 저장 시 0으로 덮지 않음.
@@ -25,7 +26,7 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - 10케이스 샘플을 실제 경로(등록→수술전→온보딩→활성화→시점)로 다시 채움. `docs/sample_clinical_export/` 갱신.
 - 인수인계 파일: `AGENTS.md`, `.cursor/rules/project.mdc`, 이 파일, `DECISIONS.md`
 - 분석 해석본 `docs/analysis_guide.md`, 열 사전·파일 지도, `AnalysisDocsSyncTest`
-- 12:51 이후 변경 요약: [`changes_2026-09-14_after_1251.md`](changes_2026-09-14_after_1251.md)
+- 3명 합성 예시: [`sample_three_cases/`](sample_three_cases/). Welpass-901은 72h까지 제출 후 외래 1회. Maxigesic-901은 퇴원 중단(이미 낸 시점만 completed). Welpass-902는 16h만 거부하고 72h까지 진행.
 
 ## Remaining
 

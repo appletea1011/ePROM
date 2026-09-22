@@ -167,7 +167,7 @@ class ClinicalTenPatientExportSampleTest {
 
         val discharged = rows.single { it.patient.studyId == SID_DISCHARGE && it.assessment.targetHour == 16 }
         assertEquals(MissingReason.DISCHARGED.code, discharged.missingReason)
-        assertEquals(ExportStatus.DISCONTINUED, discharged.status)
+        assertEquals(ExportStatus.MISSED, discharged.status)
         assertTrue(discharged.patient.isWithdrawn)
         assertEquals(StudyDiscontinuationReason.Discharge.code, discharged.patient.withdrawalReasonCode)
         assertFalse(discharged.patient.exitSurveyRefused)
@@ -175,7 +175,7 @@ class ClinicalTenPatientExportSampleTest {
 
         val refusedExit = rows.single { it.patient.studyId == SID_EXIT_REFUSED && it.assessment.targetHour == 8 }
         assertEquals(MissingReason.OTHER.code, refusedExit.missingReason)
-        assertEquals(ExportStatus.DISCONTINUED, refusedExit.status)
+        assertEquals(ExportStatus.MISSED, refusedExit.status)
         assertTrue(refusedExit.patient.exitSurveyRefused)
 
         val waiting = rows.filter { it.patient.studyId == SID_WAITING }
@@ -213,7 +213,7 @@ class ClinicalTenPatientExportSampleTest {
         assertFalse(bundle.assessments.contains("window_closed"))
         assertFalse(bundle.assessments.contains("qor15_part2_stored_as"))
         assertFalse(bundle.assessments.contains("submitted_before_alarm"))
-        assertTrue(json.contains("\"export_version\": 13"))
+        assertTrue(json.contains("\"export_version\": 14"))
         assertFalse(json.contains("\"routine_visits\""))
         assertFalse(json.contains("\"unscheduled_support\""))
         assertFalse(json.contains("\"technical_events\""))
@@ -1006,7 +1006,7 @@ class ClinicalTenPatientExportSampleTest {
             88000010  (외래만)      외래 QoR+만족도 8+사용성. 같은 번호 두 번째 방문 초안은 안 보냄.
 
             CSV는 patients / assessments / outpatient_visits. LLM 원본은 JSON(알람·DND·추적 종료 배열).
-            status: completed=제출, missed=거부·창 지남, discontinued=연구 중단 후 남은 시점, pending=아직 창 전.
+            status: completed=제출, missed=미제출(거부·창 지남·연구 중단 후 남은 시점), pending=아직 등록 중이고 창 전.
             컬럼: ANALYST_README.md, data_dictionary.csv, docs/export_spec.md.
         """.trimIndent()
     }

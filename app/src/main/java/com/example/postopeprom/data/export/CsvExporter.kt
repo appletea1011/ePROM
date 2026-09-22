@@ -30,9 +30,9 @@ data class ExportRow(
     val dndChangeCount: Int = 0,
     val status: String = when {
         assessment.patientFinalized -> ExportStatus.COMPLETED
-        patient.isWithdrawn -> ExportStatus.DISCONTINUED
         MissingReason.fromCode(missingReason ?: assessment.missingReason) == MissingReason.REFUSED ->
             ExportStatus.MISSED
+        patient.isWithdrawn -> ExportStatus.MISSED
         else -> assessment.status.name.lowercase()
     }
 ) {

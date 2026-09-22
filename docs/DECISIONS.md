@@ -2,7 +2,7 @@
 
 Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**으로 읽는다. 구현 세부는 링크한 문서로 간다. PRD_v1·옛 대화와 충돌하면 **이쪽이 맞다**.
 
-프로토콜 식별자: `feasibility-v1.1`. 앱 1.83, Room 17, export_version **13**.
+프로토콜 식별자: `feasibility-v1.1`. 앱 1.84, Room 17, export_version **14**.
 
 ## Design that must hold
 
@@ -18,7 +18,7 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 | 기기사용 | `device_use_frequency` UI 폐기. 현 변수 `digital_self_efficacy_1to5`. |
 | 온보딩 | 수집·보내기는 `onboarding_assistance_level`(0–4)만. `additional_instruction_count`·`onboarding_duration_sec`는 Room 잔여이며 신규 저장·ANALYSIS에 없음. |
 | 자유기술 | PROM `free_text`는 신규 저장 안 함. `staff_note`는 연구진 시행상황·운영 메모. `patient_experience_comment`는 환자가 말한 앱 사용 경험을 연구진이 선택 입력(사용성 점수에 넣지 않음). 둘 다 성명·등록번호·병실을 적지 않음. `patient_experience_completion_status`·`patient_experience_admin_context`는 Room 잔여이며 ANALYSIS에 없음. |
-| 퇴원 | `withdrawal_reason=discharge`는 administrative observation end이다. ePROM discontinuation rate나 feasibility failure로 세지 않는다. 앱은 계속 `is_withdrawn=1`, `withdrawal_reason=discharge`, 잔여 시점 `status=discontinued`를 만든다. Primary 분모는 `planned_at`와 actual `discharge_datetime`으로 자른다. 퇴원 전 target 미완료는 status와 무관하게 primary noncompletion. 퇴원 후 target은 `discontinued`여도 분모에서 제외. `is_withdrawn`만으로 분모를 정하지 않는다. 기존 제출은 지우지 않음. 시각은 **연구 중단 → 퇴원에 의한 중단**에서 기록. |
+| 퇴원 | `withdrawal_reason=discharge`는 administrative observation end이다. ePROM discontinuation rate나 feasibility failure로 세지 않는다. 등록이 끝나면 미제출 시점은 `status=missed`이다. `discontinued` status는 분석 파일에 없다. 중단 시각에 창이 아직 안 끝난 미제출만 `missing_reason=discharged`. 창이 이미 지나 놓친 시점은 그 이유를 덮지 않는다. DND로 놓친 시점은 `quiet_hours`를 넣지 않고 `full_window_dnd_no_alert`로 표시한다. Primary 분모는 `planned_at`와 actual `discharge_datetime`으로 자른다. 기존 제출은 지우지 않음. 시각은 **연구 중단 → 퇴원에 의한 중단**에서 기록. |
 | 알림 진행 | 창이 끝나면 앱을 다시 열지 않아도 N+1 알람(window-expired). |
 | 작성 시간 | `opened_at`, `first_response_at`, `submitted_at`, `active_fill_sec`. 벽시계 초 칸은 없음. |
 | provenance | 앱/Room/프로토콜 버전은 씀. Git commit은 비움(주입하지 않음). |
@@ -35,8 +35,9 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 
 ## Status / missing_reason
 
-- `completed` | `pending` | `active` | `missed` | `discontinued`
-- `missing_reason`: `refused` | `discharged` | `other`. 창이 지났고 이유 없으면 빈 칸 + `missed`.
+- `completed` | `pending` | `active` | `missed`
+- 등록이 끝난 환자(`is_withdrawn=1`)의 미제출 시점은 `missed`. `pending`/`active`/`discontinued`는 분석 status에 없음.
+- `missing_reason`: `refused` | `discharged` | `other`. 창이 지났고 이유 없으면 빈 칸 + `missed`. DND는 `full_window_dnd_no_alert`.
 
 ## Not measured / operational
 

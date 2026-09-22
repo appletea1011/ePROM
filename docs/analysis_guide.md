@@ -1,6 +1,6 @@
 # Analysis guide
 
-보내기 **export_version 13**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
+보내기 **export_version 14**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
 
 | 산출 | 역할 |
 |---|---|
@@ -75,7 +75,8 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 
 **all-scheduled** descriptive completion은 `status=completed` / `assessments` 행이다. Primary가 아니다. key secondary로 함께 본다.
 
-- `discontinued`: 연구 중단 후 **아직 제출하지 않은** 잔여 시점. all-scheduled에서는 `missed`와 나눈다
+- `discontinued`라는 분석 status는 없다. 연구 중단은 `patients`의 `is_withdrawn` / `withdrawal_reason`.
+- 등록이 끝난 환자의 미제출 시점은 `missed`이다. `pending`/`active`는 아직 등록이 이어지고 창이 안 끝났을 때만 있다.
 - `is_withdrawn`: 환자 플래그. 이미 낸 시점은 `completed`로 남는다. 이것만으로 Primary 분모를 정하지 않는다
 - 수술전만 있고 한 번도 제출하지 않은 행은 내보내기에 없음
 - 초안 PROM은 없음
@@ -83,12 +84,16 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 `withdrawal_reason=discharge`는 administrative observation end이다. ePROM discontinuation rate나 feasibility failure로 세지 않는다.
 
 - 퇴원 전 target가 미완료이면 status와 무관하게 primary noncompletion이다
-- 퇴원 후 target는 `discontinued`여도 Primary 분모에서 제외한다
-- 앱은 퇴원 중단 때 `is_withdrawn=1`, `withdrawal_reason=discharge`, 잔여 시점 `status=discontinued`를 그대로 만든다
+- 퇴원 후 target는 환자 행의 `discharge_datetime`으로 Primary 분모에서 제외한다
+- 앱은 퇴원 중단 때 `is_withdrawn=1`, `withdrawal_reason=discharge`를 환자 행에 남긴다. 미제출 시점 status는 `missed`이다
 
 ## status / missing_reason
 
-`status`: `completed` | `pending` | `active` | `missed` | `discontinued`
+`status`: `completed` | `missed` | `pending` | `active`
+
+- `completed`: 그 시점을 제출함
+- `missed`: 어떤 이유로든 제출하지 않음. 창이 지남, 이번 설문만 거부, 연구 중단 후 남은 시점을 포함한다
+- `pending` / `active`: 아직 등록이 이어지고, 창이 열리기 전 / 지금 창 안. 등록이 끝나면 쓰지 않는다
 
 `missing_reason`: `refused` | `discharged` | `other`
 

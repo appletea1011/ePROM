@@ -1,6 +1,6 @@
 {
-  "export_version": 13,
-  "app_version": "1.83",
+  "export_version": 14,
+  "app_version": "1.84",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-11T15:00:00+09:00",
   "device_label": "샘플패드",
@@ -459,7 +459,7 @@
         },
         {
           "timepoint": "12h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-01T20:00:00+09:00",
           "opened_at": null,
@@ -476,7 +476,7 @@
         },
         {
           "timepoint": "16h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-02T00:00:00+09:00",
           "opened_at": null,
@@ -493,7 +493,7 @@
         },
         {
           "timepoint": "20h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-02T04:00:00+09:00",
           "opened_at": null,
@@ -510,7 +510,7 @@
         },
         {
           "timepoint": "24h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-02T08:00:00+09:00",
           "opened_at": null,
@@ -527,7 +527,7 @@
         },
         {
           "timepoint": "32h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-02T16:00:00+09:00",
           "opened_at": null,
@@ -544,7 +544,7 @@
         },
         {
           "timepoint": "40h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-03T00:00:00+09:00",
           "opened_at": null,
@@ -561,7 +561,7 @@
         },
         {
           "timepoint": "48h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-03T08:00:00+09:00",
           "opened_at": null,
@@ -578,7 +578,7 @@
         },
         {
           "timepoint": "56h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-03T16:00:00+09:00",
           "opened_at": null,
@@ -595,7 +595,7 @@
         },
         {
           "timepoint": "64h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-04T00:00:00+09:00",
           "opened_at": null,
@@ -612,7 +612,7 @@
         },
         {
           "timepoint": "72h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "discharged",
           "planned_at": "2026-09-04T08:00:00+09:00",
           "opened_at": null,
@@ -1783,7 +1783,7 @@
         },
         {
           "timepoint": "8h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-01T19:00:00+09:00",
           "opened_at": null,
@@ -1800,7 +1800,7 @@
         },
         {
           "timepoint": "12h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-01T23:00:00+09:00",
           "opened_at": null,
@@ -1817,7 +1817,7 @@
         },
         {
           "timepoint": "16h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-02T03:00:00+09:00",
           "opened_at": null,
@@ -1834,7 +1834,7 @@
         },
         {
           "timepoint": "20h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-02T07:00:00+09:00",
           "opened_at": null,
@@ -1851,7 +1851,7 @@
         },
         {
           "timepoint": "24h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-02T11:00:00+09:00",
           "opened_at": null,
@@ -1868,7 +1868,7 @@
         },
         {
           "timepoint": "32h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-02T19:00:00+09:00",
           "opened_at": null,
@@ -1885,7 +1885,7 @@
         },
         {
           "timepoint": "40h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-03T03:00:00+09:00",
           "opened_at": null,
@@ -1902,7 +1902,7 @@
         },
         {
           "timepoint": "48h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-03T11:00:00+09:00",
           "opened_at": null,
@@ -1919,7 +1919,7 @@
         },
         {
           "timepoint": "56h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-03T19:00:00+09:00",
           "opened_at": null,
@@ -1936,7 +1936,7 @@
         },
         {
           "timepoint": "64h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-04T03:00:00+09:00",
           "opened_at": null,
@@ -1953,7 +1953,7 @@
         },
         {
           "timepoint": "72h",
-          "status": "discontinued",
+          "status": "missed",
           "missing_reason": "other",
           "planned_at": "2026-09-04T11:00:00+09:00",
           "opened_at": null,
@@ -2403,47 +2403,7 @@
   ],
   "outpatient_visits": [
     {
-      "visit_id": "9ead7689-cd44-48e8-b4da-d667f891b6d4",
-      "age_years": 67,
-      "sex": "M",
-      "administered_on": "2026-09-10",
-      "opened_at": "2026-09-10T10:05:00+09:00",
-      "submitted_at": "2026-09-10T10:18:00+09:00",
-      "active_fill_sec": 546,
-      "pain_control_satisfaction_0_10": 7,
-      "usability": {
-        "global_burden_0_10": 3,
-        "learn_app_5": 5,
-        "complete_alone_5": 4,
-        "understand_alarm_5": 4,
-        "alarm_method_5": 4,
-        "survey_count_5": 3,
-        "survey_length_5": 4,
-        "night_sleep_5": 3,
-        "overall_satisfaction_5": 5,
-        "future_use_5": 4
-      },
-      "qor15": {
-        "total": 120,
-        "breathing": 8,
-        "eating": 8,
-        "resting": 7,
-        "sleeping": 7,
-        "hygiene": 8,
-        "communication": 9,
-        "support": 9,
-        "work": 7,
-        "emotion_control": 8,
-        "happiness": 8,
-        "moderate_pain": 8,
-        "severe_pain": 9,
-        "nausea_vomiting": 8,
-        "anxiety": 8,
-        "sadness": 8
-      }
-    },
-    {
-      "visit_id": "cebf26a6-8b8e-4c39-8afc-bedcc983218d",
+      "visit_id": "9279d843-c464-4121-b52c-011a146412d1",
       "age_years": 54,
       "sex": "F",
       "administered_on": "2026-09-11",
@@ -2481,11 +2441,51 @@
         "anxiety": 8,
         "sadness": 8
       }
+    },
+    {
+      "visit_id": "b0a00ae2-e693-4c47-8aac-22f96af1e3d9",
+      "age_years": 67,
+      "sex": "M",
+      "administered_on": "2026-09-10",
+      "opened_at": "2026-09-10T10:05:00+09:00",
+      "submitted_at": "2026-09-10T10:18:00+09:00",
+      "active_fill_sec": 546,
+      "pain_control_satisfaction_0_10": 7,
+      "usability": {
+        "global_burden_0_10": 3,
+        "learn_app_5": 5,
+        "complete_alone_5": 4,
+        "understand_alarm_5": 4,
+        "alarm_method_5": 4,
+        "survey_count_5": 3,
+        "survey_length_5": 4,
+        "night_sleep_5": 3,
+        "overall_satisfaction_5": 5,
+        "future_use_5": 4
+      },
+      "qor15": {
+        "total": 120,
+        "breathing": 8,
+        "eating": 8,
+        "resting": 7,
+        "sleeping": 7,
+        "hygiene": 8,
+        "communication": 9,
+        "support": 9,
+        "work": 7,
+        "emotion_control": 8,
+        "happiness": 8,
+        "moderate_pain": 8,
+        "severe_pain": 9,
+        "nausea_vomiting": 8,
+        "anxiety": 8,
+        "sadness": 8
+      }
     }
   ],
   "notification_events": [
     {
-      "event_id": "0a11aac3-1bc3-4c84-8cba-89d836179f90",
+      "event_id": "8e46582b-bf07-48b0-92e4-d2a985cfc5a6",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-4",
       "target_hour": 4,
@@ -2503,7 +2503,7 @@
       "app_version": null
     },
     {
-      "event_id": "0f899336-7170-49e3-aed5-e60a723694c1",
+      "event_id": "168d2101-1d35-46c1-b276-e5e142cbeadc",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-4",
       "target_hour": 4,
@@ -2521,7 +2521,7 @@
       "app_version": null
     },
     {
-      "event_id": "a3a18bcc-077e-4313-83c6-64bdd6e9c61a",
+      "event_id": "e4bb0da6-8395-4a90-82f1-9af05a5f79b7",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-8",
       "target_hour": 8,
@@ -2539,7 +2539,7 @@
       "app_version": null
     },
     {
-      "event_id": "ae159348-dfa3-44a3-954a-67632877ccb2",
+      "event_id": "43c00791-1922-4a07-8bf8-c960699c457f",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-16",
       "target_hour": 16,
@@ -2557,7 +2557,7 @@
       "app_version": null
     },
     {
-      "event_id": "30895f2b-4722-4418-b798-b9d9801b39c1",
+      "event_id": "ba2c3f3f-13e7-496a-9d8e-28d5724f7e1c",
       "study_id": "Welpass-802",
       "assessment_id": "Welpass-802-4",
       "target_hour": 4,
@@ -2575,7 +2575,7 @@
       "app_version": null
     },
     {
-      "event_id": "458c6f4b-d4bd-48d9-ae8c-091155ee996d",
+      "event_id": "23032a49-5af4-43be-a718-cf00bc77ea4f",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-24",
       "target_hour": 24,
@@ -2595,7 +2595,7 @@
   ],
   "dnd_policy_history": [
     {
-      "dnd_policy_event_id": "2e2f0510-ebd0-457c-8250-3b34d77be3e7",
+      "dnd_policy_event_id": "026e7a4a-db5f-4e44-ac42-f65bb0fef90a",
       "study_id": "Welpass-801",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2605,7 +2605,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "ce001a73-6690-4bb0-84d5-a8ed03e687be",
+      "dnd_policy_event_id": "4fae5ba9-125d-40b9-afe6-c39d21a87d54",
       "study_id": "Maxigesic-801",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2615,7 +2615,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "ff37981a-bd62-4bc2-aada-a597621b3f27",
+      "dnd_policy_event_id": "3b36df55-fa89-4e0d-8186-ed958c9c0f60",
       "study_id": "Welpass-802",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2625,7 +2625,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "d74b7b98-c73a-465b-9976-0946e0b07f29",
+      "dnd_policy_event_id": "567be082-475a-4d2f-b34c-6095968ef488",
       "study_id": "Maxigesic-802",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2635,7 +2635,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "61a9fe69-40ca-4237-a8bf-149b1fa645ea",
+      "dnd_policy_event_id": "4ba6ca2c-5b59-4d03-935b-9240c7d3a633",
       "study_id": "Welpass-803",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2645,7 +2645,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "5a110c6c-40d8-4a2e-89d8-150a4434de96",
+      "dnd_policy_event_id": "2c332f63-3bf4-475a-b071-f1c6283e8719",
       "study_id": "Maxigesic-803",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2655,7 +2655,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "21c43d2f-9b03-4c29-96f5-1ca3ec8719cc",
+      "dnd_policy_event_id": "3a0d97c0-1d53-4fb1-bc1d-a379978deb78",
       "study_id": "Welpass-804",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2665,7 +2665,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "5b9d0ff5-93f2-47d7-a867-be00eff6a2a9",
+      "dnd_policy_event_id": "8431072f-797b-4f9e-95cb-08b00af83a24",
       "study_id": "Maxigesic-804",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2675,7 +2675,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "21261a29-e5df-4185-9083-edba6a09d6b7",
+      "dnd_policy_event_id": "378c880e-8824-4e1c-98af-c916b079f193",
       "study_id": "Welpass-805",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2687,7 +2687,7 @@
   ],
   "follow_up_events": [
     {
-      "event_id": "1a62526b-c6e0-474b-8c77-47f9e23ceaa5",
+      "event_id": "db2c5c25-e4c7-41ff-a4a8-a3213583679e",
       "study_id": "Welpass-803",
       "status": "participant_initiated_eprom_cessation",
       "event_at": "2026-09-01T17:00:00+09:00",
@@ -2700,7 +2700,7 @@
       "free_text": null
     },
     {
-      "event_id": "4192acf4-acd7-4d32-9103-9afc9bfbeee2",
+      "event_id": "132ac968-6413-460e-9486-7210e4de58bf",
       "study_id": "Maxigesic-802",
       "status": "discharge_before_final_target",
       "event_at": "2026-09-01T18:00:00+09:00",

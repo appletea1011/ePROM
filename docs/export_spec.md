@@ -32,17 +32,16 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 - 미응답 값은 빈 칸(CSV) 또는 필드 생략/null(JSON).
 - 초안(`is_draft=1`) PROM은 내보내지 않습니다.
 - 수술전 전용 환자 중 **한 번도 제출하지 않은 행**은 내보내지 않습니다.
-- 수술후 시점의 pending/missed/discontinued 행은 준수율 분석용으로 **그대로 포함**합니다.
+- 수술후 시점의 pending/missed 행은 준수율 분석용으로 **그대로 포함**합니다. 등록이 끝난 환자의 미제출은 `missed`입니다.
 - 정렬: `study_id` → 수술전 행 → 수술후 시점 → 외래 행.
 
 ## status
-- `completed` — 해당 시점을 제출 확정
-- `pending` — 아직 입력 창 전. 수술전 미제출도 pending
-- `active` — 지금 입력 창 안
-- `missed` — 창이 지났거나 「이번 설문만 거부」(`refused`)
-- `discontinued` — 연구 중단 후 **아직 제출하지 않은** 잔여 시점. 이미 제출한 시점은 `completed`
+- `completed` — 해당 시점을 제출함
+- `missed` — 어떤 이유로든 제출하지 않음. 창이 지남, 「이번 설문만 거부」, 연구 중단 후 남은 시점
+- `pending` — 아직 등록 중이고 입력 창 전. 수술전 미제출도 pending
+- `active` — 아직 등록 중이고 지금 입력 창 안
 
-연구 중단 여부·사유는 `patients`의 `is_withdrawn` / `withdrawal_reason` / `withdrawn_at`에 있습니다.
+연구 중단 여부·사유는 `patients`의 `is_withdrawn` / `withdrawal_reason` / `withdrawn_at`에 있습니다. 분석 status에 `discontinued`는 없습니다.
 
 ## missing_reason
 - `refused` — 환자가 「이번 설문만 거부」
@@ -80,7 +79,7 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 ## JSON
 ```json
 {
-  "export_version": 13,
+  "export_version": 14,
   "app_version": "1.83",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-14T09:00:00+09:00",

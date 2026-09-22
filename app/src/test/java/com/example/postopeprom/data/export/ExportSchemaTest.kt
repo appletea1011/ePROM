@@ -81,7 +81,22 @@ class ExportSchemaTest {
             status = AssessmentStatus.MISSED,
             missingReason = MissingReason.DISCHARGED.code
         )
-        assertEquals(ExportStatus.DISCONTINUED, ExportStatus.of(patient, assessment, nowEpochMs = 3L))
+        assertEquals(ExportStatus.MISSED, ExportStatus.of(patient, assessment, nowEpochMs = 3L))
+        val planned = 1_700_000_000_000L
+        val windowEnd = AppConstants.windowEndInclusiveEpochMs(planned, 4)
+        assertEquals(
+            ExportStatus.MISSED,
+            ExportStatus.of(
+                patientFinalized = false,
+                isWithdrawn = true,
+                missingReason = null,
+                plannedTimeEpochMs = planned,
+                targetHour = 4,
+                actualTimeEpochMs = null,
+                firstSubmittedAtEpochMs = null,
+                nowEpochMs = windowEnd + 86_400_000L
+            )
+        )
         assertEquals(
             ExportStatus.COMPLETED,
             ExportStatus.of(

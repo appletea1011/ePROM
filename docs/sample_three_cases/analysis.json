@@ -1,0 +1,1215 @@
+{
+  "export_version": 14,
+  "app_version": "1.83",
+  "timezone": "Asia/Seoul",
+  "exported_at": "2026-09-10T18:00:00+09:00",
+  "device_label": "예시패드",
+  "patients": [
+    {
+      "study_id": "Maxigesic-901",
+      "group_name": "Maxigesic",
+      "surgery_end_at": "2026-09-01T09:00:00+09:00",
+      "t0_activation_status": "activated",
+      "t0_activation_datetime": "2026-09-01T09:10:00+09:00",
+      "activation_failure_reason": null,
+      "activation_failure_other_text": null,
+      "digital_self_efficacy_1to5": 3,
+      "onboarding_assistance_level": 2,
+      "discharge_datetime": "2026-09-01T18:00:00+09:00",
+      "dnd_initial_enabled": true,
+      "dnd_initial_start_minute_of_day": 1380,
+      "dnd_initial_end_minute_of_day": 420,
+      "dnd_change_count": 2,
+      "staff_note": "4h 창이 방해금지와 겹침. 당일 18시 퇴원으로 중단.",
+      "patient_experience_comment": "야간 알람이 거슬렸다고 함.",
+      "discontinuation": {
+        "reason": "discharge",
+        "withdrawn_at": "2026-09-01T18:00:00+09:00",
+        "exit_survey_refused": true
+      },
+      "assessments": [
+        {
+          "timepoint": "preop",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": null,
+          "opened_at": "2026-08-31T16:08:00+09:00",
+          "first_response_at": "2026-08-31T16:08:20+09:00",
+          "submitted_at": "2026-08-31T16:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": null,
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0,
+            "qor15": {
+              "total": 120,
+              "breathing": 8,
+              "eating": 8,
+              "resting": 8,
+              "sleeping": 8,
+              "hygiene": 8,
+              "communication": 8,
+              "support": 8,
+              "work": 8,
+              "emotion_control": 8,
+              "happiness": 8,
+              "moderate_pain": 8,
+              "severe_pain": 8,
+              "nausea_vomiting": 8,
+              "anxiety": 8,
+              "sadness": 8
+            }
+          }
+        },
+        {
+          "timepoint": "4h",
+          "status": "missed",
+          "missing_reason": null,
+          "planned_at": "2026-09-01T13:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": true,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 2
+          }
+        },
+        {
+          "timepoint": "8h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-01T17:00:00+09:00",
+          "opened_at": "2026-09-01T17:08:00+09:00",
+          "first_response_at": "2026-09-01T17:08:20+09:00",
+          "submitted_at": "2026-09-01T17:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-01T17:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "12h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-01T21:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "16h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-02T01:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "20h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-02T05:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "24h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-02T09:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "32h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-02T17:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "40h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-03T01:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "48h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-03T09:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "56h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-03T17:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "64h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-04T01:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "72h",
+          "status": "missed",
+          "missing_reason": "discharged",
+          "planned_at": "2026-09-04T09:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 0,
+            "suppressed_dnd_count": 0
+          }
+        }
+      ]
+    },
+    {
+      "study_id": "Welpass-901",
+      "group_name": "Welpass",
+      "surgery_end_at": "2026-09-01T09:00:00+09:00",
+      "t0_activation_status": "activated",
+      "t0_activation_datetime": "2026-09-01T09:10:00+09:00",
+      "activation_failure_reason": null,
+      "activation_failure_other_text": null,
+      "digital_self_efficacy_1to5": 5,
+      "onboarding_assistance_level": 0,
+      "discharge_datetime": null,
+      "dnd_initial_enabled": true,
+      "dnd_initial_start_minute_of_day": 1380,
+      "dnd_initial_end_minute_of_day": 420,
+      "dnd_change_count": 0,
+      "staff_note": "12시점까지 제출. 9/10 외래에서 QoR 한 번.",
+      "patient_experience_comment": null,
+      "assessments": [
+        {
+          "timepoint": "preop",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": null,
+          "opened_at": "2026-08-31T16:08:00+09:00",
+          "first_response_at": "2026-08-31T16:08:20+09:00",
+          "submitted_at": "2026-08-31T16:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": null,
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0,
+            "qor15": {
+              "total": 120,
+              "breathing": 8,
+              "eating": 8,
+              "resting": 8,
+              "sleeping": 8,
+              "hygiene": 8,
+              "communication": 8,
+              "support": 8,
+              "work": 8,
+              "emotion_control": 8,
+              "happiness": 8,
+              "moderate_pain": 8,
+              "severe_pain": 8,
+              "nausea_vomiting": 8,
+              "anxiety": 8,
+              "sadness": 8
+            }
+          }
+        },
+        {
+          "timepoint": "4h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-01T13:00:00+09:00",
+          "opened_at": "2026-09-01T13:08:00+09:00",
+          "first_response_at": "2026-09-01T13:08:20+09:00",
+          "submitted_at": "2026-09-01T13:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-01T13:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "8h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-01T17:00:00+09:00",
+          "opened_at": "2026-09-01T17:08:00+09:00",
+          "first_response_at": "2026-09-01T17:08:20+09:00",
+          "submitted_at": "2026-09-01T17:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-01T17:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "12h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-01T21:00:00+09:00",
+          "opened_at": "2026-09-01T21:08:00+09:00",
+          "first_response_at": "2026-09-01T21:08:20+09:00",
+          "submitted_at": "2026-09-01T21:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-01T21:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "16h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-02T01:00:00+09:00",
+          "opened_at": "2026-09-02T01:08:00+09:00",
+          "first_response_at": "2026-09-02T01:08:20+09:00",
+          "submitted_at": "2026-09-02T01:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-02T01:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "20h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-02T05:00:00+09:00",
+          "opened_at": "2026-09-02T05:08:00+09:00",
+          "first_response_at": "2026-09-02T05:08:20+09:00",
+          "submitted_at": "2026-09-02T05:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-02T05:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "24h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-02T09:00:00+09:00",
+          "opened_at": "2026-09-02T09:08:00+09:00",
+          "first_response_at": "2026-09-02T09:08:20+09:00",
+          "submitted_at": "2026-09-02T09:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-02T09:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0,
+            "qor15": {
+              "total": 120,
+              "breathing": 8,
+              "eating": 8,
+              "resting": 8,
+              "sleeping": 8,
+              "hygiene": 8,
+              "communication": 8,
+              "support": 8,
+              "work": 8,
+              "emotion_control": 8,
+              "happiness": 8,
+              "moderate_pain": 8,
+              "severe_pain": 8,
+              "nausea_vomiting": 8,
+              "anxiety": 8,
+              "sadness": 8
+            }
+          }
+        },
+        {
+          "timepoint": "32h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-02T17:00:00+09:00",
+          "opened_at": "2026-09-02T17:08:00+09:00",
+          "first_response_at": "2026-09-02T17:08:20+09:00",
+          "submitted_at": "2026-09-02T17:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-02T17:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "40h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-03T01:00:00+09:00",
+          "opened_at": "2026-09-03T01:08:00+09:00",
+          "first_response_at": "2026-09-03T01:08:20+09:00",
+          "submitted_at": "2026-09-03T01:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-03T01:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "48h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-03T09:00:00+09:00",
+          "opened_at": "2026-09-03T09:08:00+09:00",
+          "first_response_at": "2026-09-03T09:08:20+09:00",
+          "submitted_at": "2026-09-03T09:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-03T09:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0,
+            "qor15": {
+              "total": 120,
+              "breathing": 8,
+              "eating": 8,
+              "resting": 8,
+              "sleeping": 8,
+              "hygiene": 8,
+              "communication": 8,
+              "support": 8,
+              "work": 8,
+              "emotion_control": 8,
+              "happiness": 8,
+              "moderate_pain": 8,
+              "severe_pain": 8,
+              "nausea_vomiting": 8,
+              "anxiety": 8,
+              "sadness": 8
+            }
+          }
+        },
+        {
+          "timepoint": "56h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-03T17:00:00+09:00",
+          "opened_at": "2026-09-03T17:08:00+09:00",
+          "first_response_at": "2026-09-03T17:08:20+09:00",
+          "submitted_at": "2026-09-03T17:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-03T17:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "64h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-04T01:00:00+09:00",
+          "opened_at": "2026-09-04T01:08:00+09:00",
+          "first_response_at": "2026-09-04T01:08:20+09:00",
+          "submitted_at": "2026-09-04T01:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-04T01:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "72h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-04T09:00:00+09:00",
+          "opened_at": "2026-09-04T09:08:00+09:00",
+          "first_response_at": "2026-09-04T09:08:20+09:00",
+          "submitted_at": "2026-09-04T09:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-04T09:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0,
+            "qor15": {
+              "total": 120,
+              "breathing": 8,
+              "eating": 8,
+              "resting": 8,
+              "sleeping": 8,
+              "hygiene": 8,
+              "communication": 8,
+              "support": 8,
+              "work": 8,
+              "emotion_control": 8,
+              "happiness": 8,
+              "moderate_pain": 8,
+              "severe_pain": 8,
+              "nausea_vomiting": 8,
+              "anxiety": 8,
+              "sadness": 8
+            }
+          }
+        }
+      ]
+    },
+    {
+      "study_id": "Welpass-902",
+      "group_name": "Welpass",
+      "surgery_end_at": "2026-09-01T09:00:00+09:00",
+      "t0_activation_status": "activated",
+      "t0_activation_datetime": "2026-09-01T09:10:00+09:00",
+      "activation_failure_reason": null,
+      "activation_failure_other_text": null,
+      "digital_self_efficacy_1to5": 4,
+      "onboarding_assistance_level": 1,
+      "discharge_datetime": null,
+      "dnd_initial_enabled": true,
+      "dnd_initial_start_minute_of_day": 1380,
+      "dnd_initial_end_minute_of_day": 420,
+      "dnd_change_count": 0,
+      "staff_note": "16h만 이번 설문 거부. 연구는 72h까지 진행.",
+      "patient_experience_comment": null,
+      "assessments": [
+        {
+          "timepoint": "preop",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": null,
+          "opened_at": "2026-08-31T16:08:00+09:00",
+          "first_response_at": "2026-08-31T16:08:20+09:00",
+          "submitted_at": "2026-08-31T16:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": null,
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0,
+            "qor15": {
+              "total": 120,
+              "breathing": 8,
+              "eating": 8,
+              "resting": 8,
+              "sleeping": 8,
+              "hygiene": 8,
+              "communication": 8,
+              "support": 8,
+              "work": 8,
+              "emotion_control": 8,
+              "happiness": 8,
+              "moderate_pain": 8,
+              "severe_pain": 8,
+              "nausea_vomiting": 8,
+              "anxiety": 8,
+              "sadness": 8
+            }
+          }
+        },
+        {
+          "timepoint": "4h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-01T13:00:00+09:00",
+          "opened_at": "2026-09-01T13:08:00+09:00",
+          "first_response_at": "2026-09-01T13:08:20+09:00",
+          "submitted_at": "2026-09-01T13:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-01T13:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "8h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-01T17:00:00+09:00",
+          "opened_at": "2026-09-01T17:08:00+09:00",
+          "first_response_at": "2026-09-01T17:08:20+09:00",
+          "submitted_at": "2026-09-01T17:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-01T17:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "12h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-01T21:00:00+09:00",
+          "opened_at": "2026-09-01T21:08:00+09:00",
+          "first_response_at": "2026-09-01T21:08:20+09:00",
+          "submitted_at": "2026-09-01T21:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-01T21:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "16h",
+          "status": "missed",
+          "missing_reason": "refused",
+          "planned_at": "2026-09-02T01:00:00+09:00",
+          "opened_at": null,
+          "first_response_at": null,
+          "submitted_at": null,
+          "active_fill_sec": null,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": null,
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          }
+        },
+        {
+          "timepoint": "20h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-02T05:00:00+09:00",
+          "opened_at": "2026-09-02T05:08:00+09:00",
+          "first_response_at": "2026-09-02T05:08:20+09:00",
+          "submitted_at": "2026-09-02T05:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-02T05:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "24h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-02T09:00:00+09:00",
+          "opened_at": "2026-09-02T09:08:00+09:00",
+          "first_response_at": "2026-09-02T09:08:20+09:00",
+          "submitted_at": "2026-09-02T09:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-02T09:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0,
+            "qor15": {
+              "total": 120,
+              "breathing": 8,
+              "eating": 8,
+              "resting": 8,
+              "sleeping": 8,
+              "hygiene": 8,
+              "communication": 8,
+              "support": 8,
+              "work": 8,
+              "emotion_control": 8,
+              "happiness": 8,
+              "moderate_pain": 8,
+              "severe_pain": 8,
+              "nausea_vomiting": 8,
+              "anxiety": 8,
+              "sadness": 8
+            }
+          }
+        },
+        {
+          "timepoint": "32h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-02T17:00:00+09:00",
+          "opened_at": "2026-09-02T17:08:00+09:00",
+          "first_response_at": "2026-09-02T17:08:20+09:00",
+          "submitted_at": "2026-09-02T17:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-02T17:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "40h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-03T01:00:00+09:00",
+          "opened_at": "2026-09-03T01:08:00+09:00",
+          "first_response_at": "2026-09-03T01:08:20+09:00",
+          "submitted_at": "2026-09-03T01:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-03T01:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "48h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-03T09:00:00+09:00",
+          "opened_at": "2026-09-03T09:08:00+09:00",
+          "first_response_at": "2026-09-03T09:08:20+09:00",
+          "submitted_at": "2026-09-03T09:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-03T09:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0,
+            "qor15": {
+              "total": 120,
+              "breathing": 8,
+              "eating": 8,
+              "resting": 8,
+              "sleeping": 8,
+              "hygiene": 8,
+              "communication": 8,
+              "support": 8,
+              "work": 8,
+              "emotion_control": 8,
+              "happiness": 8,
+              "moderate_pain": 8,
+              "severe_pain": 8,
+              "nausea_vomiting": 8,
+              "anxiety": 8,
+              "sadness": 8
+            }
+          }
+        },
+        {
+          "timepoint": "56h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-03T17:00:00+09:00",
+          "opened_at": "2026-09-03T17:08:00+09:00",
+          "first_response_at": "2026-09-03T17:08:20+09:00",
+          "submitted_at": "2026-09-03T17:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-03T17:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "64h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-04T01:00:00+09:00",
+          "opened_at": "2026-09-04T01:08:00+09:00",
+          "first_response_at": "2026-09-04T01:08:20+09:00",
+          "submitted_at": "2026-09-04T01:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-04T01:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0
+          }
+        },
+        {
+          "timepoint": "72h",
+          "status": "completed",
+          "missing_reason": null,
+          "planned_at": "2026-09-04T09:00:00+09:00",
+          "opened_at": "2026-09-04T09:08:00+09:00",
+          "first_response_at": "2026-09-04T09:08:20+09:00",
+          "submitted_at": "2026-09-04T09:15:00+09:00",
+          "active_fill_sec": 120,
+          "questionnaire_resume_count": null,
+          "full_window_dnd_no_alert": false,
+          "alarm": {
+            "selected_at": "2026-09-04T09:00:00+09:00",
+            "shown_count": 1,
+            "suppressed_dnd_count": 0
+          },
+          "prom": {
+            "pain_rest": 3,
+            "pain_movement": 4,
+            "nausea": 1,
+            "vomiting_count": 0,
+            "bowel_gas_passed": false,
+            "dizziness": 0,
+            "sedation": 0,
+            "qor15": {
+              "total": 120,
+              "breathing": 8,
+              "eating": 8,
+              "resting": 8,
+              "sleeping": 8,
+              "hygiene": 8,
+              "communication": 8,
+              "support": 8,
+              "work": 8,
+              "emotion_control": 8,
+              "happiness": 8,
+              "moderate_pain": 8,
+              "severe_pain": 8,
+              "nausea_vomiting": 8,
+              "anxiety": 8,
+              "sadness": 8
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "outpatient_visits": [
+    {
+      "visit_id": "opv-901",
+      "age_years": 58,
+      "sex": "F",
+      "administered_on": "2026-09-10",
+      "opened_at": "2026-09-10T14:02:00+09:00",
+      "submitted_at": "2026-09-10T14:12:00+09:00",
+      "active_fill_sec": 240,
+      "pain_control_satisfaction_0_10": 8,
+      "usability": {
+        "global_burden_0_10": 2,
+        "learn_app_5": 4,
+        "complete_alone_5": 4,
+        "understand_alarm_5": 4,
+        "alarm_method_5": 4,
+        "survey_count_5": 4,
+        "survey_length_5": 4,
+        "night_sleep_5": 4,
+        "overall_satisfaction_5": 4,
+        "future_use_5": 4
+      },
+      "qor15": {
+        "total": 135,
+        "breathing": 9,
+        "eating": 9,
+        "resting": 9,
+        "sleeping": 9,
+        "hygiene": 9,
+        "communication": 9,
+        "support": 9,
+        "work": 9,
+        "emotion_control": 9,
+        "happiness": 9,
+        "moderate_pain": 9,
+        "severe_pain": 9,
+        "nausea_vomiting": 9,
+        "anxiety": 9,
+        "sadness": 9
+      }
+    }
+  ],
+  "notification_events": [
+  ],
+  "dnd_policy_history": [
+    {
+      "dnd_policy_event_id": "dnd-initial",
+      "study_id": "Maxigesic-901",
+      "event_kind": "initial",
+      "changed_at": "2026-09-01T09:10:00+09:00",
+      "changed_by": "enrollment",
+      "prev_enabled": null,
+      "new_enabled": true,
+      "change_reason": "initial"
+    },
+    {
+      "dnd_policy_event_id": "dnd-1",
+      "study_id": "Maxigesic-901",
+      "event_kind": "change",
+      "changed_at": "2026-09-01T11:00:00+09:00",
+      "changed_by": "staff",
+      "prev_enabled": true,
+      "new_enabled": true,
+      "change_reason": "change"
+    },
+    {
+      "dnd_policy_event_id": "dnd-2",
+      "study_id": "Maxigesic-901",
+      "event_kind": "change",
+      "changed_at": "2026-09-01T11:20:00+09:00",
+      "changed_by": "staff",
+      "prev_enabled": true,
+      "new_enabled": true,
+      "change_reason": "change"
+    },
+    {
+      "dnd_policy_event_id": "dnd-3",
+      "study_id": "Maxigesic-901",
+      "event_kind": "change",
+      "changed_at": "2026-09-01T12:20:00+09:00",
+      "changed_by": "staff",
+      "prev_enabled": true,
+      "new_enabled": true,
+      "change_reason": "change"
+    }
+  ],
+  "follow_up_events": [
+  ]
+}

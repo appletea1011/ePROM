@@ -21,13 +21,14 @@ object ExportStatus {
     const val ACTIVE = "active"
     const val COMPLETED = "completed"
     const val MISSED = "missed"
-    const val DISCONTINUED = "discontinued"
 
     private val evaluator = TimepointEvaluator()
 
     /**
-     * 내보내기용 시점 상태.
-     * 거부만 missed로 강제하고, 예전 quiet_hours 코드는 창 평가에 맡깁니다.
+     * 분석 파일의 시점 상태.
+     * 제출됐으면 completed. 등록이 끝났거나 창이 지났거나 이번만 거절이면 missed.
+     * 화면의 pending/active는 아직 등록이 이어지고 창이 안 끝났을 때만 남깁니다.
+     * 연구 중단은 patients의 is_withdrawn / withdrawal_reason 에 있으므로 status에 넣지 않습니다.
      */
     fun of(
         patientFinalized: Boolean,
@@ -40,7 +41,7 @@ object ExportStatus {
         nowEpochMs: Long
     ): String {
         if (patientFinalized) return COMPLETED
-        if (isWithdrawn) return DISCONTINUED
+        if (isWithdrawn) return MISSED
         val reason = MissingReason.canonicalCode(missingReason) ?: missingReason
         if (reason == MissingReason.REFUSED.code) return MISSED
         if (targetHour == AppConstants.PREOP_BASELINE_TARGET_HOUR) return PENDING
@@ -58,6 +59,18 @@ object ExportStatus {
             AssessmentStatus.ACTIVE -> ACTIVE
             AssessmentStatus.PENDING -> PENDING
         }
+    }
+
+    /** 연구 중단 시각에 입력 창이 이미 닫혀 있으면, 그 시점은 missed로 남깁니다. */
+    fun alreadyMissedBeforeWithdrawal(
+        withdrawnAtEpochMs: Long,
+        plannedTimeEpochMs: Long,
+        targetHour: Int
+    ): Boolean {
+        if (withdrawnAtEpochMs <= 0L) return false
+        if (targetHour == AppConstants.PREOP_BASELINE_TARGET_HOUR) return false
+        val windowEnd = AppConstants.windowEndInclusiveEpochMs(plannedTimeEpochMs, targetHour)
+        return withdrawnAtEpochMs > windowEnd
     }
 
     fun of(patient: PatientEntity, assessment: AssessmentEntity, nowEpochMs: Long): String = of(
@@ -81,7 +94,7 @@ data class ExportColumnDoc(
 )
 
 object ExportSchema {
-    const val VERSION = 13
+    const val VERSION = 14
 
     val qor15ItemColumns: List<String> = listOf(
         "qor15_breathing",
@@ -275,7 +288,7 @@ object ExportSchema {
             "status",
             "병동",
             "코드",
-            "completed=제출 확정. pending=아직 창 전. active=지금 입력 창. missed=창이 지났거나 이번 설문만 거부. discontinued=연구 중단 후 남은 미제출 시점."
+            "completed=제출함. missed=어떤 이유로든 제출하지 않음(창이 지남, 이번만 거부, 연구 중단 후 남은 시점). pending=아직 등록 중이고 창 전. active=아직 등록 중이고 지금 창 안. 연구 중단 여부는 patients의 is_withdrawn. 화면용 진행 상태와 다름."
         ),
         ExportColumnDoc(
             "assessments",
@@ -412,10 +425,11 @@ object ExportSchema {
           full_window_dnd_no_alert=1 이 아닌 시점만 분모입니다. discharge_datetime 이 비어 있으면 퇴원으로 자르지 않습니다.
           status, is_withdrawn, withdrawal_reason, missing_reason 으로 분모 자격을 뒤집지 않습니다.
         - all-scheduled descriptive completion 은 status=completed / assessments 행입니다. Primary가 아닙니다. key secondary 입니다.
-        - discontinued 는 연구 중단 후 받지 않은 시점입니다. missed 와 나누세요.
+        - status 는 제출(completed)과 미제출(missed)이 결과입니다. 연구 중단은 patients 의 is_withdrawn / withdrawal_reason 입니다.
+        - 등록이 끝난 환자의 미제출 시점은 pending/active 로 두지 않고 missed 입니다.
         - withdrawal_reason=discharge 는 administrative observation end 입니다. ePROM discontinuation rate 로 세지 않습니다.
         - 퇴원 전 target 가 미완료이면 status 와 무관하게 primary noncompletion 입니다.
-        - 퇴원 후 target 은 discontinued 여도 primary 분모에서 뺍니다. is_withdrawn 만으로 분모를 정하지 않습니다.
+        - 퇴원 후 target 은 patients 의 discharge_datetime 으로 primary 분모에서 뺍니다. is_withdrawn 만으로 분모를 정하지 않습니다.
 
         DND
         - Primary 제외는 exported full_window_dnd_no_alert 입니다. 앱이 계산한 값을 그대로 씁니다.

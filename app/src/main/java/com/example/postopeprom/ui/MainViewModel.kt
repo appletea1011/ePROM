@@ -226,6 +226,11 @@ class MainViewModel(
         viewModelScope.launch {
             repository.ensureAdminPinHash().also { cachedPinHash = it }
             val label = repository.getDeviceLabel()
+            if (releaseLockIfFinalWindowClosed()) {
+                _uiState.value = _uiState.value.copy(deviceLabel = label, sessionReady = true)
+                refreshHandoffCandidatesInternal()
+                return@launch
+            }
             val id = repository.getLockedStudyId()
             if (!id.isNullOrBlank()) {
                 val patient = repository.getPatient(id)
@@ -355,9 +360,32 @@ class MainViewModel(
         reminderSynchronizer.syncForStudy(studyId)
     }
 
+    /** 72시간 입력 창이 닫히면 PIN 없이 연결만 해제합니다. */
+    private suspend fun releaseLockIfFinalWindowClosed(): Boolean {
+        val sid = repository.getLockedStudyId()?.takeIf { it.isNotBlank() } ?: return false
+        if (!repository.releasePatientLockIfFinalWindowClosed(System.currentTimeMillis())) return false
+        cancelRemindersForStudy(sid)
+        _uiState.value = _uiState.value.copy(
+            lockedStudyId = "",
+            patientDndLabel = "",
+            patientLoggedIn = false,
+            patientLoggedInRegistrationNumber = "",
+            adminPatientSummary = null,
+            adminTimepointProgress = emptyList(),
+            currentPatientAssessment = CurrentPatientAssessmentUi(),
+            patientAssessmentRefreshing = false,
+            timepointProgress = emptyList(),
+            message = "",
+            snackbarMessage = "72시간 입력이 끝나 연결이 해제되었습니다."
+        )
+        refreshHandoffCandidatesInternal()
+        return true
+    }
+
     /** 화면 복귀·권한 허용 후 등 — 활성 대상 알람을 OS에 다시 등록합니다. */
     fun reschedulePatientRemindersIfLocked() {
         viewModelScope.launch {
+            if (releaseLockIfFinalWindowClosed()) return@launch
             val sid = repository.getLockedStudyId()?.takeIf { it.isNotBlank() } ?: return@launch
             syncPatientReminderAlarms(sid)
         }
@@ -1073,6 +1101,7 @@ class MainViewModel(
             )
             return
         }
+        if (releaseLockIfFinalWindowClosed()) return
         _uiState.value = _uiState.value.copy(patientAssessmentRefreshing = true)
         try {
             val now = System.currentTimeMillis()

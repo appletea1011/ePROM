@@ -1,4 +1,4 @@
-SNUBH ePROM ANALYSIS (export_version 13)
+SNUBH ePROM ANALYSIS (export_version 14)
 
 LLM에 넣을 때
 1) 이 README
@@ -24,10 +24,11 @@ RESTRICTED_LINKAGE 와 등록번호는 넣지 마세요.
   full_window_dnd_no_alert=1 이 아닌 시점만 분모입니다. discharge_datetime 이 비어 있으면 퇴원으로 자르지 않습니다.
   status, is_withdrawn, withdrawal_reason, missing_reason 으로 분모 자격을 뒤집지 않습니다.
 - all-scheduled descriptive completion 은 status=completed / assessments 행입니다. Primary가 아닙니다. key secondary 입니다.
-- discontinued 는 연구 중단 후 받지 않은 시점입니다. missed 와 나누세요.
+- status 는 제출(completed)과 미제출(missed)이 결과입니다. 연구 중단은 patients 의 is_withdrawn / withdrawal_reason 입니다.
+- 등록이 끝난 환자의 미제출 시점은 pending/active 로 두지 않고 missed 입니다.
 - withdrawal_reason=discharge 는 administrative observation end 입니다. ePROM discontinuation rate 로 세지 않습니다.
 - 퇴원 전 target 가 미완료이면 status 와 무관하게 primary noncompletion 입니다.
-- 퇴원 후 target 은 discontinued 여도 primary 분모에서 뺍니다. is_withdrawn 만으로 분모를 정하지 않습니다.
+- 퇴원 후 target 은 patients 의 discharge_datetime 으로 primary 분모에서 뺍니다. is_withdrawn 만으로 분모를 정하지 않습니다.
 
 DND
 - Primary 제외는 exported full_window_dnd_no_alert 입니다. 앱이 계산한 값을 그대로 씁니다.
