@@ -209,7 +209,7 @@ class CsvExporter(
             require(line.size == header.size) {
                 "CSV 열 수 불일치: header=${header.size} line=${line.size}"
             }
-            appendLine(line.joinToString(","))
+            appendLine(line.joinToString(",") { CsvCells.escape(it) })
         }
     }
 
@@ -225,14 +225,5 @@ class CsvExporter(
         false -> "0"
     }
 
-    private fun sanitize(text: String?): String {
-        if (text.isNullOrBlank()) return ""
-        return "\"" + text.replace("\"", "\"\"") + "\""
-    }
-
-    private fun sanitizePlain(text: String): String {
-        if (text.isBlank()) return ""
-        if (text.contains(',') || text.contains('"')) return sanitize(text)
-        return text
-    }
+    private fun sanitizePlain(text: String): String = text
 }

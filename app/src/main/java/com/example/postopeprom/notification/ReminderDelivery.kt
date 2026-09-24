@@ -12,7 +12,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.postopeprom.data.model.AppConstants
 
-internal object ReminderDelivery {
+enum class AlarmPresentation { Shown, SkippedDuplicate, Failed }
+
+object ReminderDelivery {
     private const val WAKE_LOCK_TAG = "postopeprom:reminder"
     private const val WAKE_LOCK_MS = 60_000L
 
@@ -57,15 +59,15 @@ internal object ReminderDelivery {
         }
     }
 
-    /** @return 실제로 표시했으면 true. 직전 중복으로 생략했거나 알림·화면 모두 실패하면 false */
+    /** 실제로 표시했으면 Shown. 직전 중복은 SkippedDuplicate. 알림·화면 모두 실패하면 Failed */
     fun showAlarm(
         context: Context,
         studyId: String,
         targetHour: Int,
         optionIndex: Int,
         firedAtEpochMs: Long
-    ): Boolean {
-        if (!tryMarkShown(studyId, targetHour, firedAtEpochMs)) return false
+    ): AlarmPresentation {
+        if (!tryMarkShown(studyId, targetHour, firedAtEpochMs)) return AlarmPresentation.SkippedDuplicate
         ensureAlarmChannel(context)
         val alarmPi = ReminderAlarmIntents.alarmActivityPendingIntent(
             context, studyId, targetHour, optionIndex
@@ -101,9 +103,9 @@ internal object ReminderDelivery {
         }
         if (!notified && !activityShown) {
             unmarkShown(studyId, targetHour, firedAtEpochMs)
-            return false
+            return AlarmPresentation.Failed
         }
-        return true
+        return AlarmPresentation.Shown
     }
 
     private fun notificationId(studyId: String, targetHour: Int, firedAtEpochMs: Long): Int =

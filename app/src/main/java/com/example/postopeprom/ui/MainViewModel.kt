@@ -553,11 +553,8 @@ class MainViewModel(
                 return@launch
             }
             try {
-                val exportRows = repository.buildExportRows(BuildConfig.VERSION_NAME)
-                val outpatient = repository.listSubmittedOutpatientVisits()
-                val deviceLabel = repository.getDeviceLabel()
-                val side = repository.loadAnalysisSideDatasets()
-                val csv = CsvExporter().exportBundle(exportRows, outpatient)
+                val snapshot = repository.loadAnalysisExportSnapshot(BuildConfig.VERSION_NAME)
+                val csv = CsvExporter().exportBundle(snapshot.rows, snapshot.outpatientVisits)
                 val exportId = "ANL-${UUID.randomUUID()}"
                 val generatedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date())
                 val provenance = AnalysisProvenance(
@@ -567,10 +564,10 @@ class MainViewModel(
                     appVersion = BuildConfig.VERSION_NAME
                 )
                 val json = JsonExporter(appVersion = BuildConfig.VERSION_NAME).export(
-                    exportRows,
-                    outpatient,
-                    deviceLabel,
-                    side,
+                    snapshot.rows,
+                    snapshot.outpatientVisits,
+                    snapshot.deviceLabel,
+                    snapshot.side,
                     provenance
                 )
                 val written = writeAnalysisExport(context, csv, json)
@@ -596,9 +593,10 @@ class MainViewModel(
                 val exportId = "LINK-${UUID.randomUUID()}"
                 val generatedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
                     .format(Date())
+                val linkage = repository.loadLinkageExportSnapshot()
                 val csv = LinkageExporter.export(
-                    patients = repository.listAllPatientsForLinkage(),
-                    outpatientVisits = repository.listSubmittedOutpatientVisits(),
+                    patients = linkage.patients,
+                    outpatientVisits = linkage.outpatientVisits,
                     exportId = exportId,
                     generatedAt = generatedAt
                 )
@@ -1641,26 +1639,15 @@ class MainViewModel(
             )
             return false
         }
-        val opened = existingProm.formOpenedAtEpochMs
-        val elapsedSec = FormTelemetry.timeToCompleteSec(opened, now)
-        db.promResponseDao().upsert(
-            existingProm.copy(
-                isDraft = false,
-                submittedAtEpochMs = now,
-                updatedAtEpochMs = now,
-                timeToCompleteSec = elapsedSec,
-                activeFillMs = activeFillMs ?: existingProm.activeFillMs
-            )
+        val committed = repository.commitFinalProm(
+            assessmentId = assessmentId,
+            nowMs = now,
+            activeFillMs = activeFillMs
         )
-        db.assessmentDao().update(
-            a.copy(
-                patientFinalized = true,
-                status = AssessmentStatus.COMPLETED,
-                actualTimeEpochMs = now,
-                firstSubmittedAtEpochMs = now,
-                lateFlag = false
-            )
-        )
+        if (!committed) {
+            _uiState.value = _uiState.value.copy(message = "설문을 저장하지 못했습니다. 다시 제출해 주세요.")
+            return false
+        }
         scheduler.cancelAllReminderOptionsForHour(sid, a.targetHour)
         syncPatientReminderAlarms(sid)
         _uiState.value = _uiState.value.copy(message = "")
@@ -2394,27 +2381,12 @@ class MainViewModel(
         if (a.patientFinalized) return true
         val now = System.currentTimeMillis()
         val existingProm = db.promResponseDao().getByAssessmentId(assessmentId) ?: return false
-        val opened = existingProm.formOpenedAtEpochMs
-        val elapsedSec = FormTelemetry.timeToCompleteSec(opened, now)
-        db.promResponseDao().upsert(
-            existingProm.copy(
-                isDraft = false,
-                submittedAtEpochMs = now,
-                updatedAtEpochMs = now,
-                timeToCompleteSec = elapsedSec,
-                activeFillMs = activeFillMs ?: existingProm.activeFillMs
-            )
+        val committed = repository.commitFinalProm(
+            assessmentId = assessmentId,
+            nowMs = now,
+            activeFillMs = activeFillMs
         )
-        db.assessmentDao().update(
-            a.copy(
-                patientFinalized = true,
-                status = AssessmentStatus.COMPLETED,
-                actualTimeEpochMs = now,
-                firstSubmittedAtEpochMs = now,
-                lateFlag = false
-            )
-        )
-        return true
+        return committed
     }
 
     fun submitPatientRegistrationNumber(input: String) {

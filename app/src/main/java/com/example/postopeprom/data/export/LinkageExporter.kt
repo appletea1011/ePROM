@@ -51,7 +51,9 @@ object LinkageExporter {
         return buildString {
             append('\uFEFF')
             appendLine(header.joinToString(","))
-            (ward + outpatient).forEach { appendLine(it.joinToString(",")) }
+            (ward + outpatient).forEach { row ->
+                appendLine(row.joinToString(",") { CsvCells.escape(it) })
+            }
         }
     }
 

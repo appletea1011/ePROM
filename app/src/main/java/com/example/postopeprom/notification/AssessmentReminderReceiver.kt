@@ -106,12 +106,16 @@ class AssessmentReminderReceiver : BroadcastReceiver() {
             ReminderFireDecision.Show -> Unit
         }
 
-        val shown = ReminderDelivery.showAlarm(appContext, studyId, targetHour, optionIndex, firedAt)
-        if (shown) {
-            repository.logNotificationEvent(
+        when (ReminderDelivery.showAlarm(appContext, studyId, targetHour, optionIndex, firedAt)) {
+            AlarmPresentation.Shown -> repository.logNotificationEvent(
                 assessment.assessmentId, scheduledAt, firedAt,
                 NotificationJobEntity.STATUS_SHOWN
             )
+            AlarmPresentation.Failed -> repository.logNotificationEvent(
+                assessment.assessmentId, scheduledAt, firedAt,
+                NotificationJobEntity.STATUS_DELIVERY_FAILED
+            )
+            AlarmPresentation.SkippedDuplicate -> Unit
         }
 
         if (optionIndex == NotificationScheduler.FINAL_REMINDER_OPTION_INDEX) return

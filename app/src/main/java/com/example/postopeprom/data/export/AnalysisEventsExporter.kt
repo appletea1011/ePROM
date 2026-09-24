@@ -93,7 +93,7 @@ object AnalysisEventsExporter {
     private fun csv(header: List<String>, rows: List<List<String>>): String = buildString {
         append('\uFEFF')
         appendLine(header.joinToString(","))
-        rows.forEach { appendLine(it.joinToString(",")) }
+        rows.forEach { appendLine(it.joinToString(",") { CsvCells.escape(it) }) }
     }
 
     private fun cell(value: String?): String {

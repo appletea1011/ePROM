@@ -26,7 +26,9 @@ import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
 import com.example.postopeprom.domain.OutpatientVisitRules
 import com.example.postopeprom.domain.PainControlSatisfaction
+import com.example.postopeprom.domain.PromFinalization
 import com.example.postopeprom.domain.Qor15Scoring
+import com.example.postopeprom.domain.TimepointEvaluator
 import com.example.postopeprom.domain.SexCode
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.data.model.AssessmentStatus
@@ -107,6 +109,18 @@ sealed class StudyDiscontinuationOutcome {
     data class RescueNotSaved(val message: String) : StudyDiscontinuationOutcome()
 }
 
+data class AnalysisExportSnapshot(
+    val rows: List<ExportRow>,
+    val outpatientVisits: List<OutpatientQorVisitEntity>,
+    val deviceLabel: String,
+    val side: AnalysisSideDatasets
+)
+
+data class LinkageExportSnapshot(
+    val patients: List<PatientEntity>,
+    val outpatientVisits: List<OutpatientQorVisitEntity>
+)
+
 private class DiscontinueRolledBack : RuntimeException()
 
 class PostOpRepository(private val db: AppDatabase) {
@@ -135,43 +149,47 @@ class PostOpRepository(private val db: AppDatabase) {
     ) {
         val sid = studyId.trim()
         val reg = patientRegistrationNumber.trim()
-        val dup = db.patientDao().findPostopByRegistrationNumber(reg)
-        if (dup != null && dup.studyId != sid) {
-            throw DuplicateRegistrationException(dup.studyId)
-        }
-        val existing = db.patientDao().getByStudyId(sid)
-        val studyName = StudyIds.parse(sid)?.study
-        val initialEnabled = existing?.dndInitialEnabled ?: isDndEnabled
-        val initialStart = existing?.dndInitialStartMinuteOfDay ?: dndStartMinuteOfDay
-        val initialEnd = existing?.dndInitialEndMinuteOfDay ?: dndEndMinuteOfDay
-        val initialAt = existing?.dndInitialRecordedDatetimeEpochMs ?: nowMs
-        db.patientDao().upsert(
-            (existing ?: PatientEntity(
-                studyId = sid,
-                patientRegistrationNumber = reg,
-                surgeryEndTimeEpochMs = 0L,
-                groupName = studyName ?: "A",
-                createdAtEpochMs = nowMs
-            )).copy(
-                patientRegistrationNumber = reg,
-                surgeryEndTimeEpochMs = existing?.surgeryEndTimeEpochMs ?: 0L,
-                groupName = existing?.groupName?.takeIf { it.isNotBlank() && it != "A" }
-                    ?: studyName
-                    ?: "A",
-                createdAtEpochMs = existing?.createdAtEpochMs ?: nowMs,
-                isDndEnabled = isDndEnabled,
-                dndStartMinuteOfDay = dndStartMinuteOfDay,
-                dndEndMinuteOfDay = dndEndMinuteOfDay,
-                isPreopOnly = false,
-                staffNote = existing?.staffNote.orEmpty(),
-                isWithdrawn = existing?.isWithdrawn ?: false,
-                dndInitialEnabled = initialEnabled,
-                dndInitialStartMinuteOfDay = initialStart,
-                dndInitialEndMinuteOfDay = initialEnd,
-                dndInitialRecordedDatetimeEpochMs = initialAt
+        var createdNewPatient = false
+        db.withTransaction {
+            val dup = db.patientDao().findPostopByRegistrationNumber(reg)
+            if (dup != null && dup.studyId != sid) {
+                throw DuplicateRegistrationException(dup.studyId)
+            }
+            val existing = db.patientDao().getByStudyId(sid)
+            createdNewPatient = existing == null
+            val studyName = StudyIds.parse(sid)?.study
+            val initialEnabled = existing?.dndInitialEnabled ?: isDndEnabled
+            val initialStart = existing?.dndInitialStartMinuteOfDay ?: dndStartMinuteOfDay
+            val initialEnd = existing?.dndInitialEndMinuteOfDay ?: dndEndMinuteOfDay
+            val initialAt = existing?.dndInitialRecordedDatetimeEpochMs ?: nowMs
+            db.patientDao().upsert(
+                (existing ?: PatientEntity(
+                    studyId = sid,
+                    patientRegistrationNumber = reg,
+                    surgeryEndTimeEpochMs = 0L,
+                    groupName = studyName ?: "A",
+                    createdAtEpochMs = nowMs
+                )).copy(
+                    patientRegistrationNumber = reg,
+                    surgeryEndTimeEpochMs = existing?.surgeryEndTimeEpochMs ?: 0L,
+                    groupName = existing?.groupName?.takeIf { it.isNotBlank() && it != "A" }
+                        ?: studyName
+                        ?: "A",
+                    createdAtEpochMs = existing?.createdAtEpochMs ?: nowMs,
+                    isDndEnabled = isDndEnabled,
+                    dndStartMinuteOfDay = dndStartMinuteOfDay,
+                    dndEndMinuteOfDay = dndEndMinuteOfDay,
+                    isPreopOnly = false,
+                    staffNote = existing?.staffNote.orEmpty(),
+                    isWithdrawn = existing?.isWithdrawn ?: false,
+                    dndInitialEnabled = initialEnabled,
+                    dndInitialStartMinuteOfDay = initialStart,
+                    dndInitialEndMinuteOfDay = initialEnd,
+                    dndInitialRecordedDatetimeEpochMs = initialAt
+                )
             )
-        )
-        if (existing == null) {
+        }
+        if (createdNewPatient) {
             db.sessionDao().insertPolicyHistory(
                 NotificationPolicyHistoryEntity(
                     historyId = UUID.randomUUID().toString(),
@@ -1041,44 +1059,46 @@ class PostOpRepository(private val db: AppDatabase) {
 
     /** 알람 취소는 호출 측(스케줄러)에서 먼저 처리한 뒤 호출하세요. */
     suspend fun deleteAllStudyPayloadAndClearSessionLock() {
-        db.outpatientQorVisitDao().deleteAll()
-        db.notificationJobDao().deleteAll()
-        db.patientReminderSlotDao().deleteAll()
-        db.patientDao().deleteAll()
-        val cur = db.sessionDao().getAppSession() ?: AppSessionEntity()
-        db.sessionDao().upsertAppSession(
-            cur.copy(
-                lockedStudyId = null,
-                isPatientLocked = false,
-                lastAdminAuthAtEpochMs = cur.lastAdminAuthAtEpochMs
+        db.withTransaction {
+            db.outpatientQorVisitDao().deleteAll()
+            db.notificationJobDao().deleteAll()
+            db.patientReminderSlotDao().deleteAll()
+            db.patientDao().deleteAll()
+            val cur = db.sessionDao().getAppSession() ?: AppSessionEntity()
+            db.sessionDao().upsertAppSession(
+                cur.copy(
+                    lockedStudyId = null,
+                    isPatientLocked = false,
+                    lastAdminAuthAtEpochMs = cur.lastAdminAuthAtEpochMs
+                )
             )
-        )
+        }
     }
 
     /** 알람 취소는 호출 측(스케줄러)에서 먼저 처리한 뒤 호출하세요. */
     suspend fun deleteStudyPayloadAndClearSessionLockIfNeeded(studyId: String): Boolean {
         val sid = studyId.trim()
         if (sid.isBlank()) return false
-        if (db.patientDao().getByStudyId(sid) == null) return false
-
-        val assessments = db.assessmentDao().listAssessmentsForStudy(sid)
-        assessments.forEach { assessment ->
-            db.notificationJobDao().deleteByAssessmentId(assessment.assessmentId)
-        }
-        db.patientReminderSlotDao().deleteByStudyId(sid)
-        db.assessmentDao().deleteByStudyId(sid)
-        db.patientDao().deleteByStudyId(sid)
-
-        val cur = db.sessionDao().getAppSession()
-        if (cur?.isPatientLocked == true && cur.lockedStudyId == sid) {
-            db.sessionDao().upsertAppSession(
-                cur.copy(
-                    lockedStudyId = null,
-                    isPatientLocked = false
+        return db.withTransaction {
+            if (db.patientDao().getByStudyId(sid) == null) return@withTransaction false
+            val assessments = db.assessmentDao().listAssessmentsForStudy(sid)
+            assessments.forEach { assessment ->
+                db.notificationJobDao().deleteByAssessmentId(assessment.assessmentId)
+            }
+            db.patientReminderSlotDao().deleteByStudyId(sid)
+            db.assessmentDao().deleteByStudyId(sid)
+            db.patientDao().deleteByStudyId(sid)
+            val cur = db.sessionDao().getAppSession()
+            if (cur?.isPatientLocked == true && cur.lockedStudyId == sid) {
+                db.sessionDao().upsertAppSession(
+                    cur.copy(
+                        lockedStudyId = null,
+                        isPatientLocked = false
+                    )
                 )
-            )
+            }
+            true
         }
-        return true
     }
 
     /**
@@ -1163,6 +1183,117 @@ class PostOpRepository(private val db: AppDatabase) {
             true
         }
     }
+
+    /** 응답 확정과 시점 완료를 한 트랜잭션으로 저장합니다. 이미 제출됐으면 덮지 않습니다. */
+    suspend fun commitFinalProm(
+        assessmentId: String,
+        nowMs: Long,
+        activeFillMs: Long?
+    ): Boolean = db.withTransaction {
+        val assessment = db.assessmentDao().getById(assessmentId) ?: return@withTransaction false
+        if (assessment.patientFinalized) return@withTransaction true
+        if (assessment.preDischargeQorRescue) return@withTransaction false
+        val locked = db.sessionDao().getAppSession()
+            ?.takeIf { it.isPatientLocked }
+            ?.lockedStudyId
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+        if (assessment.targetHour != AppConstants.PREOP_BASELINE_TARGET_HOUR) {
+            if (locked != assessment.studyId) return@withTransaction false
+            val window = TimepointEvaluator().evaluate(
+                nowEpochMs = nowMs,
+                plannedTimeEpochMs = assessment.plannedTimeEpochMs,
+                targetHour = assessment.targetHour,
+                completedAtEpochMs = assessment.actualTimeEpochMs,
+                firstSubmittedAtEpochMs = assessment.firstSubmittedAtEpochMs
+            )
+            if (window.status != AssessmentStatus.ACTIVE) return@withTransaction false
+        } else if (locked != null && locked != assessment.studyId) {
+            return@withTransaction false
+        }
+        val existing = db.promResponseDao().getByAssessmentId(assessmentId) ?: return@withTransaction false
+        if (!existing.isDraft) return@withTransaction false
+        val askBowel = !db.promResponseDao().hasPriorBowelGasPassed(
+            assessment.studyId,
+            assessment.targetHour
+        ) && assessment.targetHour != AppConstants.PREOP_BASELINE_TARGET_HOUR
+        if (!PromFinalization.isComplete(existing, assessment.targetHour, askBowel)) {
+            return@withTransaction false
+        }
+        val opened = existing.formOpenedAtEpochMs
+        db.promResponseDao().upsert(
+            existing.copy(
+                isDraft = false,
+                submittedAtEpochMs = nowMs,
+                updatedAtEpochMs = nowMs,
+                timeToCompleteSec = FormTelemetry.timeToCompleteSec(opened, nowMs),
+                activeFillMs = activeFillMs ?: existing.activeFillMs
+            )
+        )
+        commitFinalPromBeforeAssessmentUpdate?.invoke()
+        db.assessmentDao().update(
+            assessment.copy(
+                patientFinalized = true,
+                status = AssessmentStatus.COMPLETED,
+                actualTimeEpochMs = nowMs,
+                firstSubmittedAtEpochMs = nowMs,
+                lateFlag = false
+            )
+        )
+        true
+    }
+
+    @Volatile
+    var commitFinalPromBeforeAssessmentUpdate: (() -> Unit)? = null
+
+    suspend fun loadAnalysisExportSnapshot(appVersion: String): AnalysisExportSnapshot =
+        db.withTransaction {
+            val problems = exportInvariantProblems()
+            if (problems.isNotEmpty()) {
+                error("보내기를 중단했습니다. ${problems.joinToString("; ")}")
+            }
+            AnalysisExportSnapshot(
+                rows = buildExportRows(appVersion),
+                outpatientVisits = listSubmittedOutpatientVisits(),
+                deviceLabel = getDeviceLabel(),
+                side = loadAnalysisSideDatasets()
+            )
+        }
+
+    private suspend fun exportInvariantProblems(): List<String> {
+        val problems = mutableListOf<String>()
+        for (patient in db.patientDao().listAll()) {
+            val seenHours = mutableSetOf<Int>()
+            for (assessment in db.assessmentDao().listAssessmentsForStudy(patient.studyId)) {
+                if (!seenHours.add(assessment.targetHour)) {
+                    problems += "INV-7 ${assessment.studyId} hour=${assessment.targetHour} duplicate"
+                }
+                val response = db.promResponseDao().getByAssessmentId(assessment.assessmentId)
+                if (assessment.patientFinalized && (response == null || response.isDraft)) {
+                    problems += "INV-1 ${assessment.studyId} hour=${assessment.targetHour} completed-without-final-response"
+                }
+                if (response != null && !response.isDraft &&
+                    !assessment.patientFinalized && !assessment.preDischargeQorRescue
+                ) {
+                    problems += "INV-2 ${assessment.studyId} hour=${assessment.targetHour} final-response-without-completed-assessment"
+                }
+                if (assessment.preDischargeQorRescue &&
+                    (assessment.qorRescueSubmittedAtEpochMs ?: 0L) <= 0L
+                ) {
+                    problems += "INV-4 ${assessment.studyId} hour=${assessment.targetHour} rescue-without-time"
+                }
+            }
+        }
+        return problems
+    }
+
+    suspend fun loadLinkageExportSnapshot(): LinkageExportSnapshot =
+        db.withTransaction {
+            LinkageExportSnapshot(
+                patients = listAllPatientsForLinkage(),
+                outpatientVisits = listSubmittedOutpatientVisits()
+            )
+        }
 
     /**
      * 구제 수집이 있으면 그 저장과 연구 중단을 한 트랜잭션으로 처리합니다.

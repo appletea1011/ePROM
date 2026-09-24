@@ -72,5 +72,6 @@ data class NotificationJobEntity(
         const val STATUS_SUPPRESSED_DROPPED = "suppressed_dropped"
         /** 입력 창 종료 후 발화해 무시됨 */
         const val STATUS_DROPPED_EXPIRED = "dropped_expired"
+        const val STATUS_DELIVERY_FAILED = "delivery_failed"
     }
 }

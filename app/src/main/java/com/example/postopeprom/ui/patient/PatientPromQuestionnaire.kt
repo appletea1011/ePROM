@@ -903,6 +903,7 @@ private fun ActivePromForm(
     var draftLoaded by remember(assessmentId) { mutableStateOf(false) }
     var formPage by remember(assessmentId) { mutableIntStateOf(0) }
     var showSubmitConfirm by remember(assessmentId) { mutableStateOf(false) }
+    var submitting by remember(assessmentId) { mutableStateOf(false) }
     var showIncompleteHighlight by remember(assessmentId) { mutableStateOf(false) }
     var incompleteDialogItems by remember(assessmentId) {
         mutableStateOf<List<IncompletePromItem>>(emptyList())
@@ -1359,35 +1360,42 @@ private fun ActivePromForm(
                 },
                 confirmButton = {
                     Button(
+                        enabled = !submitting,
                         onClick = {
-                            showSubmitConfirm = false
+                            if (submitting) return@Button
+                            submitting = true
                             scope.launch {
-                                persistDraft()
-                                vm.saveQuestionnaireTelemetryNow(
-                                    assessmentId,
-                                    telemetry.submit()
-                                )
-                                if (!isPreop &&
-                                    windowEndInclusiveEpochMs != null &&
-                                    System.currentTimeMillis() > windowEndInclusiveEpochMs
-                                ) {
-                                    vm.refreshCurrentPatientAssessment()
-                                    return@launch
-                                }
-                                if (isPreop) {
-                                    if (vm.finalizePreopProm(assessmentId, fillClock.snapshot())) {
-                                        onPreopSubmitted()
+                                try {
+                                    persistDraft()
+                                    vm.saveQuestionnaireTelemetryNow(
+                                        assessmentId,
+                                        telemetry.submit()
+                                    )
+                                    if (!isPreop &&
+                                        windowEndInclusiveEpochMs != null &&
+                                        System.currentTimeMillis() > windowEndInclusiveEpochMs
+                                    ) {
+                                        vm.refreshCurrentPatientAssessment()
+                                        return@launch
+                                    }
+                                    if (isPreop) {
+                                        if (vm.finalizePreopProm(assessmentId, fillClock.snapshot())) {
+                                            onPreopSubmitted()
+                                        } else {
+                                            validationMessage = "제출하지 못했습니다. 잠시 후 다시 시도해 주세요."
+                                        }
                                     } else {
-                                        validationMessage = "제출하지 못했습니다. 잠시 후 다시 시도해 주세요."
+                                        if (!vm.finalizePatientProm(assessmentId, fillClock.snapshot())) {
+                                            validationMessage = "제출하지 못했습니다. 입력 창이 지났으면 의료진에게 알려 주세요."
+                                        }
                                     }
-                                } else {
-                                    if (!vm.finalizePatientProm(assessmentId, fillClock.snapshot())) {
-                                        validationMessage = "제출하지 못했습니다. 입력 창이 지났으면 의료진에게 알려 주세요."
-                                    }
+                                } finally {
+                                    submitting = false
+                                    showSubmitConfirm = false
                                 }
                             }
                         }
-                    ) { Text("제출하기") }
+                    ) { Text(if (submitting) "제출 중" else "제출하기") }
                 },
                 dismissButton = {
                     TextButton(onClick = { showSubmitConfirm = false }) { Text("취소") }

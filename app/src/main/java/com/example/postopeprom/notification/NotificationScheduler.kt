@@ -32,11 +32,15 @@ class NotificationScheduler(private val context: Context) {
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtEpochMs,
-                broadcastPi
-            )
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtEpochMs,
+                    broadcastPi
+                )
+            } catch (e: SecurityException) {
+                throw IllegalStateException("정확한 알람을 예약하지 못했습니다.", e)
+            }
         } else {
             @Suppress("DEPRECATION")
             alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtEpochMs, broadcastPi)
