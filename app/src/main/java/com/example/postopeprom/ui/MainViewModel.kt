@@ -437,32 +437,14 @@ class MainViewModel(
         }
     }
 
-    fun saveDischargeQorRescue(targetHour: Int, scores: List<Int>, onSaved: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            val sid = repository.getLockedStudyId()
-            if (sid.isNullOrBlank()) {
-                onSaved(false)
-                return@launch
-            }
-            val ok = repository.saveDischargeQorRescue(
-                studyId = sid,
-                targetHour = targetHour,
-                scores = scores,
-                nowMs = System.currentTimeMillis()
-            )
-            if (!ok) {
-                _uiState.value = _uiState.value.copy(message = "퇴원 전 QoR-15K를 저장하지 못했습니다.")
-            }
-            onSaved(ok)
-        }
-    }
-
     fun discontinueLockedStudy(
         reason: StudyDiscontinuationReason,
         exitSurveyRefused: Boolean,
         usability: OutpatientUsabilityAnswers,
         patientExperienceComment: String? = null,
         dischargeEpochMs: Long? = null,
+        rescueTargetHour: Int? = null,
+        rescueScores: List<Int>? = null,
         onDone: () -> Unit
     ) {
         viewModelScope.launch {
@@ -487,6 +469,20 @@ class MainViewModel(
             }
             try {
                 val now = System.currentTimeMillis()
+                if (
+                    reason == StudyDiscontinuationReason.Discharge &&
+                    dischargeEpochMs != null &&
+                    rescueTargetHour != null &&
+                    rescueScores != null
+                ) {
+                    repository.saveDischargeQorRescue(
+                        studyId = sid,
+                        targetHour = rescueTargetHour,
+                        scores = rescueScores,
+                        nowMs = now,
+                        dischargeEpochMs = dischargeEpochMs
+                    )
+                }
                 cancelAllPatientReminders()
                 if (!patientExperienceComment.isNullOrBlank()) {
                     repository.recordPatientExperience(
@@ -1261,6 +1257,7 @@ class MainViewModel(
                     if (picked.patientFinalized) "제출 완료" else "제출 처리 중"
             }
             val canEnter = !picked.patientFinalized &&
+                !picked.preDischargeQorRescue &&
                 picked.missingReason.isNullOrBlank() &&
                 ev.status == AssessmentStatus.ACTIVE
             val draft = db.promResponseDao().getByAssessmentId(picked.assessmentId)
@@ -1621,6 +1618,12 @@ class MainViewModel(
         }
         val a = db.assessmentDao().getById(assessmentId) ?: return false
         if (a.patientFinalized) return true
+        if (a.preDischargeQorRescue) {
+            _uiState.value = _uiState.value.copy(
+                message = "퇴원 전 구제 수집이 있어 이 시점은 다시 제출할 수 없습니다."
+            )
+            return false
+        }
         val sid = a.studyId
         val now = System.currentTimeMillis()
         val current = pickWritableAssessment(sid, now)

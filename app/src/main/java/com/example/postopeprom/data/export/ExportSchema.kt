@@ -213,7 +213,7 @@ object ExportSchema {
 
     val columns: List<ExportColumnDoc> = listOf(
         ExportColumnDoc("patients", "study_id", "병동", "문자열", "연구 ID. 예: Welpass-001."),
-        ExportColumnDoc("patients", "group_name", "병동", "문자열", "연구명(Welpass, Maxigesic 등)."),
+        ExportColumnDoc("patients", "group_name", "병동", "문자열", "연구명(Welpass, Maxigesic, ePROM 등)."),
         ExportColumnDoc("patients", "surgery_end_at", "병동", "시각", "수술 종료(T0). 수술전 대기 행은 빈 칸."),
         ExportColumnDoc("patients", "t0_activation_status", "병동", "코드", "activated | not_activated. 기존 v16 행은 빈 칸."),
         ExportColumnDoc("patients", "t0_activation_datetime", "병동", "시각", "활성화 결정 시각."),

@@ -1098,9 +1098,11 @@ class PostOpRepository(private val db: AppDatabase) {
         studyId: String,
         targetHour: Int,
         scores: List<Int>,
-        nowMs: Long
+        nowMs: Long,
+        dischargeEpochMs: Long
     ): Boolean {
         if (scores.size != 15 || scores.any { it !in 0..10 }) return false
+        if (findDischargeQorRescueHour(studyId, dischargeEpochMs) != targetHour) return false
         if (!AppConstants.includesQor15(targetHour)) return false
         val sid = studyId.trim()
         val assessment = db.assessmentDao().getByStudyAndHour(sid, targetHour) ?: return false
@@ -1138,6 +1140,12 @@ class PostOpRepository(private val db: AppDatabase) {
             )
         )
         return true
+    }
+
+    /** 구제 수집이 있으면 같은 시점의 정규 제출을 받지 않습니다. */
+    suspend fun wardPromFinalizeAllowed(assessmentId: String): Boolean {
+        val assessment = db.assessmentDao().getById(assessmentId) ?: return false
+        return !assessment.patientFinalized && !assessment.preDischargeQorRescue
     }
 
     /**

@@ -83,6 +83,7 @@ fun StudyDiscontinueFlowScreen(
     var rescueHour by remember { mutableStateOf<Int?>(null) }
     var rescueScores by remember { mutableStateOf(List<Int?>(15) { null }) }
     var rescuePage by remember { mutableIntStateOf(0) }
+    var pendingRescue by remember { mutableStateOf<Pair<Int, List<Int>>?>(null) }
     val lockedId = uiState.lockedStudyId
     val registration = uiState.adminPatientSummary?.patientRegistrationNumber
         ?.takeIf { it.isNotBlank() }
@@ -140,6 +141,7 @@ fun StudyDiscontinueFlowScreen(
                             surveyRefused = false
                             surveyPage = 0
                             val epoch = dischargeEpochMs
+                            pendingRescue = null
                             if (reason == StudyDiscontinuationReason.Discharge && epoch != null) {
                                 vm.prepareDischargeQorRescue(epoch) { hour ->
                                     rescueHour = hour
@@ -148,6 +150,7 @@ fun StudyDiscontinueFlowScreen(
                                     step = if (hour != null) DiscontinueStep.Rescue else DiscontinueStep.Survey
                                 }
                             } else {
+                                rescueHour = null
                                 step = DiscontinueStep.Survey
                             }
                         }
@@ -162,13 +165,15 @@ fun StudyDiscontinueFlowScreen(
                     page = rescuePage,
                     onPage = { rescuePage = it },
                     onBack = { step = DiscontinueStep.Reason },
-                    onSkipUncollected = { step = DiscontinueStep.Survey },
+                    onSkipUncollected = {
+                        pendingRescue = null
+                        step = DiscontinueStep.Survey
+                    },
                     onSaved = { step = DiscontinueStep.Survey },
                     onSave = { scores ->
                         val hour = rescueHour ?: return@RescueQorStep
-                        vm.saveDischargeQorRescue(hour, scores) { ok ->
-                            if (ok) step = DiscontinueStep.Survey
-                        }
+                        pendingRescue = hour to scores
+                        step = DiscontinueStep.Survey
                     }
                 )
             }
@@ -247,6 +252,8 @@ fun StudyDiscontinueFlowScreen(
                             } else {
                                 null
                             },
+                            rescueTargetHour = pendingRescue?.first,
+                            rescueScores = pendingRescue?.second,
                             onDone = onBackToHub
                         )
                     }
@@ -344,7 +351,7 @@ private fun ColumnScope.RescueQorStep(
                 modifier = Modifier.weight(1f)
             )
             EmphasizedSubmitButton(
-                text = if (page < pageCount - 1) "다음" else "저장하고 중단 설문으로",
+                text = if (page < pageCount - 1) "다음" else "다음 · 중단 설문",
                 onClick = {
                     val missing = pageItems.filter { scores.getOrNull(it) == null }
                     if (missing.isNotEmpty()) {

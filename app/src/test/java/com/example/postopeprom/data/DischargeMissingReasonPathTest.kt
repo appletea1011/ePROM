@@ -136,7 +136,7 @@ class DischargeMissingReasonPathTest {
             )
         )
         val rescueAt = at(2026, 9, 2, 14, 30)
-        assertTrue(repository.saveDischargeQorRescue(studyId, 24, List(15) { 10 }, rescueAt))
+        assertTrue(repository.saveDischargeQorRescue(studyId, 24, List(15) { 10 }, rescueAt, dischargeAt))
         assertNull(repository.findDischargeQorRescueHour(studyId, dischargeAt))
 
         assertTrue(
@@ -161,6 +161,58 @@ class DischargeMissingReasonPathTest {
         assertEquals(150, row.qor15Total)
         assertNull(row.response?.painRestNrs)
         assertEquals("28.5", com.example.postopeprom.domain.DischargeDayQorRescue.hoursSinceT0(surgeryEnd, rescueAt))
+        assertEquals(false, repository.wardPromFinalizeAllowed(saved.assessmentId))
+    }
+
+    @Test
+    fun rescue_is_not_stored_when_discharge_day_does_not_match() = runBlocking {
+        val studyId = "Welpass-911"
+        val surgeryEnd = at(2026, 9, 1, 10, 0)
+        activateForRescue(studyId, "90000011", surgeryEnd)
+        val otherDay = at(2026, 9, 3, 15, 0)
+        assertEquals(
+            false,
+            repository.saveDischargeQorRescue(studyId, 24, List(15) { 8 }, otherDay, otherDay)
+        )
+        val qor = db.assessmentDao().getByStudyAndHour(studyId, 24)!!
+        assertEquals(false, qor.preDischargeQorRescue)
+        assertNull(qor.qorRescueSubmittedAtEpochMs)
+    }
+
+    @Test
+    fun rescue_is_not_stored_after_the_regular_survey_is_submitted() = runBlocking {
+        val studyId = "Welpass-912"
+        val surgeryEnd = at(2026, 9, 1, 10, 0)
+        val dischargeAt = at(2026, 9, 2, 15, 0)
+        activateForRescue(studyId, "90000012", surgeryEnd)
+        val qor = db.assessmentDao().getByStudyAndHour(studyId, 24)!!
+        finalize(qor.assessmentId, at(2026, 9, 2, 10, 0))
+        assertEquals(
+            false,
+            repository.saveDischargeQorRescue(studyId, 24, List(15) { 8 }, dischargeAt, dischargeAt)
+        )
+        assertEquals(false, db.assessmentDao().getByStudyAndHour(studyId, 24)!!.preDischargeQorRescue)
+    }
+
+    private suspend fun activateForRescue(studyId: String, registration: String, surgeryEnd: Long) {
+        repository.enrollPatient(
+            studyId = studyId,
+            patientRegistrationNumber = registration,
+            nowMs = at(2026, 8, 31, 16, 0),
+            isDndEnabled = true,
+            dndStartMinuteOfDay = 23 * 60,
+            dndEndMinuteOfDay = 7 * 60
+        )
+        val patient = repository.getPatient(studyId)!!
+        val preop = repository.ensurePreopSurveySession(patient.patientRegistrationNumber, at(2026, 8, 31, 16, 10))
+            as EnsurePreopResult.Ok
+        finalize(preop.session.assessmentId, at(2026, 8, 31, 16, 20))
+        assertEquals(ActivationResult.Ok, repository.recordOnboarding(studyId, 0, at(2026, 8, 31, 16, 25)))
+        repository.recordSelfEfficacy(studyId, 4, at(2026, 8, 31, 16, 25))
+        assertEquals(
+            ActivationResult.Ok,
+            repository.activatePostoperative(studyId, surgeryEnd, surgeryEnd + 10 * 60_000L)
+        )
     }
 
     private suspend fun finalize(assessmentId: String, atMs: Long) {

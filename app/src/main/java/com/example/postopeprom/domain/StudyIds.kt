@@ -2,7 +2,7 @@ package com.example.postopeprom.domain
 
 /**
  * 등록 시 Study ID = 연구명 + 일련번호.
- * 저장 예: `Welpass-001`, `Maxigesic-012`, `해당없음-003`
+ * 저장 예: `Welpass-001`, `Maxigesic-012`, `ePROM-004`, `해당없음-003`
  */
 data class StudyIdParts(
     val study: String,
@@ -12,7 +12,7 @@ data class StudyIdParts(
 object StudyIds {
     const val NONE_STUDY = "해당없음"
 
-    val STUDIES: List<String> = listOf("Welpass", "Maxigesic")
+    val STUDIES: List<String> = listOf("Welpass", "Maxigesic", "ePROM")
     val STUDY_CHOICES: List<String> = STUDIES + NONE_STUDY
 
     const val SERIAL_MIN = 1

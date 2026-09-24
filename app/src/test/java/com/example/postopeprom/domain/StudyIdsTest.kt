@@ -11,7 +11,9 @@ class StudyIdsTest {
     fun `formats study and zero-padded serial`() {
         assertEquals("Welpass-001", StudyIds.format("Welpass", 1))
         assertEquals("Maxigesic-012", StudyIds.format("Maxigesic", 12))
-        assertEquals("Welpass-999", StudyIds.format("Welpass", 999))
+        assertEquals("ePROM-004", StudyIds.format("ePROM", 4))
+        assertEquals(StudyIdParts("ePROM", 4), StudyIds.parse("ePROM-004"))
+        assertTrue(StudyIds.STUDIES.contains("ePROM"))
         assertEquals("해당없음-003", StudyIds.format("해당없음", 3))
     }
 
