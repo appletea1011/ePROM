@@ -135,24 +135,23 @@ class DischargeMissingReasonPathTest {
                 isDraft = true
             )
         )
-        val rescueAt = at(2026, 9, 2, 14, 30)
-        assertTrue(repository.saveDischargeQorRescue(studyId, 24, List(15) { 10 }, rescueAt, dischargeAt))
-        assertNull(repository.findDischargeQorRescueHour(studyId, dischargeAt))
-
         assertTrue(
-            repository.discontinueStudy(
+            repository.confirmStudyDiscontinuation(
                 studyId = studyId,
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = dischargeAt,
                 exitSurveyRefused = true,
                 usability = OutpatientUsabilityAnswers.EMPTY,
-                dischargeEpochMs = dischargeAt
-            )
+                dischargeEpochMs = dischargeAt,
+                patientExperienceComment = null,
+                rescueTargetHour = 24,
+                rescueScores = List(15) { 10 }
+            ) is StudyDiscontinuationOutcome.Completed
         )
         val saved = db.assessmentDao().getByStudyAndHour(studyId, 24)!!
         assertTrue(saved.preDischargeQorRescue)
         assertEquals(false, saved.patientFinalized)
-        assertEquals(rescueAt, saved.qorRescueSubmittedAtEpochMs)
+        assertEquals(dischargeAt, saved.qorRescueSubmittedAtEpochMs)
 
         val row = repository.buildExportRows("1.85").single {
             it.patient.studyId == studyId && it.assessment.targetHour == 24
@@ -160,8 +159,32 @@ class DischargeMissingReasonPathTest {
         assertEquals(ExportStatus.MISSED, ExportStatus.of(row.patient, row.assessment, at(2026, 9, 4, 12, 0)))
         assertEquals(150, row.qor15Total)
         assertNull(row.response?.painRestNrs)
-        assertEquals("28.5", com.example.postopeprom.domain.DischargeDayQorRescue.hoursSinceT0(surgeryEnd, rescueAt))
+        assertEquals("29.0", com.example.postopeprom.domain.DischargeDayQorRescue.hoursSinceT0(surgeryEnd, dischargeAt))
         assertEquals(false, repository.wardPromFinalizeAllowed(saved.assessmentId))
+    }
+
+    @Test
+    fun rejected_rescue_does_not_discharge_the_patient() = runBlocking {
+        val studyId = "Welpass-913"
+        val surgeryEnd = at(2026, 9, 1, 10, 0)
+        val dischargeAt = at(2026, 9, 2, 15, 0)
+        activateForRescue(studyId, "90000013", surgeryEnd)
+        val qor = db.assessmentDao().getByStudyAndHour(studyId, 24)!!
+        finalize(qor.assessmentId, at(2026, 9, 2, 10, 0))
+        val outcome = repository.confirmStudyDiscontinuation(
+            studyId = studyId,
+            reason = StudyDiscontinuationReason.Discharge,
+            withdrawnAtEpochMs = dischargeAt,
+            exitSurveyRefused = true,
+            usability = OutpatientUsabilityAnswers.EMPTY,
+            dischargeEpochMs = dischargeAt,
+            patientExperienceComment = null,
+            rescueTargetHour = 24,
+            rescueScores = List(15) { 8 }
+        )
+        assertTrue(outcome is StudyDiscontinuationOutcome.RescueNotSaved)
+        assertEquals(false, repository.getPatient(studyId)!!.isWithdrawn)
+        assertEquals(false, db.assessmentDao().getByStudyAndHour(studyId, 24)!!.preDischargeQorRescue)
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.example.postopeprom.data.ActivationResult
 import com.example.postopeprom.data.DuplicateRegistrationException
 import com.example.postopeprom.data.EnsurePreopResult
 import com.example.postopeprom.data.PostOpRepository
+import com.example.postopeprom.data.StudyDiscontinuationOutcome
 import com.example.postopeprom.data.StartOutpatientVisitResult
 import com.example.postopeprom.data.export.AnalysisProvenance
 import com.example.postopeprom.data.export.CsvExporter
@@ -469,47 +470,29 @@ class MainViewModel(
             }
             try {
                 val now = System.currentTimeMillis()
-                if (
-                    reason == StudyDiscontinuationReason.Discharge &&
-                    dischargeEpochMs != null &&
-                    rescueTargetHour != null &&
-                    rescueScores != null
-                ) {
-                    repository.saveDischargeQorRescue(
-                        studyId = sid,
-                        targetHour = rescueTargetHour,
-                        scores = rescueScores,
-                        nowMs = now,
-                        dischargeEpochMs = dischargeEpochMs
-                    )
-                }
-                cancelAllPatientReminders()
-                if (!patientExperienceComment.isNullOrBlank()) {
-                    repository.recordPatientExperience(
-                        studyId = sid,
-                        comment = patientExperienceComment,
-                        completionStatus = if (exitSurveyRefused) {
-                            PatientExperienceCompletionStatus.NotCompleted
-                        } else {
-                            PatientExperienceCompletionStatus.Completed
-                        },
-                        noncompletionReason = if (exitSurveyRefused) "exit_survey_refused" else null,
-                        adminContext = PatientExperienceAdminContext.Discontinuation,
-                        nowMs = now
-                    )
-                }
-                val ok = repository.discontinueStudy(
+                val outcome = repository.confirmStudyDiscontinuation(
                     studyId = sid,
                     reason = reason,
                     withdrawnAtEpochMs = now,
                     exitSurveyRefused = exitSurveyRefused,
                     usability = usability,
-                    dischargeEpochMs = dischargeEpochMs
+                    dischargeEpochMs = dischargeEpochMs,
+                    patientExperienceComment = patientExperienceComment,
+                    rescueTargetHour = rescueTargetHour,
+                    rescueScores = rescueScores
                 )
-                if (!ok) {
-                    _uiState.value = _uiState.value.copy(message = "해당 환자를 찾을 수 없습니다.")
-                    return@launch
+                when (outcome) {
+                    is StudyDiscontinuationOutcome.RescueNotSaved -> {
+                        _uiState.value = _uiState.value.copy(message = outcome.message)
+                        return@launch
+                    }
+                    StudyDiscontinuationOutcome.PatientNotFound -> {
+                        _uiState.value = _uiState.value.copy(message = "해당 환자를 찾을 수 없습니다.")
+                        return@launch
+                    }
+                    StudyDiscontinuationOutcome.Completed -> Unit
                 }
+                cancelAllPatientReminders()
                 _uiState.value = _uiState.value.copy(
                     lockedStudyId = "",
                     patientDndLabel = "",
@@ -1490,7 +1473,7 @@ class MainViewModel(
     ): Boolean {
         if (PatientUiInspect.isInspectId(assessmentId)) return true
         val a = db.assessmentDao().getById(assessmentId) ?: return false
-        if (a.patientFinalized) return false
+        if (a.patientFinalized || a.preDischargeQorRescue) return false
         return upsertPromResponseEntity(
             assessmentId = assessmentId,
             painRest = painRest,
@@ -1524,6 +1507,8 @@ class MainViewModel(
         activeFillMs: Long? = null,
         deviceUseFrequency: String? = null
     ): Boolean {
+        val assessment = db.assessmentDao().getById(assessmentId)
+        if (assessment?.preDischargeQorRescue == true) return false
         val now = System.currentTimeMillis()
         val vc = vomitingCount?.coerceIn(0, 3)
         val existing = db.promResponseDao().getByAssessmentId(assessmentId)

@@ -1,5 +1,6 @@
 package com.example.postopeprom.data
 
+import androidx.room.withTransaction
 import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.AppSessionEntity
 import com.example.postopeprom.data.local.entity.AssessmentEntity
@@ -99,6 +100,14 @@ sealed class ActivationResult {
     data object Ok : ActivationResult()
     data class Failed(val message: String) : ActivationResult()
 }
+
+sealed class StudyDiscontinuationOutcome {
+    data object Completed : StudyDiscontinuationOutcome()
+    data object PatientNotFound : StudyDiscontinuationOutcome()
+    data class RescueNotSaved(val message: String) : StudyDiscontinuationOutcome()
+}
+
+private class DiscontinueRolledBack : RuntimeException()
 
 class PostOpRepository(private val db: AppDatabase) {
     suspend fun getLockedStudyId(): String? {
@@ -1140,6 +1149,73 @@ class PostOpRepository(private val db: AppDatabase) {
             )
         )
         return true
+    }
+
+    /**
+     * 구제 수집이 있으면 그 저장과 연구 중단을 한 트랜잭션으로 처리합니다.
+     * 구제 저장이 거절되면 중단하지 않습니다.
+     */
+    suspend fun confirmStudyDiscontinuation(
+        studyId: String,
+        reason: StudyDiscontinuationReason,
+        withdrawnAtEpochMs: Long,
+        exitSurveyRefused: Boolean,
+        usability: OutpatientUsabilityAnswers,
+        dischargeEpochMs: Long?,
+        patientExperienceComment: String?,
+        rescueTargetHour: Int?,
+        rescueScores: List<Int>?
+    ): StudyDiscontinuationOutcome {
+        val wantRescue = reason == StudyDiscontinuationReason.Discharge &&
+            dischargeEpochMs != null &&
+            rescueTargetHour != null &&
+            rescueScores != null
+        return try {
+            db.withTransaction {
+                if (wantRescue) {
+                    val saved = saveDischargeQorRescue(
+                        studyId = studyId,
+                        targetHour = rescueTargetHour,
+                        scores = rescueScores,
+                        nowMs = withdrawnAtEpochMs,
+                        dischargeEpochMs = dischargeEpochMs
+                    )
+                    if (!saved) {
+                        return@withTransaction StudyDiscontinuationOutcome.RescueNotSaved(
+                            "퇴원 전 QoR-15K를 저장하지 못했습니다. 그 시점이 이미 제출되었거나 퇴원일과 맞지 않습니다. 퇴원 처리는 하지 않았습니다."
+                        )
+                    }
+                }
+                if (!patientExperienceComment.isNullOrBlank()) {
+                    recordPatientExperience(
+                        studyId = studyId,
+                        comment = patientExperienceComment,
+                        completionStatus = if (exitSurveyRefused) {
+                            PatientExperienceCompletionStatus.NotCompleted
+                        } else {
+                            PatientExperienceCompletionStatus.Completed
+                        },
+                        noncompletionReason = if (exitSurveyRefused) "exit_survey_refused" else null,
+                        adminContext = PatientExperienceAdminContext.Discontinuation,
+                        nowMs = withdrawnAtEpochMs
+                    )
+                }
+                if (!discontinueStudy(
+                        studyId = studyId,
+                        reason = reason,
+                        withdrawnAtEpochMs = withdrawnAtEpochMs,
+                        exitSurveyRefused = exitSurveyRefused,
+                        usability = usability,
+                        dischargeEpochMs = dischargeEpochMs
+                    )
+                ) {
+                    throw DiscontinueRolledBack()
+                }
+                StudyDiscontinuationOutcome.Completed
+            }
+        } catch (_: DiscontinueRolledBack) {
+            StudyDiscontinuationOutcome.PatientNotFound
+        }
     }
 
     /** 구제 수집이 있으면 같은 시점의 정규 제출을 받지 않습니다. */

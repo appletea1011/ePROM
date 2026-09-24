@@ -1,4 +1,4 @@
-﻿file,column,applies,type,description_ko
+file,column,applies,type,description_ko
 patients,study_id,병동,문자열,"연구 ID. 예: Welpass-001."
 patients,group_name,병동,문자열,"연구명(Welpass, Maxigesic, ePROM 등)."
 patients,surgery_end_at,병동,시각,"수술 종료(T0). 수술전 대기 행은 빈 칸."
