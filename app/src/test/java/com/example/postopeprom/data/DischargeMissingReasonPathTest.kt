@@ -164,6 +164,54 @@ class DischargeMissingReasonPathTest {
     }
 
     @Test
+    fun stale_draft_write_after_rescue_keeps_rescue_scores() = runBlocking {
+        val studyId = "Welpass-914"
+        val surgeryEnd = at(2026, 9, 1, 10, 0)
+        val dischargeAt = at(2026, 9, 2, 15, 0)
+        activateForRescue(studyId, "90000014", surgeryEnd)
+        assertTrue(
+            repository.confirmStudyDiscontinuation(
+                studyId = studyId,
+                reason = StudyDiscontinuationReason.Discharge,
+                withdrawnAtEpochMs = dischargeAt,
+                exitSurveyRefused = true,
+                usability = OutpatientUsabilityAnswers.EMPTY,
+                dischargeEpochMs = dischargeAt,
+                patientExperienceComment = null,
+                rescueTargetHour = 24,
+                rescueScores = List(15) { 10 }
+            ) is StudyDiscontinuationOutcome.Completed
+        )
+        val qor = db.assessmentDao().getByStudyAndHour(studyId, 24)!!
+        val stored = db.promResponseDao().getByAssessmentId(qor.assessmentId)!!
+        val staleDraft = stored.copy(
+            qor15Breathing = 1,
+            qor15Eating = 1,
+            qor15Resting = 1,
+            qor15Sleeping = 1,
+            qor15Hygiene = 1,
+            qor15Communication = 1,
+            qor15Support = 1,
+            qor15Work = 1,
+            qor15EmotionControl = 1,
+            qor15Happiness = 1,
+            qor15ModeratePain = 1,
+            qor15SeverePain = 1,
+            qor15NauseaVomiting = 1,
+            qor15Anxiety = 1,
+            qor15Sadness = 1,
+            isDraft = true,
+            painRestNrs = 7
+        )
+        assertEquals(false, repository.savePromResponseIfStillOpen(staleDraft))
+        val after = db.promResponseDao().getByAssessmentId(qor.assessmentId)!!
+        assertEquals(10, after.qor15Breathing)
+        assertEquals(10, after.qor15Sadness)
+        assertNull(after.painRestNrs)
+        assertTrue(db.assessmentDao().getByStudyAndHour(studyId, 24)!!.preDischargeQorRescue)
+    }
+
+    @Test
     fun rejected_rescue_does_not_discharge_the_patient() = runBlocking {
         val studyId = "Welpass-913"
         val surgeryEnd = at(2026, 9, 1, 10, 0)

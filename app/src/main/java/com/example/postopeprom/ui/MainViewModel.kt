@@ -1583,7 +1583,8 @@ class MainViewModel(
                 deviceUseFrequency = deviceUseFrequency ?: existing.deviceUseFrequency
             )
         }
-        db.promResponseDao().upsert(entity)
+        val saved = repository.savePromResponseIfStillOpen(entity)
+        if (!saved) return false
         if (asDraft) {
             val started = entity.hasStartedAnswers()
             val cur = _uiState.value.currentPatientAssessment

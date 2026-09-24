@@ -1152,6 +1152,19 @@ class PostOpRepository(private val db: AppDatabase) {
     }
 
     /**
+     * 임시저장 쓰기 직전에 구제 수집·정규 제출 여부를 다시 확인합니다.
+     * 확인과 쓰기는 한 트랜잭션입니다.
+     */
+    suspend fun savePromResponseIfStillOpen(response: PromResponseEntity): Boolean {
+        return db.withTransaction {
+            val assessment = db.assessmentDao().getById(response.assessmentId) ?: return@withTransaction false
+            if (assessment.preDischargeQorRescue || assessment.patientFinalized) return@withTransaction false
+            db.promResponseDao().upsert(response)
+            true
+        }
+    }
+
+    /**
      * 구제 수집이 있으면 그 저장과 연구 중단을 한 트랜잭션으로 처리합니다.
      * 구제 저장이 거절되면 중단하지 않습니다.
      */
