@@ -3,6 +3,7 @@ package com.example.postopeprom.data
 import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.AppSessionEntity
 import com.example.postopeprom.data.local.entity.AssessmentEntity
+import com.example.postopeprom.data.local.entity.PromResponseEntity
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
@@ -15,6 +16,7 @@ import com.example.postopeprom.data.export.ExportSchema
 import com.example.postopeprom.data.export.ExportStatus
 import com.example.postopeprom.domain.AdminPin
 import com.example.postopeprom.domain.DndChangeEpisodes
+import com.example.postopeprom.domain.DischargeDayQorRescue
 import com.example.postopeprom.domain.ExportInclusion
 import com.example.postopeprom.domain.FinalAssessmentWindow
 import com.example.postopeprom.domain.FormTelemetry
@@ -903,8 +905,33 @@ class PostOpRepository(private val db: AppDatabase) {
             )
             for (a in db.assessmentDao().listAssessmentsForStudy(patient.studyId)) {
                 val stored = db.promResponseDao().getByAssessmentId(a.assessmentId)
-                val response = stored?.takeIf {
-                    ExportInclusion.includePromResponse(a.patientFinalized, it.isDraft)
+                val includeAnswers = stored?.takeIf {
+                    a.preDischargeQorRescue ||
+                        ExportInclusion.includePromResponse(a.patientFinalized, it.isDraft)
+                }
+                val response = if (
+                    includeAnswers != null &&
+                    a.preDischargeQorRescue &&
+                    !a.patientFinalized
+                ) {
+                    includeAnswers.copy(
+                        painRestNrs = null,
+                        painMovementNrs = null,
+                        nauseaScore = null,
+                        vomitingCount = null,
+                        vomitingAnswered = false,
+                        bowelGasPassed = false,
+                        bowelGasAnswered = false,
+                        dizzinessScore = null,
+                        sedationScore = null,
+                        freeText = null,
+                        submittedAtEpochMs = 0L,
+                        timeToCompleteSec = null,
+                        activeFillMs = null,
+                        formOpenedAtEpochMs = null
+                    )
+                } else {
+                    includeAnswers
                 }
                 if (ExportInclusion.dropUnsubmittedPreop(
                         patient.isPreopOnly,
@@ -1042,6 +1069,74 @@ class PostOpRepository(private val db: AppDatabase) {
                 )
             )
         }
+        return true
+    }
+
+    /**
+     * 퇴원일에 예정된 QoR-15K가 아직 없으면 구제 수집 대상 시각을 돌려줍니다.
+     * 이미 제출했거나 구제 수집한 시점은 null입니다.
+     */
+    suspend fun findDischargeQorRescueHour(studyId: String, dischargeEpochMs: Long): Int? {
+        val patient = db.patientDao().getByStudyId(studyId.trim()) ?: return null
+        val assessments = db.assessmentDao().listAssessmentsForStudy(patient.studyId)
+        val collectedHours = assessments
+            .filter { it.patientFinalized || it.preDischargeQorRescue }
+            .map { it.targetHour }
+            .toSet()
+        val hour = DischargeDayQorRescue.shouldOffer(
+            surgeryEndEpochMs = patient.surgeryEndTimeEpochMs,
+            dischargeEpochMs = dischargeEpochMs,
+            alreadyCollected = false
+        ) ?: return null
+        if (hour in collectedHours) return null
+        val assessment = assessments.firstOrNull { it.targetHour == hour } ?: return null
+        if (assessment.patientFinalized || assessment.preDischargeQorRescue) return null
+        return hour
+    }
+
+    suspend fun saveDischargeQorRescue(
+        studyId: String,
+        targetHour: Int,
+        scores: List<Int>,
+        nowMs: Long
+    ): Boolean {
+        if (scores.size != 15 || scores.any { it !in 0..10 }) return false
+        if (!AppConstants.includesQor15(targetHour)) return false
+        val sid = studyId.trim()
+        val assessment = db.assessmentDao().getByStudyAndHour(sid, targetHour) ?: return false
+        if (assessment.patientFinalized || assessment.preDischargeQorRescue) return false
+        val existing = db.promResponseDao().getByAssessmentId(assessment.assessmentId)
+        db.promResponseDao().upsert(
+            (existing ?: PromResponseEntity(
+                assessmentId = assessment.assessmentId,
+                freeText = null
+            )).copy(
+                qor15Breathing = scores[0],
+                qor15Eating = scores[1],
+                qor15Resting = scores[2],
+                qor15Sleeping = scores[3],
+                qor15Hygiene = scores[4],
+                qor15Communication = scores[5],
+                qor15Support = scores[6],
+                qor15Work = scores[7],
+                qor15EmotionControl = scores[8],
+                qor15Happiness = scores[9],
+                qor15ModeratePain = scores[10],
+                qor15SeverePain = scores[11],
+                qor15NauseaVomiting = scores[12],
+                qor15Anxiety = scores[13],
+                qor15Sadness = scores[14],
+                isDraft = false,
+                submittedAtEpochMs = nowMs,
+                updatedAtEpochMs = nowMs
+            )
+        )
+        db.assessmentDao().update(
+            assessment.copy(
+                preDischargeQorRescue = true,
+                qorRescueSubmittedAtEpochMs = nowMs
+            )
+        )
         return true
     }
 

@@ -14,7 +14,7 @@ enum class MissingReason(val code: String, val labelKo: String) {
     OTHER("other", "기타");
 
     companion object {
-        /** 관리자가 고를 수 있는 사후 입력. 거절·방해금지는 자동이라 목록에 넣지 않습니다. */
+        /** 관리자가 고를 수 있는 사후 입력. 거절은 환자 버튼, 방해금지는 예전 코드라 목록에 넣지 않습니다. */
         val staffEntered: List<MissingReason> = listOf(DISCHARGED, OTHER)
 
         fun fromCode(code: String?): MissingReason? {

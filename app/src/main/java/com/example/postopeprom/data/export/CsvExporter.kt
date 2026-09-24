@@ -3,6 +3,7 @@ package com.example.postopeprom.data.export
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.model.AppConstants
+import com.example.postopeprom.domain.DischargeDayQorRescue
 import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.MissingReason
 import com.example.postopeprom.domain.OutpatientUsability
@@ -155,7 +156,7 @@ class CsvExporter(
             if (row.isPreop) "" else at(row.assessment.plannedTimeEpochMs),
             at(row.openedAtEpochMs),
             at(row.assessment.firstResponseDatetimeEpochMs),
-            at(r?.submittedAtEpochMs),
+            at(if (row.assessment.patientFinalized) r?.submittedAtEpochMs else null),
             row.activeFillSec?.toString().orEmpty(),
             row.assessment.questionnaireResumeCount?.toString().orEmpty(),
             at(row.selectedAlarmEpochMs),
@@ -170,7 +171,17 @@ class CsvExporter(
             row.qor15Total?.toString().orEmpty()
         ) + scores.map { it?.toString().orEmpty() } + listOf(
             r?.dizzinessScore?.toString().orEmpty(),
-            r?.sedationScore?.toString().orEmpty()
+            r?.sedationScore?.toString().orEmpty(),
+            if (row.assessment.preDischargeQorRescue) "1" else "0",
+            at(row.assessment.qorRescueSubmittedAtEpochMs),
+            if (row.assessment.preDischargeQorRescue) {
+                DischargeDayQorRescue.hoursSinceT0(
+                    row.patient.surgeryEndTimeEpochMs,
+                    row.assessment.qorRescueSubmittedAtEpochMs ?: 0L
+                ).orEmpty()
+            } else {
+                ""
+            }
         )
     }
 

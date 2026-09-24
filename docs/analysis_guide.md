@@ -1,6 +1,6 @@
 # Analysis guide
 
-보내기 **export_version 14**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
+보내기 **export_version 15**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
 
 | 산출 | 역할 |
 |---|---|
@@ -86,6 +86,7 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 - 퇴원 전 target가 미완료이면 status와 무관하게 primary noncompletion이다
 - 퇴원 후 target는 환자 행의 `discharge_datetime`으로 Primary 분모에서 제외한다
 - 앱은 퇴원 중단 때 `is_withdrawn=1`, `withdrawal_reason=discharge`를 환자 행에 남긴다. 미제출 시점 status는 `missed`이다
+- 퇴원일 달력에 예정된 QoR-15K를 아직 제출하지 않았으면 `pre_discharge_qor_rescue=1`로 1회 구제 수집할 수 있다. 이 행의 `status`는 `completed`가 아니다. 일차 시간창 내 완료율에 넣지 않는다. 작성 시각은 `qor_rescue_submitted_at`, T0 이후 경과시간은 `qor_rescue_hours_since_t0`이다. 거부하거나 응답할 수 없으면 구제 수집 칸은 0이고 미수집으로 남는다.
 
 ## status / missing_reason
 

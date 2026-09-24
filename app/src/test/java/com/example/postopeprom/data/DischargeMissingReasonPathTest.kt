@@ -102,6 +102,67 @@ class DischargeMissingReasonPathTest {
         assertTrue(AppConstants.TARGET_HOURS.contains(72))
     }
 
+    @Test
+    fun discharge_day_qor_rescue_stays_missed_and_drops_draft_pain() = runBlocking {
+        val studyId = "Welpass-910"
+        val surgeryEnd = at(2026, 9, 1, 10, 0)
+        val dischargeAt = at(2026, 9, 2, 15, 0)
+        repository.enrollPatient(
+            studyId = studyId,
+            patientRegistrationNumber = "90000010",
+            nowMs = at(2026, 8, 31, 16, 0),
+            isDndEnabled = true,
+            dndStartMinuteOfDay = 23 * 60,
+            dndEndMinuteOfDay = 7 * 60
+        )
+        val patient = repository.getPatient(studyId)!!
+        val preop = repository.ensurePreopSurveySession(patient.patientRegistrationNumber, at(2026, 8, 31, 16, 10))
+            as EnsurePreopResult.Ok
+        finalize(preop.session.assessmentId, at(2026, 8, 31, 16, 20))
+        assertEquals(ActivationResult.Ok, repository.recordOnboarding(studyId, 0, at(2026, 8, 31, 16, 25)))
+        repository.recordSelfEfficacy(studyId, 4, at(2026, 8, 31, 16, 25))
+        assertEquals(
+            ActivationResult.Ok,
+            repository.activatePostoperative(studyId, surgeryEnd, at(2026, 9, 1, 10, 10))
+        )
+        assertEquals(24, repository.findDischargeQorRescueHour(studyId, dischargeAt))
+        val qor = db.assessmentDao().getByStudyAndHour(studyId, 24)!!
+        db.promResponseDao().upsert(
+            PromResponseEntity(
+                assessmentId = qor.assessmentId,
+                painRestNrs = 9,
+                freeText = null,
+                isDraft = true
+            )
+        )
+        val rescueAt = at(2026, 9, 2, 14, 30)
+        assertTrue(repository.saveDischargeQorRescue(studyId, 24, List(15) { 10 }, rescueAt))
+        assertNull(repository.findDischargeQorRescueHour(studyId, dischargeAt))
+
+        assertTrue(
+            repository.discontinueStudy(
+                studyId = studyId,
+                reason = StudyDiscontinuationReason.Discharge,
+                withdrawnAtEpochMs = dischargeAt,
+                exitSurveyRefused = true,
+                usability = OutpatientUsabilityAnswers.EMPTY,
+                dischargeEpochMs = dischargeAt
+            )
+        )
+        val saved = db.assessmentDao().getByStudyAndHour(studyId, 24)!!
+        assertTrue(saved.preDischargeQorRescue)
+        assertEquals(false, saved.patientFinalized)
+        assertEquals(rescueAt, saved.qorRescueSubmittedAtEpochMs)
+
+        val row = repository.buildExportRows("1.85").single {
+            it.patient.studyId == studyId && it.assessment.targetHour == 24
+        }
+        assertEquals(ExportStatus.MISSED, ExportStatus.of(row.patient, row.assessment, at(2026, 9, 4, 12, 0)))
+        assertEquals(150, row.qor15Total)
+        assertNull(row.response?.painRestNrs)
+        assertEquals("28.5", com.example.postopeprom.domain.DischargeDayQorRescue.hoursSinceT0(surgeryEnd, rescueAt))
+    }
+
     private suspend fun finalize(assessmentId: String, atMs: Long) {
         db.promResponseDao().upsert(
             PromResponseEntity(

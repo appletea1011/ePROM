@@ -4,7 +4,6 @@ import com.example.postopeprom.data.export.ExportDateTimes
 import com.example.postopeprom.data.local.entity.AssessmentEntity
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
-import com.example.postopeprom.data.local.entity.PromResponseEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.data.model.AssessmentStatus
 import com.example.postopeprom.domain.KoreanRelativeDateTime
@@ -22,14 +21,6 @@ data class AdminDataCell(
     val assessmentId: String? = null,
     val canRecordMissingReason: Boolean = false,
     val missingReason: String? = null
-)
-
-data class AdminPreopExportRow(
-    val studyId: String,
-    val patientRegistrationNumber: String,
-    val statusLabel: String,
-    val qor15TotalLabel: String,
-    val submittedAtLabel: String
 )
 
 data class AdminWardExportRow(
@@ -54,7 +45,6 @@ data class AdminOutpatientExportRow(
 )
 
 data class AdminDataExportSheets(
-    val preopRows: List<AdminPreopExportRow>,
     val wardRows: List<AdminWardExportRow>,
     val outpatientRows: List<AdminOutpatientExportRow>
 )
@@ -68,54 +58,19 @@ object AdminDataExportOverview {
     fun build(
         patients: List<PatientEntity>,
         assessmentsByStudyId: Map<String, List<AssessmentEntity>>,
-        responsesByAssessmentId: Map<String, PromResponseEntity>,
         outpatientVisits: List<OutpatientQorVisitEntity>,
         nowEpochMs: Long,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): AdminDataExportSheets {
-        val preop = ArrayList<AdminPreopExportRow>()
         val ward = ArrayList<AdminWardExportRow>()
         for (patient in patients) {
+            if (patient.isPreopOnly) continue
             val byHour = assessmentsByStudyId[patient.studyId].orEmpty().associateBy { it.targetHour }
-            if (patient.isPreopOnly) {
-                preop += toPreopRow(patient, byHour, responsesByAssessmentId, nowEpochMs, zoneId)
-            } else {
-                ward += toWardRow(patient, byHour, nowEpochMs, zoneId)
-            }
+            ward += toWardRow(patient, byHour, nowEpochMs, zoneId)
         }
         return AdminDataExportSheets(
-            preopRows = preop,
             wardRows = ward,
             outpatientRows = outpatientVisits.map { toOutpatientRow(it, nowEpochMs, zoneId) }
-        )
-    }
-
-    private fun toPreopRow(
-        patient: PatientEntity,
-        byHour: Map<Int, AssessmentEntity>,
-        responsesByAssessmentId: Map<String, PromResponseEntity>,
-        nowEpochMs: Long,
-        zoneId: ZoneId
-    ): AdminPreopExportRow {
-        val assessment = byHour[AppConstants.PREOP_BASELINE_TARGET_HOUR]
-        val submitted = assessment?.patientFinalized == true
-        val response = assessment?.let { responsesByAssessmentId[it.assessmentId] }
-        return AdminPreopExportRow(
-            studyId = patient.studyId,
-            patientRegistrationNumber = patient.patientRegistrationNumber,
-            statusLabel = when {
-                patient.isWithdrawn ->
-                    StudyDiscontinuationReason.fromCode(patient.withdrawalReasonCode)?.shortLabelKo
-                        ?: "중도 탈락"
-                submitted -> "제출"
-                else -> "미제출"
-            },
-            qor15TotalLabel = dash(if (response == null) null else Qor15Scoring.total(response)),
-            submittedAtLabel = datetimeLabel(
-                assessment?.firstSubmittedAtEpochMs ?: response?.submittedAtEpochMs,
-                nowEpochMs,
-                zoneId
-            )
         )
     }
 

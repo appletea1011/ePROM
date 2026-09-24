@@ -79,8 +79,8 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 ## JSON
 ```json
 {
-  "export_version": 14,
-  "app_version": "1.83",
+  "export_version": 15,
+  "app_version": "1.85",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-14T09:00:00+09:00",
   "device_label": "패드3",

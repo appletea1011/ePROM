@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.example.postopeprom.ui.staff
 
 import androidx.compose.foundation.clickable
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
@@ -48,10 +50,14 @@ import com.example.postopeprom.ui.components.PrimaryBlueButton
 import com.example.postopeprom.ui.components.QuestionnairePageProgress
 import com.example.postopeprom.ui.components.SecondaryOutlineButton
 import com.example.postopeprom.ui.components.SelectableChoiceRow
+import com.example.postopeprom.domain.PatientSurveyPaging
+import com.example.postopeprom.domain.PromFormIncomplete
 import com.example.postopeprom.ui.patient.InspectUsabilityPreview
+import com.example.postopeprom.ui.patient.Qor15PagedPage
 
 private enum class DiscontinueStep {
     Reason,
+    Rescue,
     Survey,
     Confirm
 }
@@ -74,6 +80,9 @@ fun StudyDiscontinueFlowScreen(
     var dischargeDate by remember { mutableStateOf(SurgeryEndDateTime.todayIso()) }
     var dischargeTime by remember { mutableStateOf(SurgeryEndDateTime.nowDefaultHhmm()) }
     var showDischargeDatePicker by remember { mutableStateOf(false) }
+    var rescueHour by remember { mutableStateOf<Int?>(null) }
+    var rescueScores by remember { mutableStateOf(List<Int?>(15) { null }) }
+    var rescuePage by remember { mutableIntStateOf(0) }
     val lockedId = uiState.lockedStudyId
     val registration = uiState.adminPatientSummary?.patientRegistrationNumber
         ?.takeIf { it.isNotBlank() }
@@ -130,10 +139,38 @@ fun StudyDiscontinueFlowScreen(
                             focusManager.clearFocus(force = true)
                             surveyRefused = false
                             surveyPage = 0
-                            step = DiscontinueStep.Survey
+                            val epoch = dischargeEpochMs
+                            if (reason == StudyDiscontinuationReason.Discharge && epoch != null) {
+                                vm.prepareDischargeQorRescue(epoch) { hour ->
+                                    rescueHour = hour
+                                    rescueScores = List(15) { null }
+                                    rescuePage = 0
+                                    step = if (hour != null) DiscontinueStep.Rescue else DiscontinueStep.Survey
+                                }
+                            } else {
+                                step = DiscontinueStep.Survey
+                            }
                         }
                     )
                 }
+            }
+            step == DiscontinueStep.Rescue -> {
+                RescueQorStep(
+                    targetHour = rescueHour ?: 0,
+                    scores = rescueScores,
+                    onScores = { rescueScores = it },
+                    page = rescuePage,
+                    onPage = { rescuePage = it },
+                    onBack = { step = DiscontinueStep.Reason },
+                    onSkipUncollected = { step = DiscontinueStep.Survey },
+                    onSaved = { step = DiscontinueStep.Survey },
+                    onSave = { scores ->
+                        val hour = rescueHour ?: return@RescueQorStep
+                        vm.saveDischargeQorRescue(hour, scores) { ok ->
+                            if (ok) step = DiscontinueStep.Survey
+                        }
+                    }
+                )
             }
             step == DiscontinueStep.Survey -> {
                 SurveyStep(
@@ -249,6 +286,81 @@ fun StudyDiscontinueFlowScreen(
             }
         ) {
             DatePicker(state = datePickerState)
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.RescueQorStep(
+    targetHour: Int,
+    scores: List<Int?>,
+    onScores: (List<Int?>) -> Unit,
+    page: Int,
+    onPage: (Int) -> Unit,
+    onBack: () -> Unit,
+    onSkipUncollected: () -> Unit,
+    onSaved: () -> Unit,
+    onSave: (List<Int>) -> Unit
+) {
+    val requesters = remember { List(15) { BringIntoViewRequester() } }
+    var incompleteIds by remember { mutableStateOf(emptySet<String>()) }
+    val pageCount = PatientSurveyPaging.qorPageCount()
+    val pageItems = PatientSurveyPaging.qorItemIndices(page)
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "퇴원 전 QoR-15K (${targetHour}시간)",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            "오늘 예정된 QoR-15K가 아직 없습니다. 퇴원 전에 한 번 받을 수 있습니다. 이 답은 정해진 시간창 안의 완료로 계산하지 않습니다. 거부하거나 응답할 수 없으면 미수집으로 남깁니다.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Qor15PagedPage(
+            pageIndex = page,
+            scores = scores,
+            onScoreChange = { index, score ->
+                incompleteIds = incompleteIds - PromFormIncomplete.qorId(index)
+                onScores(scores.toMutableList().also { it[index] = score })
+            },
+            requesters = requesters,
+            incompleteIds = incompleteIds
+        )
+        DeclineThisSurveyOutlineButton(
+            text = "거부하거나 응답할 수 없음 · 미수집",
+            onClick = onSkipUncollected
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            SecondaryOutlineButton(
+                text = if (page == 0) "이전" else "이전 문항",
+                onClick = { if (page == 0) onBack() else onPage(page - 1) },
+                modifier = Modifier.weight(1f)
+            )
+            EmphasizedSubmitButton(
+                text = if (page < pageCount - 1) "다음" else "저장하고 중단 설문으로",
+                onClick = {
+                    val missing = pageItems.filter { scores.getOrNull(it) == null }
+                    if (missing.isNotEmpty()) {
+                        incompleteIds = missing.map { PromFormIncomplete.qorId(it) }.toSet()
+                        return@EmphasizedSubmitButton
+                    }
+                    incompleteIds = emptySet()
+                    if (page < pageCount - 1) {
+                        onPage(page + 1)
+                    } else {
+                        val done = scores.mapNotNull { it }
+                        if (done.size == 15) onSave(done) else onSaved()
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

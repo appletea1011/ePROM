@@ -39,7 +39,7 @@ data class AssessmentEntity(
     val firstSubmittedAtEpochMs: Long? = null,
     @ColumnInfo(name = "patient_finalized")
     val patientFinalized: Boolean = false,
-    /** missed 시점 이유 코드 (MissingReason.code). 거절·방해금지는 자동, 퇴원·기타는 연구진 사후 입력. */
+    /** missed 시점 이유 코드 (MissingReason.code). 거절은 환자 거부, 퇴원·기타는 연구진 사후 입력. quiet_hours는 예전 값. */
     @ColumnInfo(name = "missing_reason")
     val missingReason: String? = null,
     @ColumnInfo(name = "questionnaire_open_datetime_epoch_ms")
@@ -53,5 +53,10 @@ data class AssessmentEntity(
     @ColumnInfo(name = "questionnaire_resume_count")
     val questionnaireResumeCount: Int? = null,
     @ColumnInfo(name = "opening_to_submission_duration_sec")
-    val openingToSubmissionDurationSec: Long? = null
+    val openingToSubmissionDurationSec: Long? = null,
+    /** 퇴원 전 QoR-15K 구제 수집. 시간창 안 일반 완료가 아님. */
+    @ColumnInfo(name = "pre_discharge_qor_rescue", defaultValue = "0")
+    val preDischargeQorRescue: Boolean = false,
+    @ColumnInfo(name = "qor_rescue_submitted_at_epoch_ms")
+    val qorRescueSubmittedAtEpochMs: Long? = null
 )

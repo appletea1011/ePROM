@@ -41,7 +41,7 @@ import com.example.postopeprom.data.local.entity.UnscheduledSupportEntity
         UnscheduledSupportEntity::class,
         TechnicalEventEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

@@ -1,6 +1,6 @@
 {
-  "export_version": 14,
-  "app_version": "1.84",
+  "export_version": 15,
+  "app_version": "1.85",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-11T15:00:00+09:00",
   "device_label": "샘플패드",
@@ -26,6 +26,9 @@
         {
           "timepoint": "preop",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": null,
           "opened_at": "2026-08-31T09:03:40+09:00",
@@ -65,6 +68,9 @@
         {
           "timepoint": "4h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T14:30:00+09:00",
           "opened_at": "2026-09-01T14:34:25+09:00",
@@ -91,6 +97,9 @@
         {
           "timepoint": "8h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "refused",
           "planned_at": "2026-09-01T18:30:00+09:00",
           "opened_at": null,
@@ -108,6 +117,9 @@
         {
           "timepoint": "12h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T22:30:00+09:00",
           "opened_at": "2026-09-01T22:38:40+09:00",
@@ -134,6 +146,9 @@
         {
           "timepoint": "16h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T02:30:00+09:00",
           "opened_at": "2026-09-02T02:38:40+09:00",
@@ -160,6 +175,9 @@
         {
           "timepoint": "20h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T06:30:00+09:00",
           "opened_at": "2026-09-02T06:38:40+09:00",
@@ -186,6 +204,9 @@
         {
           "timepoint": "24h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T10:30:00+09:00",
           "opened_at": "2026-09-02T10:33:30+09:00",
@@ -230,6 +251,9 @@
         {
           "timepoint": "32h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T18:30:00+09:00",
           "opened_at": null,
@@ -247,6 +271,9 @@
         {
           "timepoint": "40h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T02:30:00+09:00",
           "opened_at": null,
@@ -264,6 +291,9 @@
         {
           "timepoint": "48h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T10:30:00+09:00",
           "opened_at": null,
@@ -281,6 +311,9 @@
         {
           "timepoint": "56h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T18:30:00+09:00",
           "opened_at": null,
@@ -298,6 +331,9 @@
         {
           "timepoint": "64h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T02:30:00+09:00",
           "opened_at": null,
@@ -315,6 +351,9 @@
         {
           "timepoint": "72h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T10:30:00+09:00",
           "opened_at": null,
@@ -369,6 +408,9 @@
         {
           "timepoint": "preop",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": null,
           "opened_at": "2026-08-31T07:43:40+09:00",
@@ -408,6 +450,9 @@
         {
           "timepoint": "4h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T12:00:00+09:00",
           "opened_at": "2026-09-01T12:02:50+09:00",
@@ -434,6 +479,9 @@
         {
           "timepoint": "8h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T16:00:00+09:00",
           "opened_at": "2026-09-01T16:05:55+09:00",
@@ -460,6 +508,9 @@
         {
           "timepoint": "12h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-01T20:00:00+09:00",
           "opened_at": null,
@@ -477,6 +528,9 @@
         {
           "timepoint": "16h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-02T00:00:00+09:00",
           "opened_at": null,
@@ -494,6 +548,9 @@
         {
           "timepoint": "20h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-02T04:00:00+09:00",
           "opened_at": null,
@@ -511,6 +568,9 @@
         {
           "timepoint": "24h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-02T08:00:00+09:00",
           "opened_at": null,
@@ -528,6 +588,9 @@
         {
           "timepoint": "32h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-02T16:00:00+09:00",
           "opened_at": null,
@@ -545,6 +608,9 @@
         {
           "timepoint": "40h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-03T00:00:00+09:00",
           "opened_at": null,
@@ -562,6 +628,9 @@
         {
           "timepoint": "48h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-03T08:00:00+09:00",
           "opened_at": null,
@@ -579,6 +648,9 @@
         {
           "timepoint": "56h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-03T16:00:00+09:00",
           "opened_at": null,
@@ -596,6 +668,9 @@
         {
           "timepoint": "64h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-04T00:00:00+09:00",
           "opened_at": null,
@@ -613,6 +688,9 @@
         {
           "timepoint": "72h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-04T08:00:00+09:00",
           "opened_at": null,
@@ -650,6 +728,9 @@
         {
           "timepoint": "preop",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": null,
           "opened_at": "2026-09-11T07:33:40+09:00",
@@ -709,6 +790,9 @@
         {
           "timepoint": "preop",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": null,
           "opened_at": "2026-08-31T13:13:40+09:00",
@@ -748,6 +832,9 @@
         {
           "timepoint": "4h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T17:00:00+09:00",
           "opened_at": "2026-09-01T17:01:45+09:00",
@@ -774,6 +861,9 @@
         {
           "timepoint": "8h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T21:00:00+09:00",
           "opened_at": "2026-09-01T21:04:00+09:00",
@@ -800,6 +890,9 @@
         {
           "timepoint": "12h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T01:00:00+09:00",
           "opened_at": null,
@@ -817,6 +910,9 @@
         {
           "timepoint": "16h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-02T05:00:00+09:00",
           "opened_at": null,
@@ -834,6 +930,9 @@
         {
           "timepoint": "20h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "discharged",
           "planned_at": "2026-09-02T09:00:00+09:00",
           "opened_at": null,
@@ -851,6 +950,9 @@
         {
           "timepoint": "24h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T13:00:00+09:00",
           "opened_at": null,
@@ -868,6 +970,9 @@
         {
           "timepoint": "32h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T21:00:00+09:00",
           "opened_at": null,
@@ -885,6 +990,9 @@
         {
           "timepoint": "40h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T05:00:00+09:00",
           "opened_at": null,
@@ -902,6 +1010,9 @@
         {
           "timepoint": "48h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T13:00:00+09:00",
           "opened_at": null,
@@ -919,6 +1030,9 @@
         {
           "timepoint": "56h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T21:00:00+09:00",
           "opened_at": null,
@@ -936,6 +1050,9 @@
         {
           "timepoint": "64h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T05:00:00+09:00",
           "opened_at": null,
@@ -953,6 +1070,9 @@
         {
           "timepoint": "72h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T13:00:00+09:00",
           "opened_at": null,
@@ -990,6 +1110,9 @@
         {
           "timepoint": "preop",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": null,
           "opened_at": "2026-08-31T08:13:40+09:00",
@@ -1029,6 +1152,9 @@
         {
           "timepoint": "4h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T13:00:00+09:00",
           "opened_at": "2026-09-01T13:10:10+09:00",
@@ -1055,6 +1181,9 @@
         {
           "timepoint": "8h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T17:00:00+09:00",
           "opened_at": "2026-09-01T17:06:35+09:00",
@@ -1081,6 +1210,9 @@
         {
           "timepoint": "12h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T21:00:00+09:00",
           "opened_at": "2026-09-01T21:13:30+09:00",
@@ -1107,6 +1239,9 @@
         {
           "timepoint": "16h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T01:00:00+09:00",
           "opened_at": "2026-09-02T00:38:50+09:00",
@@ -1133,6 +1268,9 @@
         {
           "timepoint": "20h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T05:00:00+09:00",
           "opened_at": "2026-09-02T05:04:45+09:00",
@@ -1159,6 +1297,9 @@
         {
           "timepoint": "24h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T09:00:00+09:00",
           "opened_at": "2026-09-02T09:02:50+09:00",
@@ -1203,6 +1344,9 @@
         {
           "timepoint": "32h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T17:00:00+09:00",
           "opened_at": "2026-09-02T17:07:40+09:00",
@@ -1229,6 +1373,9 @@
         {
           "timepoint": "40h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T01:00:00+09:00",
           "opened_at": "2026-09-03T01:09:45+09:00",
@@ -1255,6 +1402,9 @@
         {
           "timepoint": "48h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T09:00:00+09:00",
           "opened_at": "2026-09-03T09:07:20+09:00",
@@ -1299,6 +1449,9 @@
         {
           "timepoint": "56h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T17:00:00+09:00",
           "opened_at": "2026-09-03T17:06:50+09:00",
@@ -1325,6 +1478,9 @@
         {
           "timepoint": "64h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T01:00:00+09:00",
           "opened_at": "2026-09-04T01:08:48+09:00",
@@ -1351,6 +1507,9 @@
         {
           "timepoint": "72h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T09:00:00+09:00",
           "opened_at": "2026-09-04T09:09:30+09:00",
@@ -1415,6 +1574,9 @@
         {
           "timepoint": "preop",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": null,
           "opened_at": "2026-08-31T16:33:40+09:00",
@@ -1454,6 +1616,9 @@
         {
           "timepoint": "4h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T02:00:00+09:00",
           "opened_at": null,
@@ -1471,6 +1636,9 @@
         {
           "timepoint": "8h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T06:00:00+09:00",
           "opened_at": null,
@@ -1488,6 +1656,9 @@
         {
           "timepoint": "12h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T10:00:00+09:00",
           "opened_at": "2026-09-02T10:16:00+09:00",
@@ -1514,6 +1685,9 @@
         {
           "timepoint": "16h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T14:00:00+09:00",
           "opened_at": null,
@@ -1531,6 +1705,9 @@
         {
           "timepoint": "20h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T18:00:00+09:00",
           "opened_at": null,
@@ -1548,6 +1725,9 @@
         {
           "timepoint": "24h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T22:00:00+09:00",
           "opened_at": "2026-09-02T22:18:10+09:00",
@@ -1592,6 +1772,9 @@
         {
           "timepoint": "32h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T06:00:00+09:00",
           "opened_at": null,
@@ -1609,6 +1792,9 @@
         {
           "timepoint": "40h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T14:00:00+09:00",
           "opened_at": null,
@@ -1626,6 +1812,9 @@
         {
           "timepoint": "48h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T22:00:00+09:00",
           "opened_at": null,
@@ -1643,6 +1832,9 @@
         {
           "timepoint": "56h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T06:00:00+09:00",
           "opened_at": null,
@@ -1660,6 +1852,9 @@
         {
           "timepoint": "64h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T14:00:00+09:00",
           "opened_at": null,
@@ -1677,6 +1872,9 @@
         {
           "timepoint": "72h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T22:00:00+09:00",
           "opened_at": null,
@@ -1719,6 +1917,9 @@
         {
           "timepoint": "preop",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": null,
           "opened_at": "2026-08-31T10:58:40+09:00",
@@ -1758,6 +1959,9 @@
         {
           "timepoint": "4h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T15:00:00+09:00",
           "opened_at": "2026-09-01T15:19:40+09:00",
@@ -1784,6 +1988,9 @@
         {
           "timepoint": "8h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-01T19:00:00+09:00",
           "opened_at": null,
@@ -1801,6 +2008,9 @@
         {
           "timepoint": "12h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-01T23:00:00+09:00",
           "opened_at": null,
@@ -1818,6 +2028,9 @@
         {
           "timepoint": "16h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-02T03:00:00+09:00",
           "opened_at": null,
@@ -1835,6 +2048,9 @@
         {
           "timepoint": "20h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-02T07:00:00+09:00",
           "opened_at": null,
@@ -1852,6 +2068,9 @@
         {
           "timepoint": "24h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-02T11:00:00+09:00",
           "opened_at": null,
@@ -1869,6 +2088,9 @@
         {
           "timepoint": "32h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-02T19:00:00+09:00",
           "opened_at": null,
@@ -1886,6 +2108,9 @@
         {
           "timepoint": "40h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-03T03:00:00+09:00",
           "opened_at": null,
@@ -1903,6 +2128,9 @@
         {
           "timepoint": "48h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-03T11:00:00+09:00",
           "opened_at": null,
@@ -1920,6 +2148,9 @@
         {
           "timepoint": "56h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-03T19:00:00+09:00",
           "opened_at": null,
@@ -1937,6 +2168,9 @@
         {
           "timepoint": "64h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-04T03:00:00+09:00",
           "opened_at": null,
@@ -1954,6 +2188,9 @@
         {
           "timepoint": "72h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": "other",
           "planned_at": "2026-09-04T11:00:00+09:00",
           "opened_at": null,
@@ -1991,6 +2228,9 @@
         {
           "timepoint": "preop",
           "status": "pending",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": null,
           "opened_at": "2026-09-11T08:12:00+09:00",
@@ -2023,6 +2263,9 @@
         {
           "timepoint": "preop",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": null,
           "opened_at": "2026-08-31T06:48:40+09:00",
@@ -2062,6 +2305,9 @@
         {
           "timepoint": "4h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T11:30:00+09:00",
           "opened_at": "2026-09-01T11:41:50+09:00",
@@ -2088,6 +2334,9 @@
         {
           "timepoint": "8h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T15:30:00+09:00",
           "opened_at": "2026-09-01T15:38:55+09:00",
@@ -2114,6 +2363,9 @@
         {
           "timepoint": "12h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T19:30:00+09:00",
           "opened_at": "2026-09-01T19:44:02+09:00",
@@ -2140,6 +2392,9 @@
         {
           "timepoint": "16h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-01T23:30:00+09:00",
           "opened_at": "2026-09-01T23:37:10+09:00",
@@ -2166,6 +2421,9 @@
         {
           "timepoint": "20h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T03:30:00+09:00",
           "opened_at": "2026-09-02T03:41:15+09:00",
@@ -2192,6 +2450,9 @@
         {
           "timepoint": "24h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T07:30:00+09:00",
           "opened_at": "2026-09-02T07:40:00+09:00",
@@ -2236,6 +2497,9 @@
         {
           "timepoint": "32h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T15:30:00+09:00",
           "opened_at": "2026-09-02T15:40:20+09:00",
@@ -2262,6 +2526,9 @@
         {
           "timepoint": "40h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-02T23:30:00+09:00",
           "opened_at": "2026-09-02T23:38:22+09:00",
@@ -2288,6 +2555,9 @@
         {
           "timepoint": "48h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T07:30:00+09:00",
           "opened_at": "2026-09-03T07:37:30+09:00",
@@ -2332,6 +2602,9 @@
         {
           "timepoint": "56h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T15:30:00+09:00",
           "opened_at": "2026-09-03T15:36:25+09:00",
@@ -2358,6 +2631,9 @@
         {
           "timepoint": "64h",
           "status": "completed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-03T23:30:00+09:00",
           "opened_at": "2026-09-03T23:39:28+09:00",
@@ -2384,6 +2660,9 @@
         {
           "timepoint": "72h",
           "status": "missed",
+          "pre_discharge_qor_rescue": 0,
+          "qor_rescue_submitted_at": null,
+          "qor_rescue_hours_since_t0": null,
           "missing_reason": null,
           "planned_at": "2026-09-04T07:30:00+09:00",
           "opened_at": "2026-09-04T07:38:00+09:00",
@@ -2403,7 +2682,7 @@
   ],
   "outpatient_visits": [
     {
-      "visit_id": "5d0c0b3a-99f0-40cd-8b68-efa4fcf7b9f2",
+      "visit_id": "45aa8a6e-cd10-4237-bdf1-d6fd3d54c113",
       "age_years": 54,
       "sex": "F",
       "administered_on": "2026-09-11",
@@ -2443,7 +2722,7 @@
       }
     },
     {
-      "visit_id": "f1ea99d2-7c85-429b-bc58-bddcb23ca7da",
+      "visit_id": "76c38637-70f9-4736-aad7-4428d50564b0",
       "age_years": 67,
       "sex": "M",
       "administered_on": "2026-09-10",
@@ -2485,7 +2764,7 @@
   ],
   "notification_events": [
     {
-      "event_id": "c6b118c1-5812-41f0-9cc1-a03592834711",
+      "event_id": "269d818a-5da2-4b17-ac94-42e2a6d4ae2d",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-4",
       "target_hour": 4,
@@ -2503,7 +2782,7 @@
       "app_version": null
     },
     {
-      "event_id": "5fe0d406-f767-4eb9-9262-92ef7862796f",
+      "event_id": "83647b60-5b3c-4819-b054-587a0777fa3b",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-4",
       "target_hour": 4,
@@ -2521,7 +2800,7 @@
       "app_version": null
     },
     {
-      "event_id": "c26efbbc-7497-40f3-ab16-76267e46cd46",
+      "event_id": "f9016fd8-65e1-4147-a186-12e28c944812",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-8",
       "target_hour": 8,
@@ -2539,7 +2818,7 @@
       "app_version": null
     },
     {
-      "event_id": "02ff9671-e8be-4f7a-a858-fa3d2ffdccd7",
+      "event_id": "d98c9fdc-2c9c-4377-9949-7b8d44bb894e",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-16",
       "target_hour": 16,
@@ -2557,7 +2836,7 @@
       "app_version": null
     },
     {
-      "event_id": "e723f889-bff0-411a-a999-48a02a451a56",
+      "event_id": "8f94a2ee-75af-411e-b4e4-58677659203e",
       "study_id": "Welpass-802",
       "assessment_id": "Welpass-802-4",
       "target_hour": 4,
@@ -2575,7 +2854,7 @@
       "app_version": null
     },
     {
-      "event_id": "ae2df0ad-8c58-4696-a632-35fdc0847ba5",
+      "event_id": "69065531-8a99-40b0-9a51-87ef8827ede4",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-24",
       "target_hour": 24,
@@ -2595,7 +2874,7 @@
   ],
   "dnd_policy_history": [
     {
-      "dnd_policy_event_id": "cbb716f1-b81a-44bf-b12f-bb20bbdb7899",
+      "dnd_policy_event_id": "6e12a909-efff-4e52-bd37-bb42e73a95ec",
       "study_id": "Welpass-801",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2605,7 +2884,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "06e44a5e-fcbd-42d3-9566-bb61e7cc2352",
+      "dnd_policy_event_id": "03207173-f369-475c-87db-41b9222b4ddf",
       "study_id": "Maxigesic-801",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2615,7 +2894,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "21a8ce8c-f749-44a8-bffb-b143b7b76ed4",
+      "dnd_policy_event_id": "c32a8450-46f7-425a-9a6b-5494d58406ba",
       "study_id": "Welpass-802",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2625,7 +2904,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "8d39e9f5-057c-4098-9082-65a1b0460155",
+      "dnd_policy_event_id": "5b9f811f-1b6e-4051-98c9-356b2cd06f59",
       "study_id": "Maxigesic-802",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2635,7 +2914,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "181f3a89-cf9f-4fe7-8548-a0ca466f9416",
+      "dnd_policy_event_id": "933fab12-70d7-4581-b15c-8fe6a991074b",
       "study_id": "Welpass-803",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2645,7 +2924,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "35fc04d3-45d1-42c7-a5ba-55c02f9c32c6",
+      "dnd_policy_event_id": "1ef4178c-4b00-4f49-ab8b-d3efeb20d668",
       "study_id": "Maxigesic-803",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2655,7 +2934,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "e4ff5789-9c2a-4d2d-bfb9-25c09fba08a8",
+      "dnd_policy_event_id": "9236add8-a11e-437b-80b1-544263396d9f",
       "study_id": "Welpass-804",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2665,7 +2944,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "039625b8-837a-4d96-8a8f-2816472b0095",
+      "dnd_policy_event_id": "54dc2007-b48b-433a-91ba-f864280b59f4",
       "study_id": "Maxigesic-804",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2675,7 +2954,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "7d2d5cd2-f846-4b02-9d37-b0216fdaf7f5",
+      "dnd_policy_event_id": "87d0b90e-0c04-400b-9987-700078a2ab43",
       "study_id": "Welpass-805",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2687,7 +2966,7 @@
   ],
   "follow_up_events": [
     {
-      "event_id": "2f2a46eb-4447-40bf-8c82-e41e6d44ff9c",
+      "event_id": "f7e4ab8a-0cbe-4e2e-a6df-b5d6edf7d3f5",
       "study_id": "Welpass-803",
       "status": "participant_initiated_eprom_cessation",
       "event_at": "2026-09-01T17:00:00+09:00",
@@ -2700,7 +2979,7 @@
       "free_text": null
     },
     {
-      "event_id": "e276ed88-f79c-444c-8120-f48a52ab9ed3",
+      "event_id": "c6a9e8fc-d1c4-4f9f-8fc0-3a1197996915",
       "study_id": "Maxigesic-802",
       "status": "discharge_before_final_target",
       "event_at": "2026-09-01T18:00:00+09:00",

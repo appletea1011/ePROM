@@ -94,7 +94,7 @@ data class ExportColumnDoc(
 )
 
 object ExportSchema {
-    const val VERSION = 14
+    const val VERSION = 15
 
     val qor15ItemColumns: List<String> = listOf(
         "qor15_breathing",
@@ -164,7 +164,10 @@ object ExportSchema {
         "qor15_total"
     ) + qor15ItemColumns + listOf(
         "dizziness",
-        "sedation"
+        "sedation",
+        "pre_discharge_qor_rescue",
+        "qor_rescue_submitted_at",
+        "qor_rescue_hours_since_t0"
     )
 
     val outpatientHeader: List<String> = listOf(
@@ -361,6 +364,27 @@ object ExportSchema {
     } + listOf(
         ExportColumnDoc("assessments", "dizziness", "병동", "0–10", "어지럼."),
         ExportColumnDoc("assessments", "sedation", "병동", "0–10", "졸림."),
+        ExportColumnDoc(
+            "assessments",
+            "pre_discharge_qor_rescue",
+            "병동",
+            "0/1",
+            "퇴원 전 QoR-15K 구제 수집이면 1. 시간창 안 일반 ePROM 완료가 아니므로 status=completed 로 세지 않음."
+        ),
+        ExportColumnDoc(
+            "assessments",
+            "qor_rescue_submitted_at",
+            "병동",
+            "시각",
+            "구제 수집을 실제로 작성한 시각. 구제 수집이 아니면 빈 칸."
+        ),
+        ExportColumnDoc(
+            "assessments",
+            "qor_rescue_hours_since_t0",
+            "병동",
+            "소수",
+            "구제 수집 시각의 T0(수술 종료) 이후 경과시간(시간, 소수 1자리). 구제 수집이 아니면 빈 칸."
+        ),
         ExportColumnDoc("outpatient_visits", "visit_id", "외래", "문자열", "외래 방문 가명 키."),
         ExportColumnDoc("outpatient_visits", "opened_at", "외래", "시각", "외래 설문을 연 시각."),
         ExportColumnDoc("outpatient_visits", "submitted_at", "외래", "시각", "제출 확정 시각."),
@@ -428,6 +452,7 @@ object ExportSchema {
         - status 는 제출(completed)과 미제출(missed)이 결과입니다. 연구 중단은 patients 의 is_withdrawn / withdrawal_reason 입니다.
         - 등록이 끝난 환자의 미제출 시점은 pending/active 로 두지 않고 missed 입니다.
         - withdrawal_reason=discharge 는 administrative observation end 입니다. ePROM discontinuation rate 로 세지 않습니다.
+        - pre_discharge_qor_rescue=1 은 퇴원 전 QoR-15K 구제 수집입니다. status=completed 가 아니며 시간창 내 완료율에 넣지 않습니다. 작성 시각은 qor_rescue_submitted_at, T0 이후 시간은 qor_rescue_hours_since_t0 입니다.
         - 퇴원 전 target 가 미완료이면 status 와 무관하게 primary noncompletion 입니다.
         - 퇴원 후 target 은 patients 의 discharge_datetime 으로 primary 분모에서 뺍니다. is_withdrawn 만으로 분모를 정하지 않습니다.
 

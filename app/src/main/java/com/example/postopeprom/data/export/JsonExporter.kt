@@ -5,6 +5,7 @@ import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
 import com.example.postopeprom.data.model.AppConstants
+import com.example.postopeprom.domain.DischargeDayQorRescue
 import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.PainControlSatisfaction
@@ -148,6 +149,22 @@ class JsonExporter(
             val a = row.assessment
             field("timepoint", row.timepoint)
             field("status", row.status)
+            field("pre_discharge_qor_rescue", if (a.preDischargeQorRescue) 1 else 0)
+            field(
+                "qor_rescue_submitted_at",
+                at(a.qorRescueSubmittedAtEpochMs).ifEmpty { null }
+            )
+            field(
+                "qor_rescue_hours_since_t0",
+                if (a.preDischargeQorRescue) {
+                    DischargeDayQorRescue.hoursSinceT0(
+                        row.patient.surgeryEndTimeEpochMs,
+                        a.qorRescueSubmittedAtEpochMs ?: 0L
+                    )
+                } else {
+                    null
+                }
+            )
             field("missing_reason", ExportSchema.exportMissingReason(row.missingReason).ifEmpty { null })
             field(
                 "planned_at",
@@ -159,7 +176,9 @@ class JsonExporter(
             )
             field("opened_at", at(row.openedAtEpochMs).ifEmpty { null })
             field("first_response_at", at(a.firstResponseDatetimeEpochMs).ifEmpty { null })
-            field("submitted_at", at(row.response?.submittedAtEpochMs?.takeIf { it > 0L }).ifEmpty { null })
+            field("submitted_at", at(
+                row.response?.submittedAtEpochMs?.takeIf { row.assessment.patientFinalized && it > 0L }
+            ).ifEmpty { null })
             field("active_fill_sec", row.activeFillSec)
             field("questionnaire_resume_count", a.questionnaireResumeCount)
             field("full_window_dnd_no_alert", row.dndUnalertedOpportunity)

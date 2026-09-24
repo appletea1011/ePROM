@@ -3,7 +3,6 @@ package com.example.postopeprom.ui
 import com.example.postopeprom.data.local.entity.AssessmentEntity
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
-import com.example.postopeprom.data.local.entity.PromResponseEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.data.model.AssessmentStatus
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
@@ -17,7 +16,7 @@ class AdminDataExportOverviewTest {
     private val now = 1_704_067_200_000L
 
     @Test
-    fun `preop ward and outpatient land on separate sheets with their own columns`() {
+    fun `ward sheet keeps the preop column and outpatient stays separate`() {
         val preop = PatientEntity(
             studyId = "PREOP-11112222-aaaa",
             patientRegistrationNumber = "11112222",
@@ -68,24 +67,14 @@ class AdminDataExportOverviewTest {
                 preop.studyId to listOf(preopAssessment),
                 ward.studyId to listOf(wardPreop, ward4h)
             ),
-            responsesByAssessmentId = mapOf(
-                preopAssessment.assessmentId to qorResponse(preopAssessment.assessmentId, 10)
-            ),
             outpatientVisits = listOf(outpatientVisit()),
             nowEpochMs = now,
             zoneId = seoul
         )
 
-        assertEquals(1, sheets.preopRows.size)
         assertEquals(1, sheets.wardRows.size)
         assertEquals(1, sheets.outpatientRows.size)
-
-        val preopRow = sheets.preopRows.single()
-        assertEquals("PREOP-11112222-aaaa", preopRow.studyId)
-        assertEquals("11112222", preopRow.patientRegistrationNumber)
-        assertEquals("제출", preopRow.statusLabel)
-        assertEquals("150", preopRow.qor15TotalLabel)
-        assertTrue(preopRow.submittedAtLabel != "—")
+        assertTrue(sheets.wardRows.none { it.studyId == preop.studyId })
 
         val wardRow = sheets.wardRows.single()
         assertEquals("Welpass-001", wardRow.studyId)
@@ -111,7 +100,7 @@ class AdminDataExportOverviewTest {
     }
 
     @Test
-    fun `unsubmitted preop does not appear on the ward sheet`() {
+    fun `legacy preop-only patient stays off the data sheets`() {
         val preop = PatientEntity(
             studyId = "PREOP-open",
             patientRegistrationNumber = "55556666",
@@ -133,37 +122,13 @@ class AdminDataExportOverviewTest {
                     )
                 )
             ),
-            responsesByAssessmentId = emptyMap(),
             outpatientVisits = emptyList(),
             nowEpochMs = now,
             zoneId = seoul
         )
-        assertEquals("미제출", sheets.preopRows.single().statusLabel)
-        assertEquals("—", sheets.preopRows.single().qor15TotalLabel)
         assertTrue(sheets.wardRows.isEmpty())
         assertTrue(sheets.outpatientRows.isEmpty())
     }
-
-    private fun qorResponse(assessmentId: String, score: Int): PromResponseEntity = PromResponseEntity(
-        assessmentId = assessmentId,
-        freeText = null,
-        submittedAtEpochMs = now + 2_000L,
-        qor15Breathing = score,
-        qor15Eating = score,
-        qor15Resting = score,
-        qor15Sleeping = score,
-        qor15Hygiene = score,
-        qor15Communication = score,
-        qor15Support = score,
-        qor15Work = score,
-        qor15EmotionControl = score,
-        qor15Happiness = score,
-        qor15ModeratePain = score,
-        qor15SeverePain = score,
-        qor15NauseaVomiting = score,
-        qor15Anxiety = score,
-        qor15Sadness = score
-    )
 
     private fun outpatientVisit(): OutpatientQorVisitEntity = OutpatientQorVisitEntity(
         visitId = "v-out",

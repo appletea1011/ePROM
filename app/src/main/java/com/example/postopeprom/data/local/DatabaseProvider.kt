@@ -523,6 +523,17 @@ object DatabaseProvider {
         }
     }
 
+    val MIGRATION_17_18 = object : Migration(17, 18) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE assessments ADD COLUMN pre_discharge_qor_rescue INTEGER NOT NULL DEFAULT 0"
+            )
+            db.execSQL(
+                "ALTER TABLE assessments ADD COLUMN qor_rescue_submitted_at_epoch_ms INTEGER"
+            )
+        }
+    }
+
     @Volatile
     private var instance: AppDatabase? = null
 
@@ -549,7 +560,8 @@ object DatabaseProvider {
                     MIGRATION_13_14,
                     MIGRATION_14_15,
                     MIGRATION_15_16,
-                    MIGRATION_16_17
+                    MIGRATION_16_17,
+                    MIGRATION_17_18
                 )
                 .build().also { instance = it }
         }

@@ -13,7 +13,10 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - P2: 제출 불변, Room 16→17 가산 마이그레이션, schema export, 문서
 - 기기 instrumentation 46/46 (등록번호 단언을 visit_id/study_id로 수정한 뒤)
 - 태블릿 TB336FU(`HA2DZ46F`)에 debug **1.84** 설치 (2026-09-22 12:24, `versionCode` 184). Room 17이라 병동 DB는 덮지 않음. 분석 status는 completed 또는 missed. 72시간 창이 닫히면 환자 연결만 자동 해제.
+- 태블릿 TB335FC(`HA2DXGNW`)에 debug **1.84** 설치 (2026-09-22 17:56, `versionCode` 184). 기존 1.41 DB는 지우지 않고 Room 17로 올렸고, 앱이 떠 있는 것을 확인함.
 - 2026-09-22 `:app:testDebugUnitTest` 259개 통과, 실패 0. 병동 태블릿 connected 테스트는 실제 DB 보호를 위해 돌리지 않음. `ActivationPreflightTest`의 export 버전 단언을 14로 맞춤.
+- 2026-09-24 데이터 화면에서 「수술 전 설문 데이터」 표를 뺌. 지금 등록의 수술전 답은 병동 시트 수술 전 칸. 예전 `PREOP-` 행은 DB·보내기에 남고 그 표에는 더 이상 안 나옴. 미제출 이유 안내에서 방해금지 자동 기록 문구를 뺌.
+- 2026-09-24 퇴원 전 QoR-15K 구제 수집. 퇴원일 예정 시점을 아직 안 냈으면 1회. `pre_discharge_qor_rescue`로 표시하고 status는 completed가 아님. 초안 통증은 구제 보내기에 넣지 않음. Room 18, export_version 15, 앱 1.85. `:app:testDebugUnitTest` 통과. 태블릿에는 아직 설치하지 않음.
 - 72시간 시점의 입력 창(±2시간)이 닫히면 태블릿의 환자 연결만 자동으로 해제한다. `is_withdrawn`으로 바꾸지 않는다. 그 시각 이후 수술후 시점은 `completed` 또는 `missed`이다.
 - UI: 수술전 미제출 임의 종료 시 등록 삭제(Study ID 재사용). 수술 종료 전달은 T0만, 「드랍」=활성화하지 않음. 연결된 환자에서 퇴원·추적·방문·지원·기술 입력 제거. 퇴원 시각은 연구 중단(퇴원)에서 기록.
 - **export_version 9**: 정기 방문·비정기 지원·기술 사건을 ANALYSIS 카탈로그·JSON·열 사전·`file_map`에서 뺌. 기기 묶음은 README + JSON + 표 3개. JSON에는 알람·DND·추적 종료만. Room 테이블은 그대로.
@@ -31,6 +34,7 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 
 ## Remaining
 
+- [ ] 연구가 끝난 뒤에만: Room의 정기 방문·비정기 지원·기술 이벤트 표와 `is_preop_only` 칸을 정리. 연구가 진행되는 동안은 이미 설치된 태블릿 DB를 위해 남긴다.
 - [ ] TB336FU **1.84** 수동 점검 (테스트 환자 `99999999`만) — `dnd_change_count`, 외래 linkage 행, 활성화 전 알림·시각 확인, 72시간 창이 닫힌 뒤 연결 해제
 - [ ] [`device_followups.md`](device_followups.md) 수동 점검 — 테스트 환자만
 - [ ] Hermes와 연구 설계·분석 논의 (`DECISIONS.md` + `analysis_guide.md` + `sample_clinical_export/`)

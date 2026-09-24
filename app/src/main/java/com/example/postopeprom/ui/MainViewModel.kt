@@ -180,8 +180,7 @@ data class UiState(
     val snackbarMessage: String = "",
     val currentPatientAssessment: CurrentPatientAssessmentUi = CurrentPatientAssessmentUi(),
     val adminPatientSummary: AdminPatientSummary? = null,
-    /** 관리자「데이터」탭: 수술 전·병동·외래 시트 */
-    val adminPreopExportRows: List<AdminPreopExportRow> = emptyList(),
+    /** 관리자「데이터」탭: 병동·외래 시트. 수술전 답은 병동 시트의 수술 전 칸. */
     val adminWardExportRows: List<AdminWardExportRow> = emptyList(),
     val adminOutpatientExportRows: List<AdminOutpatientExportRow> = emptyList(),
     val adminDataExportLoading: Boolean = false,
@@ -426,6 +425,38 @@ class MainViewModel(
         }
     }
 
+    fun prepareDischargeQorRescue(dischargeEpochMs: Long, onHour: (Int?) -> Unit) {
+        viewModelScope.launch {
+            val sid = repository.getLockedStudyId()
+            val hour = if (sid.isNullOrBlank()) {
+                null
+            } else {
+                repository.findDischargeQorRescueHour(sid, dischargeEpochMs)
+            }
+            onHour(hour)
+        }
+    }
+
+    fun saveDischargeQorRescue(targetHour: Int, scores: List<Int>, onSaved: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val sid = repository.getLockedStudyId()
+            if (sid.isNullOrBlank()) {
+                onSaved(false)
+                return@launch
+            }
+            val ok = repository.saveDischargeQorRescue(
+                studyId = sid,
+                targetHour = targetHour,
+                scores = scores,
+                nowMs = System.currentTimeMillis()
+            )
+            if (!ok) {
+                _uiState.value = _uiState.value.copy(message = "퇴원 전 QoR-15K를 저장하지 못했습니다.")
+            }
+            onSaved(ok)
+        }
+    }
+
     fun discontinueLockedStudy(
         reason: StudyDiscontinuationReason,
         exitSurveyRefused: Boolean,
@@ -516,24 +547,13 @@ class MainViewModel(
                 val assessmentsByStudyId = patients.associate { patient ->
                     patient.studyId to db.assessmentDao().listAssessmentsForStudy(patient.studyId)
                 }
-                val responseIds = patients.filter { it.isPreopOnly }
-                    .flatMap { patient ->
-                        assessmentsByStudyId[patient.studyId].orEmpty()
-                            .filter { it.targetHour == AppConstants.PREOP_BASELINE_TARGET_HOUR }
-                            .map { it.assessmentId }
-                    }
-                val responsesByAssessmentId = responseIds.mapNotNull { id ->
-                    db.promResponseDao().getByAssessmentId(id)?.let { id to it }
-                }.toMap()
                 val sheets = AdminDataExportOverview.build(
                     patients = patients,
                     assessmentsByStudyId = assessmentsByStudyId,
-                    responsesByAssessmentId = responsesByAssessmentId,
                     outpatientVisits = repository.listOutpatientVisitsForAdmin(),
                     nowEpochMs = now
                 )
                 _uiState.value = _uiState.value.copy(
-                    adminPreopExportRows = sheets.preopRows,
                     adminWardExportRows = sheets.wardRows,
                     adminOutpatientExportRows = sheets.outpatientRows,
                     adminDataExportLoading = false
@@ -871,7 +891,6 @@ class MainViewModel(
                     patientLoggedIn = false,
                     patientLoggedInRegistrationNumber = "",
                     adminPatientSummary = null,
-                    adminPreopExportRows = emptyList(),
                     adminWardExportRows = emptyList(),
                     adminOutpatientExportRows = emptyList(),
                     currentPatientAssessment = CurrentPatientAssessmentUi(),

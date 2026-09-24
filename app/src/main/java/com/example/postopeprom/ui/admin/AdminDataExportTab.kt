@@ -43,7 +43,6 @@ import com.example.postopeprom.domain.StaffTourTarget
 import com.example.postopeprom.ui.AdminDataCell
 import com.example.postopeprom.ui.AdminDataExportOverview
 import com.example.postopeprom.ui.AdminOutpatientExportRow
-import com.example.postopeprom.ui.AdminPreopExportRow
 import com.example.postopeprom.ui.AdminWardExportRow
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.UiState
@@ -88,14 +87,6 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
                 CircularProgressIndicator(modifier = Modifier.padding(16.dp))
             }
         } else {
-            PreopExportSheet(
-                rows = uiState.adminPreopExportRows,
-                touring = touring,
-                onDelete = { row ->
-                    rowPendingDelete = PendingRowDelete.Study(row.studyId, "수술 전 설문 데이터")
-                }
-            )
-            Spacer(modifier = Modifier.height(20.dp))
             WardExportSheet(
                 rows = uiState.adminWardExportRows,
                 touring = touring,
@@ -277,7 +268,7 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
             title = { Text("미제출 이유") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("퇴원·기타만 연구진이 입력합니다. 거절은 환자 거부 버튼, 방해금지는 창이 지난 뒤 자동입니다.")
+                    Text("퇴원·기타만 연구진이 입력합니다. 거절은 환자 화면의 거부 버튼으로 기록됩니다.")
                     val current = MissingReason.fromCode(reasonCell.missingReason)
                     if (current != null && current !in MissingReason.staffEntered) {
                         Text("지금 자동 기록: ${current.labelKo}. 퇴원·기타로 바꿀 수 있습니다.")
@@ -314,44 +305,6 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
                 ) { Text("이유 지우기") }
             }
         )
-    }
-}
-
-@Composable
-private fun PreopExportSheet(
-    rows: List<AdminPreopExportRow>,
-    touring: Boolean,
-    onDelete: (AdminPreopExportRow) -> Unit
-) {
-    SheetTitle("수술 전 설문 데이터", rows.size)
-    if (rows.isEmpty()) {
-        SheetEmpty("수술 전 설문 데이터가 없습니다.")
-        return
-    }
-    val hScroll = rememberScrollState()
-    Row(modifier = Modifier.horizontalScroll(hScroll)) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
-                TableHeaderCell("연구번호", 168.dp)
-                TableHeaderCell("환자등록번호", 110.dp)
-                TableHeaderCell("상태", 80.dp)
-                TableHeaderCell("QoR 총점", 80.dp)
-                TableHeaderCell("제출시각", 140.dp)
-                TableHeaderCell("삭제", 72.dp)
-            }
-            HorizontalDivider()
-            rows.forEach { row ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TableBodyCell(row.studyId, 168.dp)
-                    TableBodyCell(row.patientRegistrationNumber, 110.dp)
-                    TableBodyCell(row.statusLabel, 80.dp)
-                    TableBodyCell(row.qor15TotalLabel, 80.dp)
-                    TableBodyCell(row.submittedAtLabel, 140.dp)
-                    DeleteCell(enabled = !touring, onClick = { onDelete(row) })
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-        }
     }
 }
 
