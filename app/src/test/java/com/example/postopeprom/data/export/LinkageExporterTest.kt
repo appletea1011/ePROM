@@ -20,24 +20,24 @@ class LinkageExporterTest {
             exportId = "LINK-1",
             generatedAt = "2026-09-22T08:00:00"
         )
-        val lines = csv.removePrefix("\uFEFF").lineSequence().filter { it.isNotBlank() }.toList()
-        assertEquals(LinkageExporter.header, lines.first().split(","))
+        val lines = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))
+        assertEquals(LinkageExporter.header, lines.first())
         assertEquals(5, lines.size)
-        val ward1 = lines[1].split(",")
-        val ward2 = lines[2].split(",")
-        val out1 = lines[3].split(",")
+        val ward1 = lines[1]
+        val ward2 = lines[2]
+        val out1 = lines[3]
         assertEquals(listOf("ward", "Welpass-001", "", "11111111"), ward1.takeLast(4))
         assertEquals(listOf("ward", "Welpass-002", "", "22222222"), ward2.takeLast(4))
         assertEquals("outpatient", out1[2])
         assertEquals("", out1[3])
         assertEquals("v-a", out1[4])
         assertEquals("99999999", out1[5])
-        assertTrue(lines[4].split(",")[4] == "v-b")
+        assertTrue(lines[4][4] == "v-b")
         assertFalse(csv.contains("v-draft"))
         assertFalse(csv.contains("age_years"))
         assertFalse(csv.contains(",M,"))
         assertFalse(csv.contains("qor15"))
-        assertFalse(LinkageExporter.containsOutcomeOrEventColumns(lines.first()))
+        assertFalse(LinkageExporter.containsOutcomeOrEventColumns(lines.first().joinToString(",")))
     }
 
     @Test

@@ -17,6 +17,9 @@ interface NotificationJobDao {
     @Query("DELETE FROM notification_jobs WHERE assessment_id = :assessmentId")
     suspend fun deleteByAssessmentId(assessmentId: String)
 
+    @Query("DELETE FROM notification_jobs WHERE study_id = :studyId")
+    suspend fun deleteByStudyId(studyId: String)
+
     @Query("DELETE FROM notification_jobs")
     suspend fun deleteAll()
 

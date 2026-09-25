@@ -53,6 +53,7 @@ android {
             isIncludeAndroidResources = true
         }
     }
+    sourceSets.getByName("test").resources.srcDir("schemas")
 }
 
 ksp {

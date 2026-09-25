@@ -96,15 +96,7 @@ object AnalysisEventsExporter {
         rows.forEach { appendLine(it.joinToString(",") { CsvCells.escape(it) }) }
     }
 
-    private fun cell(value: String?): String {
-        val text = value.orEmpty()
-        if (text.isEmpty()) return ""
-        return if (text.contains(',') || text.contains('"') || text.contains('\n')) {
-            "\"" + text.replace("\"", "\"\"") + "\""
-        } else {
-            text
-        }
-    }
+    private fun cell(value: String?): String = value.orEmpty()
 
     private fun flag(value: Boolean?): String = when (value) {
         null -> ""

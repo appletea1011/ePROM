@@ -21,20 +21,19 @@ class PatientReminderSynchronizer(context: Context) {
 
     suspend fun syncLockedPatient(): Boolean {
         val studyId = repository.getLockedStudyId()?.takeIf { it.isNotBlank() } ?: return false
-        syncForStudy(studyId)
-        return true
+        return syncForStudy(studyId)
     }
 
-    suspend fun syncForStudy(studyId: String) {
+    suspend fun syncForStudy(studyId: String): Boolean {
         val now = System.currentTimeMillis()
         val patient = repository.getPatient(studyId)
-        if (patient?.isPreopOnly == true) return
-        if (patient == null || patient.surgeryEndTimeEpochMs <= 0L) {
+        if (patient?.isPreopOnly == true) return true
+        if (patient == null || patient.isWithdrawn || patient.surgeryEndTimeEpochMs <= 0L) {
             val cancelHours = (
                 repository.listTargetHoursForStudy(studyId) + AppConstants.TARGET_HOURS
                 ).distinct()
             scheduler.cancelAllRemindersForStudy(studyId, cancelHours)
-            return
+            return true
         }
         val staleHours = repository.listTargetHoursForStudy(studyId)
             .filter { it !in AppConstants.TARGET_HOURS.toSet() }
@@ -46,7 +45,7 @@ class PatientReminderSynchronizer(context: Context) {
         scheduler.cancelAllRemindersForStudy(studyId, cancelHours)
 
         val allRows = db.assessmentDao().listAssessmentsForStudy(studyId)
-        if (allRows.isEmpty() || allRows.all { it.patientFinalized }) return
+        if (allRows.isEmpty() || allRows.all { it.patientFinalized }) return true
 
         val snapshots = allRows.map { it.toSnapshot() }
         val slotByHour = snapshots.map { it.targetHour }.distinct().associateWith { hour ->
@@ -65,12 +64,16 @@ class PatientReminderSynchronizer(context: Context) {
                 row.targetHour
             )
             if (alarm.kind == PlannedReminderKind.WindowExpired) {
-                scheduler.scheduleAssessmentReminderAt(
+                val scheduled = scheduler.scheduleAssessmentReminderAt(
                     studyId = studyId,
                     targetHour = alarm.targetHour,
                     optionIndex = NotificationScheduler.WINDOW_EXPIRED_OPTION_INDEX,
                     triggerAtEpochMs = alarm.triggerAtEpochMs
                 )
+                if (!scheduled) {
+                    repository.logExactAlarmUnavailable(row.assessmentId, alarm.triggerAtEpochMs)
+                    return false
+                }
                 repository.logNotificationLifecycle(
                     assessmentId = row.assessmentId,
                     studyId = studyId,
@@ -109,12 +112,16 @@ class PatientReminderSynchronizer(context: Context) {
                 dndAdjustedTrigger(alarm.triggerAtEpochMs, patient, windowEnd, row.assessmentId)
             }
             if (adjusted != null) {
-                scheduler.scheduleAssessmentReminderAt(
+                val scheduled = scheduler.scheduleAssessmentReminderAt(
                     studyId = studyId,
                     targetHour = alarm.targetHour,
                     optionIndex = alarm.optionIndex,
                     triggerAtEpochMs = adjusted
                 )
+                if (!scheduled) {
+                    repository.logExactAlarmUnavailable(row.assessmentId, adjusted)
+                    return false
+                }
                 repository.logNotificationLifecycle(
                     assessmentId = row.assessmentId,
                     studyId = studyId,
@@ -141,6 +148,7 @@ class PatientReminderSynchronizer(context: Context) {
                 )
             }
         }
+        return true
     }
 
     /**

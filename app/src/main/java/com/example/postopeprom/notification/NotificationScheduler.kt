@@ -17,7 +17,7 @@ class NotificationScheduler(private val context: Context) {
         targetHour: Int,
         optionIndex: Int,
         triggerAtEpochMs: Long
-    ) {
+    ): Boolean {
         val showPi = ReminderAlarmIntents.alarmActivityPendingIntent(
             context, studyId, targetHour, optionIndex
         )
@@ -27,7 +27,7 @@ class NotificationScheduler(private val context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             try {
                 alarmManager.setAlarmClock(AlarmClockInfo(triggerAtEpochMs, showPi), broadcastPi)
-                return
+                return true
             } catch (_: SecurityException) {
             }
         }
@@ -38,13 +38,14 @@ class NotificationScheduler(private val context: Context) {
                     triggerAtEpochMs,
                     broadcastPi
                 )
-            } catch (e: SecurityException) {
-                throw IllegalStateException("정확한 알람을 예약하지 못했습니다.", e)
+            } catch (_: SecurityException) {
+                return false
             }
         } else {
             @Suppress("DEPRECATION")
             alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtEpochMs, broadcastPi)
         }
+        return true
     }
 
     fun cancelAssessmentReminder(studyId: String, targetHour: Int, optionIndex: Int) {

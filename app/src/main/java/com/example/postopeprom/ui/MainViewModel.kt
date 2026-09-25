@@ -357,7 +357,11 @@ class MainViewModel(
     }
 
     private suspend fun syncPatientReminderAlarms(studyId: String) {
-        reminderSynchronizer.syncForStudy(studyId)
+        if (!reminderSynchronizer.syncForStudy(studyId)) {
+            _uiState.value = _uiState.value.copy(
+                snackbarMessage = "정확한 알람을 예약하지 못했습니다. 의료진에게 알려 주세요."
+            )
+        }
     }
 
     /** 72시간 입력 창이 닫히면 PIN 없이 연결만 해제합니다. */

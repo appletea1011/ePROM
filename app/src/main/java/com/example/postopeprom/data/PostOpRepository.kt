@@ -27,6 +27,7 @@ import com.example.postopeprom.domain.OutpatientUsabilityAnswers
 import com.example.postopeprom.domain.OutpatientVisitRules
 import com.example.postopeprom.domain.PainControlSatisfaction
 import com.example.postopeprom.domain.PromFinalization
+import com.example.postopeprom.domain.DigitalSelfEfficacy
 import com.example.postopeprom.domain.Qor15Scoring
 import com.example.postopeprom.domain.TimepointEvaluator
 import com.example.postopeprom.domain.SexCode
@@ -149,14 +150,12 @@ class PostOpRepository(private val db: AppDatabase) {
     ) {
         val sid = studyId.trim()
         val reg = patientRegistrationNumber.trim()
-        var createdNewPatient = false
         db.withTransaction {
             val dup = db.patientDao().findPostopByRegistrationNumber(reg)
             if (dup != null && dup.studyId != sid) {
                 throw DuplicateRegistrationException(dup.studyId)
             }
             val existing = db.patientDao().getByStudyId(sid)
-            createdNewPatient = existing == null
             val studyName = StudyIds.parse(sid)?.study
             val initialEnabled = existing?.dndInitialEnabled ?: isDndEnabled
             val initialStart = existing?.dndInitialStartMinuteOfDay ?: dndStartMinuteOfDay
@@ -188,26 +187,26 @@ class PostOpRepository(private val db: AppDatabase) {
                     dndInitialRecordedDatetimeEpochMs = initialAt
                 )
             )
-        }
-        if (createdNewPatient) {
-            db.sessionDao().insertPolicyHistory(
-                NotificationPolicyHistoryEntity(
-                    historyId = UUID.randomUUID().toString(),
-                    changedAtEpochMs = nowMs,
-                    changedBy = "enrollment",
-                    prevDndStartMinuteOfDay = null,
-                    prevDndEndMinuteOfDay = null,
-                    newDndStartMinuteOfDay = dndStartMinuteOfDay,
-                    newDndEndMinuteOfDay = dndEndMinuteOfDay,
-                    reason = "initial",
-                    studyId = sid,
-                    prevDndEnabled = null,
-                    newDndEnabled = isDndEnabled,
-                    eventKind = "initial"
+            if (existing == null) {
+                db.sessionDao().insertPolicyHistory(
+                    NotificationPolicyHistoryEntity(
+                        historyId = UUID.randomUUID().toString(),
+                        changedAtEpochMs = nowMs,
+                        changedBy = "enrollment",
+                        prevDndStartMinuteOfDay = null,
+                        prevDndEndMinuteOfDay = null,
+                        newDndStartMinuteOfDay = dndStartMinuteOfDay,
+                        newDndEndMinuteOfDay = dndEndMinuteOfDay,
+                        reason = "initial",
+                        studyId = sid,
+                        prevDndEnabled = null,
+                        newDndEnabled = isDndEnabled,
+                        eventKind = "initial"
+                    )
                 )
-            )
+            }
+            ensurePreopBaselineAssessment(sid, nowMs)
         }
-        ensurePreopBaselineAssessment(sid, nowMs)
     }
 
     suspend fun nextSerialForStudy(studyName: String): Int {
@@ -750,6 +749,31 @@ class PostOpRepository(private val db: AppDatabase) {
         )
     }
 
+    /** 권한 거절은 예약 성공이나 알림 표시로 기록하지 않습니다. */
+    suspend fun logExactAlarmUnavailable(assessmentId: String, intendedAtEpochMs: Long) {
+        val assessment = db.assessmentDao().getById(assessmentId) ?: return
+        logNotificationLifecycle(
+            assessmentId = assessmentId,
+            studyId = assessment.studyId,
+            targetHour = assessment.targetHour,
+            legacyStatus = NotificationLifecycleType.ExactAlarmUnavailable.code,
+            eventType = NotificationLifecycleType.ExactAlarmUnavailable.code,
+            intendedTimestampEpochMs = intendedAtEpochMs,
+            osScheduledTimestampEpochMs = null,
+            actualFiredOrPostedEpochMs = null,
+            eventRecordedEpochMs = System.currentTimeMillis(),
+            suppressed = false,
+            suppressionReason = null,
+            rescheduledDestinationEpochMs = null,
+            sourceEventId = null,
+            dndEnabledSnapshot = null,
+            dndStartSnapshot = null,
+            dndEndSnapshot = null,
+            windowStartEpochMs = null,
+            windowEndEpochMs = null
+        )
+    }
+
     /** 알람 이벤트 로그 한 건 기록 (발화·억제·슬롯 선택 등, append-only) */
     suspend fun logNotificationEvent(
         assessmentId: String,
@@ -1063,6 +1087,8 @@ class PostOpRepository(private val db: AppDatabase) {
             db.outpatientQorVisitDao().deleteAll()
             db.notificationJobDao().deleteAll()
             db.patientReminderSlotDao().deleteAll()
+            db.sessionDao().deleteAllPolicyHistory()
+            db.feasibilityEventDao().deleteAllTechnical()
             db.patientDao().deleteAll()
             val cur = db.sessionDao().getAppSession() ?: AppSessionEntity()
             db.sessionDao().upsertAppSession(
@@ -1086,6 +1112,9 @@ class PostOpRepository(private val db: AppDatabase) {
                 db.notificationJobDao().deleteByAssessmentId(assessment.assessmentId)
             }
             db.patientReminderSlotDao().deleteByStudyId(sid)
+            db.sessionDao().deletePolicyHistoryForStudy(sid)
+            db.notificationJobDao().deleteByStudyId(sid)
+            db.feasibilityEventDao().deleteTechnicalForStudy(sid)
             db.assessmentDao().deleteByStudyId(sid)
             db.patientDao().deleteByStudyId(sid)
             val cur = db.sessionDao().getAppSession()
@@ -1193,6 +1222,11 @@ class PostOpRepository(private val db: AppDatabase) {
         val assessment = db.assessmentDao().getById(assessmentId) ?: return@withTransaction false
         if (assessment.patientFinalized) return@withTransaction true
         if (assessment.preDischargeQorRescue) return@withTransaction false
+        val patient = db.patientDao().getByStudyId(assessment.studyId) ?: return@withTransaction false
+        if (patient.isWithdrawn) return@withTransaction false
+        if (assessment.targetHour == AppConstants.PREOP_BASELINE_TARGET_HOUR &&
+            !DigitalSelfEfficacy.isValid(patient.digitalSelfEfficacy1to5)
+        ) return@withTransaction false
         val locked = db.sessionDao().getAppSession()
             ?.takeIf { it.isPatientLocked }
             ?.lockedStudyId

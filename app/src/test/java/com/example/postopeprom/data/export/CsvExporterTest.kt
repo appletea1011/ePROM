@@ -19,7 +19,7 @@ class CsvExporterTest {
     fun `assessment csv keeps outcome clocks and drops dead columns`() {
         val csv = exporter.exportAssessments(listOf(sampleRow()))
         assertTrue(csv.startsWith("\uFEFF"))
-        val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
+        val header = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF")).first()
         assertEquals(ExportSchema.assessmentHeader, header)
         assertTrue(header.contains("opened_at"))
         assertTrue(header.contains("first_response_at"))
@@ -32,7 +32,7 @@ class CsvExporterTest {
         assertFalse(header.contains("satisfaction"))
         assertFalse(header.contains("patient_registration_number"))
         assertFalse(csv.contains("epoch_ms"))
-        val line = csv.lineSequence().drop(1).first().split(',')
+        val line = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))[1]
         assertEquals(header.size, line.size)
         assertEquals("S001", line[header.indexOf("study_id")])
         assertEquals("24h", line[header.indexOf("timepoint")])
@@ -52,13 +52,13 @@ class CsvExporterTest {
                 withdrawalReasonCode = "discharge",
                 withdrawnAtEpochMs = withdrawnAt,
                 exitSurveyRefused = false,
-                staffNote = "의료진 메모",
-                patientExperienceComment = "경험 메모"
+                staffNote = "의료진, \"메모\"\r\n다음 줄",
+                patientExperienceComment = "경험 메모\r다음 줄"
             )
         )
         val csv = exporter.exportPatients(listOf(row))
-        val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
-        val line = csv.lineSequence().drop(1).first().split(',')
+        val header = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF")).first()
+        val line = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))[1]
         assertEquals(ExportSchema.patientHeader, header)
         assertEquals(header.size, line.size)
         assertEquals("1", line[header.indexOf("is_withdrawn")])
@@ -80,8 +80,8 @@ class CsvExporterTest {
             header.indexOf("dnd_change_count")
         )
         assertEquals("0", line[header.indexOf("dnd_change_count")])
-        assertEquals("의료진 메모", line[header.indexOf("staff_note")])
-        assertEquals("경험 메모", line[header.indexOf("patient_experience_comment")])
+        assertEquals(row.patient.staffNote, line[header.indexOf("staff_note")])
+        assertEquals(row.patient.patientExperienceComment, line[header.indexOf("patient_experience_comment")])
         assertFalse(header.contains("activation_screen_failure"))
         assertFalse(header.contains("additional_instruction_count"))
         assertFalse(header.contains("onboarding_duration_sec"))
@@ -105,8 +105,8 @@ class CsvExporterTest {
             )
         )
         val csv = exporter.exportPatients(listOf(row))
-        val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
-        val line = csv.lineSequence().drop(1).first().split(',')
+        val header = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF")).first()
+        val line = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))[1]
         assertEquals("1", line[header.indexOf("is_withdrawn")])
         assertEquals("1", line[header.indexOf("exit_survey_refused")])
         assertEquals("", line[header.indexOf("usability_global_burden_0_10")])
@@ -126,8 +126,8 @@ class CsvExporterTest {
             )
         }
         val csv = exporter.exportAssessments(listOf(row))
-        val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
-        val line = csv.lineSequence().drop(1).first().split(',')
+        val header = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF")).first()
+        val line = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))[1]
         assertEquals("", line[header.indexOf("vomiting_count")])
         assertEquals("", line[header.indexOf("bowel_gas_passed")])
     }
@@ -151,8 +151,8 @@ class CsvExporterTest {
                 )
             )
         )
-        val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
-        val line = csv.lineSequence().drop(1).first().split(',')
+        val header = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF")).first()
+        val line = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))[1]
         assertEquals("preop", line[header.indexOf("timepoint")])
         assertEquals("", line[header.indexOf("planned_at")])
         assertEquals("", line[header.indexOf("selected_alarm_at")])
@@ -193,8 +193,8 @@ class CsvExporterTest {
             timeToCompleteSec = 12
         ).withUsability(com.example.postopeprom.domain.OutpatientUsabilityAnswers.complete())
         val csv = exporter.exportOutpatientVisits(listOf(visit))
-        val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
-        val line = csv.lineSequence().drop(1).first().split(',')
+        val header = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF")).first()
+        val line = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))[1]
         assertEquals(ExportSchema.outpatientHeader, header)
         assertEquals("v1", line[header.indexOf("visit_id")])
         assertFalse(header.contains("patient_registration_number"))
@@ -222,8 +222,8 @@ class CsvExporterTest {
                 )
             )
         )
-        val header = csv.lineSequence().first().removePrefix("\uFEFF").split(',')
-        val line = csv.lineSequence().drop(1).first().split(',')
+        val header = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF")).first()
+        val line = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))[1]
         assertEquals("", line[header.indexOf("missing_reason")])
         assertEquals("missed", line[header.indexOf("status")])
     }

@@ -42,4 +42,7 @@ interface SessionDao {
 
     @Query("DELETE FROM notification_policy_history WHERE study_id = :studyId")
     suspend fun deletePolicyHistoryForStudy(studyId: String)
+
+    @Query("DELETE FROM notification_policy_history")
+    suspend fun deleteAllPolicyHistory()
 }

@@ -34,16 +34,30 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - 분석 해석본 `docs/analysis_guide.md`, 열 사전·파일 지도, `AnalysisDocsSyncTest`
 - 3명 합성 예시: [`sample_three_cases/`](sample_three_cases/). Welpass-901은 72h까지 제출 후 외래 1회. Maxigesic-901은 퇴원 중단(이미 낸 시점만 completed). Welpass-902는 16h만 거부하고 72h까지 진행.
 
+## 2026-09-25 Codex 후속 검토
+
+검토 기준: 구현 `8ddb3e49f574d93c96de81b4f2f3a201d0685349`와 문서 `e30c5e214925ff6fbb94a5202d83955aa0eaa6b2`의 전체 diff. 별도 로컬 복제본에서 검토·수정했다.
+
+- 최종 제출의 응답·시점 transaction, 이미 제출된 행의 no-op, commit 뒤 알람 취소, ANALYSIS/RESTRICTED_LINKAGE 각각의 snapshot과 transaction 밖 파일 쓰기를 확인했다. CSV·JSON은 같은 ANALYSIS snapshot을 사용하고 외래 초안은 LINKAGE snapshot에서 제외된다.
+- 수술전 최종 제출에서 필수 디지털 자기효능(1–5)을 재검사하고, 연구 중단된 환자의 미제출 응답을 완료 처리하지 않는다. 기존 최종 응답은 다시 쓰지 않는다.
+- 등록 transaction에 최초 DND 이력과 수술전 시점 생성도 포함했다. 중간 SQL 실패 시 환자만 남지 않는다.
+- 삭제 transaction에서 DND 이력·구형 기술 사건과 `study_id`로 연결된 고아 알림 로그도 삭제한다. 다른 환자·관리자 PIN·기기 설정은 보존한다. 표를 없애거나 Room schema를 변경하지 않았다.
+- 이벤트 CSV에서 기존 개별 escaping과 공통 encoder가 겹치던 이중 인코딩을 수정했다. CSV exporter 테스트는 따옴표·쉼표·CR/LF를 해석하는 parser로 검사한다.
+- 정확한 알람 권한 거절은 예외 전파 대신 실패 결과를 반환한다. 동기화·DND 재예약·반복 예약 호출자는 `exact_alarm_unavailable`을 남기며 OS 예약 시각·표시 시각은 비운다. UI 호출은 안내를 표시한다. 부정확한 알람으로 대체하지 않는다.
+- 알림/채널 차단 상태에서 `notify()`가 예외 없이 반환해도 표시 성공으로 세지 않는다. 화면 호출도 실패하면 `delivery_failed`이며 즉시 재시도를 허용한다. 중복 억제의 10초는 `elapsedRealtime`으로 계산하여 날짜를 뒤로 돌려도 다음 알람을 막지 않는다. OS가 화면 요청을 실제로 표시했는지는 실기기 미검증이다.
+- 새 `PromTransactionAuditTest`는 중간 예외 rollback, 중복 제출, autosave/submit·rescue/submit 경합, 필수 문항·잠금·창·구제 차단, 중단 후 preop 차단, 등록 중복 경합/rollback, export/write 경합, invariant/rescue export, 삭제 rollback·보존 범위, 알람 실패 이벤트를 검증한다.
+- `RoomMigration17To18Test`는 저장소의 전체 `17.json`으로 DB를 만들고 production Room으로 열어 전체 18 schema 검증과 기존 응답·세션·알림·DND·PIN·기기 설정 보존을 확인한다. assessments-only SQL 테스트를 대체했다.
+- `NotificationSchedulerTest`와 `ReminderDeliveryTest`는 정확한 알람 SecurityException, 알림 차단/화면 실패, 실패 후 재시도·중복 구분, 벽시계 역행을 검증한다.
+- 최종 검증: `:app:testDebugUnitTest` **68 suites / 289 tests / 실패·오류·skip 0**, `:app:lintDebug`, `:app:assembleDebug`, `git diff --check` 통과. unit task는 실제 실행되었고 `UP-TO-DATE` 통과가 아니다. 기존 테스트가 다시 생성한 샘플 파일은 이번 변경에서 제외했다. connected 테스트·설치·실기기 점검은 하지 않았으며 마지막 확인 설치는 여전히 debug 1.84이다.
+
 ## Remaining
 
 코드에 아직 없는 것. 구현한 것처럼 적지 않는다.
 
 - [ ] 분석 보내기 manifest, 파일별 SHA-256, 바이트 길이, 공통 `export_id`를 파일 이름에 넣기
 - [ ] 보내기 파일을 모두 쓴 뒤에만 공개하고, 중간 실패 시 이번 묶음을 지우기
-- [ ] 재부팅 뒤 알람 재등록 실패를 기록하고 재시도하기
+- [ ] 재부팅 뒤 알람 재등록의 지속적 재시도와 권한 이외 실패 처리. 정확한 알람 권한 거절 기록은 위 후속 수정에 포함
 - [ ] 삭제 전 검증된 보내기(해시·건수·PC 복사 확인)가 없으면 전체 삭제를 막기
-- [ ] 최종 제출의 동시 호출, 중간 예외 rollback, 필수 문항 누락을 막는 전용 테스트
-- [ ] Room 17 전체 schema로 17→18을 검증. 지금 테스트는 assessments 표만 올린다
 - [ ] 등록번호 unique index. 기존 데이터 충돌 가능해서 마이그레이션하지 않음
 - [ ] 연구가 끝난 뒤에만: Room의 정기 방문·비정기 지원·기술 이벤트 표와 `is_preop_only` 칸을 정리. 연구가 진행되는 동안은 이미 설치된 태블릿 DB를 위해 남긴다.
 
