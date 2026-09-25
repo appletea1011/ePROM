@@ -8,6 +8,7 @@ import android.media.AudioManager
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.postopeprom.data.model.AppConstants
@@ -67,7 +68,9 @@ object ReminderDelivery {
         optionIndex: Int,
         firedAtEpochMs: Long
     ): AlarmPresentation {
-        if (!tryMarkShown(studyId, targetHour, firedAtEpochMs)) return AlarmPresentation.SkippedDuplicate
+        // 중복 억제는 날짜·시각 변경에 영향을 받지 않는 경과 시계로 계산합니다.
+        val markedMs = SystemClock.elapsedRealtime()
+        if (!tryMarkShown(studyId, targetHour, markedMs)) return AlarmPresentation.SkippedDuplicate
         ensureAlarmChannel(context)
         val alarmPi = ReminderAlarmIntents.alarmActivityPendingIntent(
             context, studyId, targetHour, optionIndex
@@ -88,9 +91,14 @@ object ReminderDelivery {
             .build()
         var notified = false
         try {
-            NotificationManagerCompat.from(context)
-                .notify(notificationId(studyId, targetHour, firedAtEpochMs), notification)
-            notified = true
+            val manager = NotificationManagerCompat.from(context)
+            val channelEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                    .getNotificationChannel(AssessmentReminderReceiver.CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+            if (manager.areNotificationsEnabled() && channelEnabled) {
+                manager.notify(notificationId(studyId, targetHour, firedAtEpochMs), notification)
+                notified = true
+            }
         } catch (_: SecurityException) {
         }
         var activityShown = false
@@ -102,7 +110,7 @@ object ReminderDelivery {
         } catch (_: Exception) {
         }
         if (!notified && !activityShown) {
-            unmarkShown(studyId, targetHour, firedAtEpochMs)
+            unmarkShown(studyId, targetHour, markedMs)
             return AlarmPresentation.Failed
         }
         return AlarmPresentation.Shown

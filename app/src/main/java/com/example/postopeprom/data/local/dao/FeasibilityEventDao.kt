@@ -46,4 +46,10 @@ interface FeasibilityEventDao {
 
     @Query("SELECT * FROM technical_events ORDER BY event_datetime_epoch_ms ASC")
     suspend fun listAllTechnical(): List<TechnicalEventEntity>
+
+    @Query("DELETE FROM technical_events WHERE study_id = :studyId")
+    suspend fun deleteTechnicalForStudy(studyId: String)
+
+    @Query("DELETE FROM technical_events")
+    suspend fun deleteAllTechnical()
 }

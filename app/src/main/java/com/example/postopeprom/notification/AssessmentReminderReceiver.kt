@@ -95,12 +95,13 @@ class AssessmentReminderReceiver : BroadcastReceiver() {
                     assessment.assessmentId, scheduledAt, firedAt,
                     NotificationJobEntity.STATUS_SUPPRESSED_BY_DND
                 )
-                NotificationScheduler(appContext).scheduleAssessmentReminderAt(
+                val scheduled = NotificationScheduler(appContext).scheduleAssessmentReminderAt(
                     studyId = studyId,
                     targetHour = targetHour,
                     optionIndex = optionIndex,
                     triggerAtEpochMs = decision.resumeAtEpochMs
                 )
+                if (!scheduled) repository.logExactAlarmUnavailable(assessment.assessmentId, decision.resumeAtEpochMs)
                 return
             }
             ReminderFireDecision.Show -> Unit
@@ -131,12 +132,13 @@ class AssessmentReminderReceiver : BroadcastReceiver() {
         val chainTrigger = (nextRepeat).let { t ->
             if (t <= firedAt) firedAt + AppConstants.REMINDER_INTERVAL_MINUTES * 60_000L else t
         }
-        NotificationScheduler(appContext).scheduleAssessmentReminderAt(
+        val scheduled = NotificationScheduler(appContext).scheduleAssessmentReminderAt(
             studyId = studyId,
             targetHour = targetHour,
             optionIndex = NotificationScheduler.REPEAT_CHAIN_OPTION_INDEX,
             triggerAtEpochMs = chainTrigger
         )
+        if (!scheduled) repository.logExactAlarmUnavailable(assessment.assessmentId, chainTrigger)
     }
 
     companion object {

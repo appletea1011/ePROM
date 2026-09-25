@@ -30,6 +30,16 @@ class CsvCellsTest {
         val csv = samples.joinToString("\n") { CsvCells.escape(it) }
         assertEquals(samples, CsvRfc4180.parseRecords(csv).map { it.single() })
     }
+
+    @Test fun event_csv_encodes_each_cell_only_once() {
+        val raw = "test, \"quoted\"\r\nnext"
+        val csv = AnalysisEventsExporter.provenanceCsv(
+            AnalysisProvenance(raw, "now", "Asia/Seoul", "test")
+        )
+        val rows = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))
+        assertEquals(raw, rows[1][0])
+        assertEquals(rows[0].size, rows[1].size)
+    }
 }
 
 internal object CsvRfc4180 {
