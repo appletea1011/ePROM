@@ -446,13 +446,15 @@ class ClinicalTenPatientExportSampleTest {
             adminContext = PatientExperienceAdminContext.Discontinuation,
             nowMs = withdrawnAt
         )
+        // Legacy ward exit answers must remain exportable after the procedure is removed.
+        db.patientDao().update(repository.getPatient(SID_DISCHARGE)!!.withExitUsability(
+            usability(2, 5, 5, 5, 4, 5, 5, 4, 5, 5)
+        ))
         assertTrue(
             repository.discontinueStudy(
                 studyId = SID_DISCHARGE,
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = withdrawnAt,
-                exitSurveyRefused = false,
-                usability = usability(2, 5, 5, 5, 4, 5, 5, 4, 5, 5),
                 dischargeEpochMs = withdrawnAt
             )
         )
@@ -478,13 +480,13 @@ class ClinicalTenPatientExportSampleTest {
             fillSec = 140, painRest = 6, painMove = 8, nausea = 4, vomitCount = 2,
             bowelPassed = false, dizzy = 3, sedate = 2, qor = null
         )
+        // Seed a historical refusal; current discontinuation no longer asks an exit survey.
+        db.patientDao().update(repository.getPatient(SID_EXIT_REFUSED)!!.copy(exitSurveyRefused = true))
         assertTrue(
             repository.discontinueStudy(
                 studyId = SID_EXIT_REFUSED,
                 reason = StudyDiscontinuationReason.PatientRequest,
                 withdrawnAtEpochMs = epoch(2026, 9, 1, 17, 0),
-                exitSurveyRefused = true,
-                usability = OutpatientUsabilityAnswers.complete()
             )
         )
         repository.updateStaffNote(SID_EXIT_REFUSED, "오심·통증으로 연구 중단 요청. 종료설문 거부.")

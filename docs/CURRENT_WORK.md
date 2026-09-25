@@ -27,7 +27,7 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - **export_version 12**: `patient_experience_completion_status`·`patient_experience_admin_context`를 ANALYSIS에서 뺌. `staff_note`를 `patient_experience_comment` 왼쪽 칸으로 추가. 기기에서 쓰지 않는 이벤트 CSV(`notification_events`/`dnd_history`/`follow_up`/`provenance`)를 열 사전·`file_map`에서 삭제. Room 칸은 그대로.
 - **export_version 13**: `dnd_initial_start/end_minute_of_day`와 30분 sessionized `dnd_change_count`를 patients에 추가. RESTRICTED_LINKAGE에 제출 외래 `visit_id` 행 추가. Primary와 all-scheduled 준수율을 문서에서 분리. `patient_experience_comment` 라벨을 환자 구두의견으로 명확히 함.
 - **활성화 전 확인**: 「활성화하고 이 환자에게 전달」 전에 알림 표시·정확한 알람이 없으면 활성화하지 않음. 전체 화면 알림·배터리 최적화 제외는 경고 후 계속 가능. 병원 표준시와 기기 시각을 연구진이 확인하고, 5분 미만 확인 전에는 활성화하지 않음. 설정에서 돌아오면 확인을 다시 받음. Room·export는 그대로.
-- 외래 QoR: 통증 조절 만족도(0–10)와 전반적 부담(0–10)을 **한 화면**. 총 10쪽. 연구 중단 종료설문의 부담 화면은 그대로 따로.
+- 외래 QoR: 통증 조절 만족도(0–10)와 전반적 부담(0–10)을 **한 화면**. 총 10쪽. 2026-09-25 결정에 따라 연구 중단 종료설문은 제거하고 외래 설문은 유지.
 - 연결된 환자 탭: 연구진 특이사항·환자경험 부가 기록의 작은 설명글 제거 (제목·입력칸은 유지).
 - 10케이스 샘플을 실제 경로(등록→수술전→온보딩→활성화→시점)로 다시 채움. `docs/sample_clinical_export/` 갱신.
 - 인수인계 파일: `AGENTS.md`, `.cursor/rules/project.mdc`, 이 파일, `DECISIONS.md`
@@ -49,6 +49,13 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - `RoomMigration17To18Test`는 저장소의 전체 `17.json`으로 DB를 만들고 production Room으로 열어 전체 18 schema 검증과 기존 응답·세션·알림·DND·PIN·기기 설정 보존을 확인한다. assessments-only SQL 테스트를 대체했다.
 - `NotificationSchedulerTest`와 `ReminderDeliveryTest`는 정확한 알람 SecurityException, 알림 차단/화면 실패, 실패 후 재시도·중복 구분, 벽시계 역행을 검증한다.
 - 최종 검증: `:app:testDebugUnitTest` **68 suites / 289 tests / 실패·오류·skip 0**, `:app:lintDebug`, `:app:assembleDebug`, `git diff --check` 통과. unit task는 실제 실행되었고 `UP-TO-DATE` 통과가 아니다. 기존 테스트가 다시 생성한 샘플 파일은 이번 변경에서 제외했다. connected 테스트·설치·실기기 점검은 하지 않았으며 마지막 확인 설치는 여전히 debug 1.84이다.
+
+## 2026-09-25 연구 중단 종료설문 제거
+
+- 사용자 결정에 따라 중단 직후 부담·사용성 문항, 종료설문 거부 단계, 환자경험 의견 입력과 해당 저장·완료 메타데이터 생성을 제거했다. 최종설문은 외래에서 시행하며 외래 화면·검증·저장은 그대로다.
+- 흐름은 `중단 사유/퇴원 시각 → (퇴원일 미제출 QoR-15K가 있으면 구제 수집 또는 미수집 선택) → 중단 확인`이다. 당일 QoR를 이미 제출했거나 구제 대상이 없으면 바로 확인한다. 구제 수집과 중단의 transaction 및 구제 저장 거절 시 중단하지 않는 동작을 유지했다.
+- 과거 병동 종료설문 답·거부·의견을 삭제하거나 덮지 않는다. Room/export 구조를 유지하고 분석 가이드에 과거 필드 해석과 신규 미수집을 구분해 적었다.
+- 검증: `:app:testDebugUnitTest` **69 suites / 294 tests / 실패·오류·skip 0**, `:app:lintDebug`, `:app:assembleDebug`, `:app:compileDebugAndroidTestKotlin`, `git diff --check` 통과. UI 4경로(일반 중단, QoR 대상 없음, 미수집, 15문항 수집 후 확인)와 종료설문 신규 기록 없음·기존 답 보존을 검사했다. instrumentation은 소스 컴파일만 했고 connected 실행·기기 설치는 하지 않았다.
 
 ## Remaining
 

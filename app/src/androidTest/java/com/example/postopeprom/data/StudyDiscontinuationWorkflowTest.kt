@@ -66,8 +66,6 @@ class StudyDiscontinuationWorkflowTest {
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
             withdrawnAtEpochMs = withdrawnAt,
-            exitSurveyRefused = false,
-            usability = OutpatientUsabilityAnswers.complete(burden = 1, likert = 5),
             dischargeEpochMs = dischargedAt
         )
         assertTrue(ok)
@@ -77,8 +75,8 @@ class StudyDiscontinuationWorkflowTest {
         assertEquals(withdrawnAt, patient.withdrawnAtEpochMs)
         assertEquals(dischargedAt, patient.dischargeDatetimeEpochMs)
         assertFalse(patient.exitSurveyRefused)
-        assertEquals(1, patient.usabilityGlobalBurden0to10)
-        assertEquals(5, patient.usabilityFutureUse5)
+        assertNull(patient.usabilityGlobalBurden0to10)
+        assertNull(patient.usabilityFutureUse5)
         assertNull(repository.getLockedStudyId())
         assertTrue(repository.listRelinkCandidates(null).none { it.studyId == studyId })
 
@@ -107,7 +105,7 @@ class StudyDiscontinuationWorkflowTest {
     }
 
     @Test
-    fun refused_exit_survey_does_not_store_usability_and_uses_other_missing_reason() = runBlocking {
+    fun patient_request_does_not_collect_exit_survey_and_uses_other_missing_reason() = runBlocking {
         val studyId = "Maxigesic-031"
         enroll(studyId, "31313131")
         submitPreop(studyId, atMs = 2_000L)
@@ -118,12 +116,10 @@ class StudyDiscontinuationWorkflowTest {
             studyId = studyId,
             reason = StudyDiscontinuationReason.PatientRequest,
             withdrawnAtEpochMs = end + 10_000L,
-            exitSurveyRefused = true,
-            usability = OutpatientUsabilityAnswers.complete()
         )
         assertTrue(ok)
         val patient = repository.getPatient(studyId)!!
-        assertTrue(patient.exitSurveyRefused)
+        assertFalse(patient.exitSurveyRefused)
         assertNull(patient.usabilityGlobalBurden0to10)
         assertNull(patient.usabilityLearnApp5)
         val firstPostop = AppConstants.TARGET_HOURS.first()

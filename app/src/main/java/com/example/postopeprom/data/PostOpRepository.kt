@@ -1337,10 +1337,7 @@ class PostOpRepository(private val db: AppDatabase) {
         studyId: String,
         reason: StudyDiscontinuationReason,
         withdrawnAtEpochMs: Long,
-        exitSurveyRefused: Boolean,
-        usability: OutpatientUsabilityAnswers,
         dischargeEpochMs: Long?,
-        patientExperienceComment: String?,
         rescueTargetHour: Int?,
         rescueScores: List<Int>?
     ): StudyDiscontinuationOutcome {
@@ -1364,26 +1361,10 @@ class PostOpRepository(private val db: AppDatabase) {
                         )
                     }
                 }
-                if (!patientExperienceComment.isNullOrBlank()) {
-                    recordPatientExperience(
-                        studyId = studyId,
-                        comment = patientExperienceComment,
-                        completionStatus = if (exitSurveyRefused) {
-                            PatientExperienceCompletionStatus.NotCompleted
-                        } else {
-                            PatientExperienceCompletionStatus.Completed
-                        },
-                        noncompletionReason = if (exitSurveyRefused) "exit_survey_refused" else null,
-                        adminContext = PatientExperienceAdminContext.Discontinuation,
-                        nowMs = withdrawnAtEpochMs
-                    )
-                }
                 if (!discontinueStudy(
                         studyId = studyId,
                         reason = reason,
                         withdrawnAtEpochMs = withdrawnAtEpochMs,
-                        exitSurveyRefused = exitSurveyRefused,
-                        usability = usability,
                         dischargeEpochMs = dischargeEpochMs
                     )
                 ) {
@@ -1430,31 +1411,27 @@ class PostOpRepository(private val db: AppDatabase) {
     }
 
     /**
-     * 연구 중단: 사유·시각·중단 설문을 남기고, 미제출 수술 후 시점에 이유를 채운 뒤
-     * 이 기기의 활성 연결을 해제합니다. 알람 취소는 호출 측에서 먼저 합니다.
+     * 연구 중단: 사유·시각을 남기고, 미제출 수술 후 시점에 이유를 채운 뒤
+     * 이 기기의 활성 연결을 해제합니다. 과거 종료설문 답은 보존합니다. 알람 취소는 commit 후 호출 측에서 합니다.
      */
     suspend fun discontinueStudy(
         studyId: String,
         reason: StudyDiscontinuationReason,
         withdrawnAtEpochMs: Long,
-        exitSurveyRefused: Boolean,
-        usability: OutpatientUsabilityAnswers,
         dischargeEpochMs: Long? = null
     ): Boolean {
         val sid = studyId.trim()
         val patient = db.patientDao().getByStudyId(sid) ?: return false
-        val storedUsability = if (exitSurveyRefused) OutpatientUsabilityAnswers.EMPTY else usability
         val dischargeToStore = if (reason == StudyDiscontinuationReason.Discharge) {
             dischargeEpochMs?.takeIf { it > 0L } ?: patient.dischargeDatetimeEpochMs
         } else {
             patient.dischargeDatetimeEpochMs
         }
         db.patientDao().upsert(
-            patient.withExitUsability(storedUsability).copy(
+            patient.copy(
                 isWithdrawn = true,
                 withdrawalReasonCode = reason.code,
                 withdrawnAtEpochMs = withdrawnAtEpochMs,
-                exitSurveyRefused = exitSurveyRefused,
                 dischargeDatetimeEpochMs = dischargeToStore
             )
         )
@@ -1472,18 +1449,6 @@ class PostOpRepository(private val db: AppDatabase) {
             resolved = true,
             affectedAssessmentId = null,
             freeText = null
-        )
-        recordPatientExperience(
-            studyId = sid,
-            comment = patient.patientExperienceComment,
-            completionStatus = if (exitSurveyRefused) {
-                PatientExperienceCompletionStatus.NotCompleted
-            } else {
-                PatientExperienceCompletionStatus.Completed
-            },
-            noncompletionReason = if (exitSurveyRefused) "exit_survey_refused" else null,
-            adminContext = PatientExperienceAdminContext.Discontinuation,
-            nowMs = withdrawnAtEpochMs
         )
         val remainingReason = reason.remainingMissingReason.code
         db.assessmentDao().listAssessmentsForStudy(sid).forEach { assessment ->

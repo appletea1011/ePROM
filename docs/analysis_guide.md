@@ -122,6 +122,10 @@ Primary 제외의 source는 exported `full_window_dnd_no_alert`만이다 (창 **
 
 `posted/shown` ≠ 환자 acknowledgement.
 
+## 과거 병동 종료설문
+
+2026-09-25부터 연구 중단 때 부담·사용성 등 최종설문은 시행하지 않고 외래에서 수집한다. 외래 만족도·부담·사용성 문항과 퇴원일 미제출 QoR-15K 구제 수집은 유지한다. 과거 자료를 보존하기 위해 병동 `exit_survey_refused`, `usability_*`와 JSON `discontinuation.exit_usability`의 구조는 남겨 둔다. 신규 중단은 해당 답과 시행 메타데이터를 만들지 않는다. 따라서 `exit_survey_refused=0`을 설문 시행 또는 완료로 해석하지 않는다. `sample_clinical_export`의 병동 종료설문 완료/거부 사례는 이전 절차로 수집된 자료의 호환 예시다.
+
 ## 작성 시간
 
 `opened_at`, `first_response_at`, `submitted_at`, `active_fill_sec`

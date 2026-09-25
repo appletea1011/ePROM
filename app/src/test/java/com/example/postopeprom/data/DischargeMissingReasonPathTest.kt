@@ -77,8 +77,6 @@ class DischargeMissingReasonPathTest {
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
             withdrawnAtEpochMs = dischargeAt,
-            exitSurveyRefused = true,
-            usability = OutpatientUsabilityAnswers.EMPTY,
             dischargeEpochMs = dischargeAt
         )
         assertTrue(ok)
@@ -140,10 +138,7 @@ class DischargeMissingReasonPathTest {
                 studyId = studyId,
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = dischargeAt,
-                exitSurveyRefused = true,
-                usability = OutpatientUsabilityAnswers.EMPTY,
                 dischargeEpochMs = dischargeAt,
-                patientExperienceComment = null,
                 rescueTargetHour = 24,
                 rescueScores = List(15) { 10 }
             ) is StudyDiscontinuationOutcome.Completed
@@ -174,10 +169,7 @@ class DischargeMissingReasonPathTest {
                 studyId = studyId,
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = dischargeAt,
-                exitSurveyRefused = true,
-                usability = OutpatientUsabilityAnswers.EMPTY,
                 dischargeEpochMs = dischargeAt,
-                patientExperienceComment = null,
                 rescueTargetHour = 24,
                 rescueScores = List(15) { 10 }
             ) is StudyDiscontinuationOutcome.Completed
@@ -223,10 +215,7 @@ class DischargeMissingReasonPathTest {
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
             withdrawnAtEpochMs = dischargeAt,
-            exitSurveyRefused = true,
-            usability = OutpatientUsabilityAnswers.EMPTY,
             dischargeEpochMs = dischargeAt,
-            patientExperienceComment = null,
             rescueTargetHour = 24,
             rescueScores = List(15) { 8 }
         )
@@ -263,6 +252,47 @@ class DischargeMissingReasonPathTest {
             repository.saveDischargeQorRescue(studyId, 24, List(15) { 8 }, dischargeAt, dischargeAt)
         )
         assertEquals(false, db.assessmentDao().getByStudyAndHour(studyId, 24)!!.preDischargeQorRescue)
+    }
+
+    @Test
+    fun discontinuation_without_exit_survey_does_not_record_refusal_or_completion() = runBlocking {
+        val sid = "Welpass-920"
+        val t0 = at(2026, 9, 1, 10, 0)
+        activateForRescue(sid, "99999999", t0)
+        val outcome = repository.confirmStudyDiscontinuation(
+            studyId = sid, reason = StudyDiscontinuationReason.PatientRequest,
+            withdrawnAtEpochMs = t0 + 1000, dischargeEpochMs = null,
+            rescueTargetHour = null, rescueScores = null
+        )
+        assertEquals(StudyDiscontinuationOutcome.Completed, outcome)
+        val patient = repository.getPatient(sid)!!
+        assertEquals(false, patient.exitSurveyRefused)
+        assertNull(patient.usabilityGlobalBurden0to10)
+        assertNull(patient.usabilityFutureUse5)
+        assertNull(patient.patientExperienceCompletionStatus)
+        assertNull(patient.patientExperienceAdministeredAtEpochMs)
+        assertTrue(patient.isWithdrawn)
+    }
+
+    @Test
+    fun discontinuation_preserves_previously_collected_legacy_exit_answers() = runBlocking {
+        val sid = "Welpass-921"
+        val t0 = at(2026, 9, 1, 10, 0)
+        activateForRescue(sid, "99999999", t0)
+        val old = repository.getPatient(sid)!!.withExitUsability(
+            OutpatientUsabilityAnswers.complete(burden = 4, likert = 3)
+        ).copy(patientExperienceComment = "기존 의견")
+        db.patientDao().update(old)
+        repository.confirmStudyDiscontinuation(
+            studyId = sid, reason = StudyDiscontinuationReason.PatientRequest,
+            withdrawnAtEpochMs = t0 + 1000, dischargeEpochMs = null,
+            rescueTargetHour = null, rescueScores = null
+        )
+        val saved = repository.getPatient(sid)!!
+        assertEquals(old.exitUsabilityAnswers(), saved.exitUsabilityAnswers())
+        assertEquals(old.exitSurveyRefused, saved.exitSurveyRefused)
+        assertEquals(old.patientExperienceComment, saved.patientExperienceComment)
+        assertEquals(old.patientExperienceCompletionStatus, saved.patientExperienceCompletionStatus)
     }
 
     private suspend fun activateForRescue(studyId: String, registration: String, surgeryEnd: Long) {

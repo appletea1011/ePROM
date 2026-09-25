@@ -114,8 +114,6 @@ class StaffEnrollmentLifecycleTest {
                 studyId = "Welpass-004",
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = 3_500_000L,
-                exitSurveyRefused = true,
-                usability = OutpatientUsabilityAnswers.EMPTY,
                 dischargeEpochMs = dischargedAt
             )
         )
@@ -136,8 +134,6 @@ class StaffEnrollmentLifecycleTest {
                 studyId = "Maxigesic-001",
                 reason = StudyDiscontinuationReason.PatientRequest,
                 withdrawnAtEpochMs = 4_000_000L,
-                exitSurveyRefused = true,
-                usability = OutpatientUsabilityAnswers.EMPTY,
                 dischargeEpochMs = 9_999_999L
             )
         )

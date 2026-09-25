@@ -37,7 +37,6 @@ import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.KoreanRelativeDateTime
 import com.example.postopeprom.domain.ReminderSlotOptions
 import com.example.postopeprom.domain.SurgeryEndDateTime
-import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
 import com.example.postopeprom.domain.OutpatientVisitRules
 import com.example.postopeprom.domain.SexCode
@@ -444,9 +443,6 @@ class MainViewModel(
 
     fun discontinueLockedStudy(
         reason: StudyDiscontinuationReason,
-        exitSurveyRefused: Boolean,
-        usability: OutpatientUsabilityAnswers,
-        patientExperienceComment: String? = null,
         dischargeEpochMs: Long? = null,
         rescueTargetHour: Int? = null,
         rescueScores: List<Int>? = null,
@@ -462,10 +458,6 @@ class MainViewModel(
                 _uiState.value = _uiState.value.copy(message = "연결된 환자가 없습니다. 먼저 환자를 연결하세요.")
                 return@launch
             }
-            if (!exitSurveyRefused && !OutpatientUsability.isComplete(usability)) {
-                _uiState.value = _uiState.value.copy(message = "중단 설문의 모든 문항을 고르거나, 환자가 거부하면 거부 버튼으로 넘어가세요.")
-                return@launch
-            }
             if (reason == StudyDiscontinuationReason.Discharge &&
                 (dischargeEpochMs == null || dischargeEpochMs <= 0L)
             ) {
@@ -478,10 +470,7 @@ class MainViewModel(
                     studyId = sid,
                     reason = reason,
                     withdrawnAtEpochMs = now,
-                    exitSurveyRefused = exitSurveyRefused,
-                    usability = usability,
                     dischargeEpochMs = dischargeEpochMs,
-                    patientExperienceComment = patientExperienceComment,
                     rescueTargetHour = rescueTargetHour,
                     rescueScores = rescueScores
                 )
