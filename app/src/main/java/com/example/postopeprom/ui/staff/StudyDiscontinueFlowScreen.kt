@@ -1,9 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.example.postopeprom.ui.staff
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -11,14 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,11 +23,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.postopeprom.domain.StudyDiscontinuationReason
-import com.example.postopeprom.domain.SurgeryEndDateTime
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.UiState
-import com.example.postopeprom.ui.UtcDatePickerMillis
-import com.example.postopeprom.ui.admin.SurgeryEndTenMinuteTimePicker
 import com.example.postopeprom.ui.components.DeclineThisSurveyOutlineButton
 import com.example.postopeprom.ui.components.EmphasizedSubmitButton
 import com.example.postopeprom.ui.components.HospitalElevatedCard
@@ -52,7 +41,6 @@ private enum class DiscontinueStep {
     Confirm
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudyDiscontinueFlowScreen(
     vm: MainViewModel,
@@ -64,10 +52,9 @@ fun StudyDiscontinueFlowScreen(
         onBackToHub = onBackToHub,
         onRefresh = vm::refreshAdminPatientSummary,
         prepareRescue = vm::prepareDischargeQorRescue,
-        onConfirm = { reason, dischargeAt, rescueHour, scores ->
+        onConfirm = { reason, rescueHour, scores ->
             vm.discontinueLockedStudy(
                 reason = reason,
-                dischargeEpochMs = dischargeAt,
                 rescueTargetHour = rescueHour,
                 rescueScores = scores,
                 onDone = onBackToHub
@@ -76,20 +63,16 @@ fun StudyDiscontinueFlowScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StudyDiscontinueFlowContent(
     uiState: UiState,
     onBackToHub: () -> Unit,
     onRefresh: () -> Unit,
-    prepareRescue: (Long, (Int?) -> Unit) -> Unit,
-    onConfirm: (StudyDiscontinuationReason, Long?, Int?, List<Int>?) -> Unit
+    prepareRescue: ((Int?) -> Unit) -> Unit,
+    onConfirm: (StudyDiscontinuationReason, Int?, List<Int>?) -> Unit
 ) {
     var step by remember { mutableStateOf(DiscontinueStep.Reason) }
     var reason by remember { mutableStateOf<StudyDiscontinuationReason?>(null) }
-    var dischargeDate by remember { mutableStateOf(SurgeryEndDateTime.todayIso()) }
-    var dischargeTime by remember { mutableStateOf(SurgeryEndDateTime.nowDefaultHhmm()) }
-    var showDischargeDatePicker by remember { mutableStateOf(false) }
     var rescueHour by remember { mutableStateOf<Int?>(null) }
     var rescueScores by remember { mutableStateOf(List<Int?>(15) { null }) }
     var rescuePage by remember { mutableIntStateOf(0) }
@@ -101,7 +84,6 @@ internal fun StudyDiscontinueFlowContent(
     val focusManager = LocalFocusManager.current
     val stepScroll = rememberScrollState()
 
-    val dischargeEpochMs = SurgeryEndDateTime.parseEpochMillis(dischargeDate, dischargeTime)
 
     LaunchedEffect(Unit) {
         onRefresh()
@@ -138,22 +120,14 @@ internal fun StudyDiscontinueFlowContent(
                         registration = registration,
                         reason = reason,
                         onReason = { reason = it },
-                        dischargeDate = dischargeDate,
-                        dischargeTime = dischargeTime,
-                        onDischargeDateClick = { showDischargeDatePicker = true },
-                        onDischargeTimeChange = { dischargeTime = it },
                         onNext = {
                             if (reason == null) {
                                 return@ReasonStep
                             }
-                            if (reason == StudyDiscontinuationReason.Discharge && dischargeEpochMs == null) {
-                                return@ReasonStep
-                            }
                             focusManager.clearFocus(force = true)
-                            val epoch = dischargeEpochMs
                             pendingRescue = null
-                            if (reason == StudyDiscontinuationReason.Discharge && epoch != null) {
-                                prepareRescue(epoch) { hour ->
+                            if (reason == StudyDiscontinuationReason.Discharge) {
+                                prepareRescue { hour ->
                                     rescueHour = hour
                                     rescueScores = List(15) { null }
                                     rescuePage = 0
@@ -197,11 +171,6 @@ internal fun StudyDiscontinueFlowContent(
                     studyId = lockedId,
                     registration = registration,
                     reason = reason,
-                    dischargeEpochMs = if (reason == StudyDiscontinuationReason.Discharge) {
-                        dischargeEpochMs
-                    } else {
-                        null
-                    },
                     onBack = {
                         focusManager.clearFocus(force = true)
                         step = if (rescueHour != null) DiscontinueStep.Rescue else DiscontinueStep.Reason
@@ -210,11 +179,6 @@ internal fun StudyDiscontinueFlowContent(
                         val selected = reason ?: return@ConfirmStep
                         onConfirm(
                             selected,
-                            if (selected == StudyDiscontinuationReason.Discharge) {
-                                dischargeEpochMs
-                            } else {
-                                null
-                            },
                             pendingRescue?.first,
                             pendingRescue?.second
                         )
@@ -225,32 +189,6 @@ internal fun StudyDiscontinueFlowContent(
         }
     }
 
-    if (showDischargeDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = UtcDatePickerMillis.fromIsoDate(dischargeDate),
-            yearRange = UtcDatePickerMillis.YEAR_RANGE
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDischargeDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            UtcDatePickerMillis.toIsoDate(millis)?.let { iso ->
-                                dischargeDate = iso
-                            }
-                        }
-                        showDischargeDatePicker = false
-                    }
-                ) { Text("선택") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDischargeDatePicker = false }) { Text("취소") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
 }
 
 @Composable
@@ -333,14 +271,8 @@ private fun ReasonStep(
     registration: String,
     reason: StudyDiscontinuationReason?,
     onReason: (StudyDiscontinuationReason) -> Unit,
-    dischargeDate: String,
-    dischargeTime: String,
-    onDischargeDateClick: () -> Unit,
-    onDischargeTimeChange: (String) -> Unit,
     onNext: () -> Unit
 ) {
-    val dischargeReady = reason != StudyDiscontinuationReason.Discharge ||
-        SurgeryEndDateTime.parseEpochMillis(dischargeDate, dischargeTime) != null
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -363,36 +295,13 @@ private fun ReasonStep(
             )
         }
         if (reason == StudyDiscontinuationReason.Discharge) {
-            Text("퇴원 시각", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                "퇴원에 의한 중단이면 퇴원 날짜와 시각을 남깁니다. 이미 제출한 설문은 지우지 않습니다.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Box {
-                OutlinedTextField(
-                    value = dischargeDate,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("퇴원 날짜") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clickable(onClick = onDischargeDateClick)
-                )
-            }
-            SurgeryEndTenMinuteTimePicker(
-                timeHhMm = dischargeTime,
-                onTimeChange = onDischargeTimeChange
-            )
+            Text("마지막 확인 버튼을 누른 시각이 퇴원 사유 중단의 종료 시각으로 기록됩니다.",
+                style = MaterialTheme.typography.bodyMedium)
         }
         PrimaryBlueButton(
             text = "다음",
             onClick = onNext,
-            enabled = reason != null && dischargeReady,
+            enabled = reason != null,
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -403,7 +312,6 @@ private fun ConfirmStep(
     studyId: String,
     registration: String,
     reason: StudyDiscontinuationReason?,
-    dischargeEpochMs: Long?,
     onBack: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -419,14 +327,6 @@ private fun ConfirmStep(
                     "사유  ${reason?.labelKo.orEmpty()}",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                if (reason == StudyDiscontinuationReason.Discharge && dischargeEpochMs != null) {
-                    Text(
-                        "퇴원 시각  ${SurgeryEndDateTime.epochMillisToLocalDateString(dischargeEpochMs)} ${
-                            SurgeryEndDateTime.epochMillisToLocalHhmm(dischargeEpochMs)
-                        }",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
                 Text(
                     "확인을 누르면 알람이 취소되고 연결이 해제되며, 해제 시각이 기록됩니다. 같은 환자에게 다시 연결할 수 없습니다.",
                     style = MaterialTheme.typography.bodyLarge,

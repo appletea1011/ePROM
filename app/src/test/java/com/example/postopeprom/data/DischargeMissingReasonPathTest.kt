@@ -77,7 +77,6 @@ class DischargeMissingReasonPathTest {
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
             withdrawnAtEpochMs = dischargeAt,
-            dischargeEpochMs = dischargeAt
         )
         assertTrue(ok)
 
@@ -124,6 +123,9 @@ class DischargeMissingReasonPathTest {
             repository.activatePostoperative(studyId, surgeryEnd, at(2026, 9, 1, 10, 10))
         )
         assertEquals(24, repository.findDischargeQorRescueHour(studyId, dischargeAt))
+        // Historical actual-discharge data must not choose the rescue day or be overwritten.
+        val legacyActualDischarge = dischargeAt + 86_400_000L
+        repository.recordDischargeDatetime(studyId, legacyActualDischarge)
         val qor = db.assessmentDao().getByStudyAndHour(studyId, 24)!!
         db.promResponseDao().upsert(
             PromResponseEntity(
@@ -138,7 +140,6 @@ class DischargeMissingReasonPathTest {
                 studyId = studyId,
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = dischargeAt,
-                dischargeEpochMs = dischargeAt,
                 rescueTargetHour = 24,
                 rescueScores = List(15) { 10 }
             ) is StudyDiscontinuationOutcome.Completed
@@ -147,6 +148,8 @@ class DischargeMissingReasonPathTest {
         assertTrue(saved.preDischargeQorRescue)
         assertEquals(false, saved.patientFinalized)
         assertEquals(dischargeAt, saved.qorRescueSubmittedAtEpochMs)
+        assertEquals(dischargeAt, repository.getPatient(studyId)!!.withdrawnAtEpochMs)
+        assertEquals(legacyActualDischarge, repository.getPatient(studyId)!!.dischargeDatetimeEpochMs)
 
         val row = repository.buildExportRows("1.85").single {
             it.patient.studyId == studyId && it.assessment.targetHour == 24
@@ -169,7 +172,6 @@ class DischargeMissingReasonPathTest {
                 studyId = studyId,
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = dischargeAt,
-                dischargeEpochMs = dischargeAt,
                 rescueTargetHour = 24,
                 rescueScores = List(15) { 10 }
             ) is StudyDiscontinuationOutcome.Completed
@@ -215,7 +217,6 @@ class DischargeMissingReasonPathTest {
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
             withdrawnAtEpochMs = dischargeAt,
-            dischargeEpochMs = dischargeAt,
             rescueTargetHour = 24,
             rescueScores = List(15) { 8 }
         )
@@ -230,6 +231,11 @@ class DischargeMissingReasonPathTest {
         val surgeryEnd = at(2026, 9, 1, 10, 0)
         activateForRescue(studyId, "90000011", surgeryEnd)
         val otherDay = at(2026, 9, 3, 15, 0)
+        val rejected = repository.confirmStudyDiscontinuation(
+            studyId, StudyDiscontinuationReason.Discharge, otherDay, 24, List(15) { 8 }
+        )
+        assertTrue(rejected is StudyDiscontinuationOutcome.RescueNotSaved)
+        assertEquals(false, repository.getPatient(studyId)!!.isWithdrawn)
         assertEquals(
             false,
             repository.saveDischargeQorRescue(studyId, 24, List(15) { 8 }, otherDay, otherDay)
@@ -261,7 +267,7 @@ class DischargeMissingReasonPathTest {
         activateForRescue(sid, "99999999", t0)
         val outcome = repository.confirmStudyDiscontinuation(
             studyId = sid, reason = StudyDiscontinuationReason.PatientRequest,
-            withdrawnAtEpochMs = t0 + 1000, dischargeEpochMs = null,
+            withdrawnAtEpochMs = t0 + 1000,
             rescueTargetHour = null, rescueScores = null
         )
         assertEquals(StudyDiscontinuationOutcome.Completed, outcome)
@@ -285,7 +291,7 @@ class DischargeMissingReasonPathTest {
         db.patientDao().update(old)
         repository.confirmStudyDiscontinuation(
             studyId = sid, reason = StudyDiscontinuationReason.PatientRequest,
-            withdrawnAtEpochMs = t0 + 1000, dischargeEpochMs = null,
+            withdrawnAtEpochMs = t0 + 1000,
             rescueTargetHour = null, rescueScores = null
         )
         val saved = repository.getPatient(sid)!!

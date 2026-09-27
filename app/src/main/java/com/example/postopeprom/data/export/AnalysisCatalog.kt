@@ -116,6 +116,8 @@ object AnalysisCatalog {
 
     val interpretationGuideSnippets: List<String> = buildList {
         add("export_version ${ExportSchema.VERSION}")
+        add("withdrawn_at")
+        add("discharge_datetime")
         files.forEach { add(it.csvName) }
         add("visit_id")
         add("study_id")

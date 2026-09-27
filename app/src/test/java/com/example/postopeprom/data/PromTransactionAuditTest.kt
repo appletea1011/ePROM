@@ -124,7 +124,7 @@ class PromTransactionAuditTest {
     @Test fun withdrawn_preop_cannot_be_finalized_after_session_is_cleared() = runBlocking {
         val draft = seed(0)
         assertEquals(StudyDiscontinuationOutcome.Completed, repo.confirmStudyDiscontinuation(
-            sid, StudyDiscontinuationReason.PatientRequest, now, null, null, null
+            sid, StudyDiscontinuationReason.PatientRequest, now, null, null
         ))
         assertFalse(repo.commitFinalProm(draft.assessmentId, now, null))
     }
@@ -179,7 +179,7 @@ class PromTransactionAuditTest {
         val rescue = async(Dispatchers.Default) {
             start.await()
             repo.confirmStudyDiscontinuation(sid, StudyDiscontinuationReason.Discharge,
-                now, now, 24, List(15) { 5 })
+                now, 24, List(15) { 5 })
         }
         start.complete(Unit)
         val finalWon = final.await()

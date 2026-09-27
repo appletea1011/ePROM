@@ -32,8 +32,8 @@ class StudyDiscontinueFlowTest {
                 StudyDiscontinueFlowContent(
                     uiState = UiState(lockedStudyId = "ePROM-001"),
                     onBackToHub = {}, onRefresh = {},
-                    prepareRescue = { _, reply -> reply(rescueHour) },
-                    onConfirm = { reason, _, hour, scores ->
+                    prepareRescue = { reply -> reply(rescueHour) },
+                    onConfirm = { reason, hour, scores ->
                         confirmed = reason
                         savedRescueHour = hour
                         savedScores = scores
@@ -58,6 +58,8 @@ class StudyDiscontinueFlowTest {
     @Test fun discharge_keeps_optional_uncollected_qor_before_confirmation() {
         show(24)
         compose.onNodeWithText("퇴원에 의한 중단").performScrollTo().performClick()
+        compose.onNodeWithText("퇴원 날짜").assertDoesNotExist()
+        compose.onNodeWithText("퇴원 시각").assertDoesNotExist()
         compose.onNodeWithText("다음").performScrollTo().performClick()
         compose.onNodeWithText("퇴원 전 QoR-15K (24시간)").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("거부하거나 응답할 수 없음 · 미수집").performScrollTo().performClick()
@@ -70,6 +72,8 @@ class StudyDiscontinueFlowTest {
     @Test fun discharge_without_missing_qor_goes_straight_to_confirmation() {
         show(null)
         compose.onNodeWithText("퇴원에 의한 중단").performScrollTo().performClick()
+        compose.onNodeWithText("퇴원 날짜").assertDoesNotExist()
+        compose.onNodeWithText("퇴원 시각").assertDoesNotExist()
         compose.onNodeWithText("다음").performScrollTo().performClick()
         compose.onNodeWithText("해제 확인").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("거부하거나 응답할 수 없음 · 미수집").assertDoesNotExist()
@@ -78,6 +82,8 @@ class StudyDiscontinueFlowTest {
     @Test fun completed_rescue_reaches_confirmation_with_all_fifteen_answers() {
         show(24)
         compose.onNodeWithText("퇴원에 의한 중단").performScrollTo().performClick()
+        compose.onNodeWithText("퇴원 날짜").assertDoesNotExist()
+        compose.onNodeWithText("퇴원 시각").assertDoesNotExist()
         compose.onNodeWithText("다음").performScrollTo().performClick()
         repeat(PatientSurveyPaging.qorPageCount()) { page ->
             val sliders = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))

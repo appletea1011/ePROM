@@ -66,7 +66,6 @@ class StudyDiscontinuationWorkflowTest {
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
             withdrawnAtEpochMs = withdrawnAt,
-            dischargeEpochMs = dischargedAt
         )
         assertTrue(ok)
         val patient = repository.getPatient(studyId)!!

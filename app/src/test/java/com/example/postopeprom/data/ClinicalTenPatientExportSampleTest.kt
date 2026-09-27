@@ -213,7 +213,7 @@ class ClinicalTenPatientExportSampleTest {
         assertFalse(bundle.assessments.contains("window_closed"))
         assertFalse(bundle.assessments.contains("qor15_part2_stored_as"))
         assertFalse(bundle.assessments.contains("submitted_before_alarm"))
-        assertTrue(json.contains("\"export_version\": 15"))
+        assertTrue(json.contains("\"export_version\": 16"))
         assertFalse(json.contains("\"routine_visits\""))
         assertFalse(json.contains("\"unscheduled_support\""))
         assertFalse(json.contains("\"technical_events\""))
@@ -447,6 +447,7 @@ class ClinicalTenPatientExportSampleTest {
             nowMs = withdrawnAt
         )
         // Legacy ward exit answers must remain exportable after the procedure is removed.
+        repository.recordDischargeDatetime(SID_DISCHARGE, withdrawnAt)
         db.patientDao().update(repository.getPatient(SID_DISCHARGE)!!.withExitUsability(
             usability(2, 5, 5, 5, 4, 5, 5, 4, 5, 5)
         ))
@@ -455,7 +456,6 @@ class ClinicalTenPatientExportSampleTest {
                 studyId = SID_DISCHARGE,
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = withdrawnAt,
-                dischargeEpochMs = withdrawnAt
             )
         )
     }

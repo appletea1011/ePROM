@@ -99,7 +99,7 @@ class ActivationPreflightTest {
     fun passed_preflight_is_the_only_extra_gate_before_existing_activation() {
         val gate = confirmedGate()
         assertTrue(gate.canActivate(ActivationReadiness.allGranted))
-        assertEquals(15, ExportSchema.VERSION)
+        assertEquals(16, ExportSchema.VERSION)
         val database = repoFile(
             "app/src/main/java/com/example/postopeprom/data/local/AppDatabase.kt"
         ).readText(Charsets.UTF_8)

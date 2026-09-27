@@ -1,4 +1,4 @@
-file,column,applies,type,description_ko
+﻿file,column,applies,type,description_ko
 patients,study_id,병동,문자열,"연구 ID. 예: Welpass-001."
 patients,group_name,병동,문자열,"연구명(Welpass, Maxigesic, ePROM 등)."
 patients,surgery_end_at,병동,시각,"수술 종료(T0). 수술전 대기 행은 빈 칸."
@@ -8,14 +8,14 @@ patients,activation_failure_reason,병동,코드,"icu_admission | immediate_post
 patients,activation_failure_other_text,병동,문자열,"other일 때만 선택 입력."
 patients,digital_self_efficacy_1to5,병동,1–5,"새로운 스마트폰 또는 태블릿 앱을 처음 사용할 때 다른 사람의 도움 없이 사용할 수 있다고 생각한다."
 patients,onboarding_assistance_level,병동,0–4,"연구자 온보딩 도움 수준. 4는 활성화 차단."
-patients,discharge_datetime,병동,시각,"실제 퇴원 시각. ePROM 중단 실패가 아님."
+patients,discharge_datetime,병동,시각,"과거 실제 퇴원 시각(보존용). 신규 수집하지 않으며 v16 종료 기준은 discharge 사유의 withdrawn_at."
 patients,dnd_initial_enabled,병동,0/1,"최초 DND 설정. 기존 불완전 이력은 빈 칸."
 patients,dnd_initial_start_minute_of_day,병동,정수,"최초 DND 시작(하루 분, 0–1439). 예: 1380=23:00."
 patients,dnd_initial_end_minute_of_day,병동,정수,"최초 DND 끝(하루 분, 0–1439). 예: 420=07:00."
 patients,dnd_change_count,병동,정수,"최초 설정 이후 실제 값 변경을 30분 rolling gap으로 묶은 episode 수. 같은 값 재저장과 최초 설정은 포함하지 않음."
 patients,is_withdrawn,병동,0/1,"연구 중단 여부."
 patients,withdrawal_reason,병동,코드,"patient_request | investigator_judgment | app_tablet_problem | discharge."
-patients,withdrawn_at,병동,시각,"연구 중단 시각."
+patients,withdrawn_at,병동,시각,"중단 확정 버튼 시각. withdrawal_reason=discharge일 때 관찰 종료 및 Primary 분모 절단 기준."
 patients,exit_survey_refused,병동,0/1,"중단 사용성 설문을 거부했는지. 중단하지 않은 행은 빈 칸."
 patients,usability_global_burden_0_10,중단,0–10,"연구 중단 사용성: 반복 설문의 전반적 부담."
 patients,usability_learn_app_5,중단,1–5,"앱 사용법을 배우기 쉬웠다."

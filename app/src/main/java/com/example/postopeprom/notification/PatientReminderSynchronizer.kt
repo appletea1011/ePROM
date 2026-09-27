@@ -3,19 +3,25 @@ package com.example.postopeprom.notification
 import android.content.Context
 import com.example.postopeprom.data.PostOpRepository
 import com.example.postopeprom.data.local.DatabaseProvider
+import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.AssessmentEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.AssessmentSnapshot
+import com.example.postopeprom.domain.FinalAssessmentWindow
 import com.example.postopeprom.domain.NotificationLifecycleType
 import com.example.postopeprom.domain.PlannedReminderKind
 import com.example.postopeprom.domain.ReminderDndAligner
 import com.example.postopeprom.domain.ReminderProgressionPlanner
 
 /** 활성(잠금) Study ID 기준으로 다음 PROM 알람 한 건만 예약합니다. */
-class PatientReminderSynchronizer(context: Context) {
+class PatientReminderSynchronizer internal constructor(
+    context: Context,
+    private val db: AppDatabase,
+    private val currentTimeMillis: () -> Long
+) {
+    constructor(context: Context) : this(context, DatabaseProvider.get(context.applicationContext), System::currentTimeMillis)
     private val appContext = context.applicationContext
-    private val db = DatabaseProvider.get(appContext)
     private val repository = PostOpRepository(db)
     private val scheduler = NotificationScheduler(appContext)
 
@@ -25,14 +31,21 @@ class PatientReminderSynchronizer(context: Context) {
     }
 
     suspend fun syncForStudy(studyId: String): Boolean {
-        val now = System.currentTimeMillis()
+        val now = currentTimeMillis()
         val patient = repository.getPatient(studyId)
         if (patient?.isPreopOnly == true) return true
-        if (patient == null || patient.isWithdrawn || patient.surgeryEndTimeEpochMs <= 0L) {
+        if (patient == null || patient.isWithdrawn || patient.surgeryEndTimeEpochMs <= 0L ||
+            repository.getLockedStudyId() != studyId
+        ) {
             val cancelHours = (
                 repository.listTargetHoursForStudy(studyId) + AppConstants.TARGET_HOURS
                 ).distinct()
             scheduler.cancelAllRemindersForStudy(studyId, cancelHours)
+            return true
+        }
+        if (repository.isObservationFinished(studyId, now)) {
+            repository.releasePatientLockIfObservationFinished(now, studyId)
+            scheduler.cancelAllRemindersForStudy(studyId, (repository.listTargetHoursForStudy(studyId) + AppConstants.TARGET_HOURS).distinct())
             return true
         }
         val staleHours = repository.listTargetHoursForStudy(studyId)
@@ -44,8 +57,18 @@ class PatientReminderSynchronizer(context: Context) {
         val cancelHours = (repository.listTargetHoursForStudy(studyId) + AppConstants.TARGET_HOURS).distinct()
         scheduler.cancelAllRemindersForStudy(studyId, cancelHours)
 
+        // 마지막 정규 제출 전에는 알림을 껐거나 DND여도 창 종료 시 연결을 해제합니다.
+        val lastHour = AppConstants.TARGET_HOURS.maxOrNull() ?: return true
+        val releaseAt = FinalAssessmentWindow.releaseAtEpochMs(patient.surgeryEndTimeEpochMs) ?: return true
+        val expiryScheduled = scheduler.schedulePatientSessionExpiry(studyId, lastHour, releaseAt)
+        if (!expiryScheduled) {
+            db.assessmentDao().getByStudyAndHour(studyId, lastHour)?.let {
+                repository.logExactAlarmUnavailable(it.assessmentId, releaseAt)
+            }
+        }
+
         val allRows = db.assessmentDao().listAssessmentsForStudy(studyId)
-        if (allRows.isEmpty() || allRows.all { it.patientFinalized }) return true
+        if (allRows.isEmpty() || allRows.all { it.patientFinalized }) return expiryScheduled
 
         val snapshots = allRows.map { it.toSnapshot() }
         val slotByHour = snapshots.map { it.targetHour }.distinct().associateWith { hour ->
@@ -148,7 +171,7 @@ class PatientReminderSynchronizer(context: Context) {
                 )
             }
         }
-        return true
+        return expiryScheduled
     }
 
     /**

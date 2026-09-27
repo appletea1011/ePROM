@@ -223,9 +223,21 @@ class MainViewModel(
 
     init {
         viewModelScope.launch {
+            db.sessionDao().observeSession().collect { session ->
+                val sid = _uiState.value.lockedStudyId.takeIf { it.isNotBlank() } ?: return@collect
+                if (session?.isPatientLocked == true) return@collect
+                if (repository.isObservationFinished(sid, System.currentTimeMillis()) &&
+                    _uiState.value.lockedStudyId == sid && repository.getLockedStudyId() == null
+                ) {
+                    clearCompletedPatientSessionUi()
+                    refreshHandoffCandidatesInternal()
+                }
+            }
+        }
+        viewModelScope.launch {
             repository.ensureAdminPinHash().also { cachedPinHash = it }
             val label = repository.getDeviceLabel()
-            if (releaseLockIfFinalWindowClosed()) {
+            if (releaseLockIfObservationFinished()) {
                 _uiState.value = _uiState.value.copy(deviceLabel = label, sessionReady = true)
                 refreshHandoffCandidatesInternal()
                 return@launch
@@ -363,11 +375,17 @@ class MainViewModel(
         }
     }
 
-    /** 72시간 입력 창이 닫히면 PIN 없이 연결만 해제합니다. */
-    private suspend fun releaseLockIfFinalWindowClosed(): Boolean {
+    /** 마지막 정규 제출 또는 마지막 입력 창 종료 시 PIN 없이 연결만 해제합니다. */
+    private suspend fun releaseLockIfObservationFinished(): Boolean {
         val sid = repository.getLockedStudyId()?.takeIf { it.isNotBlank() } ?: return false
-        if (!repository.releasePatientLockIfFinalWindowClosed(System.currentTimeMillis())) return false
+        if (!repository.releasePatientLockIfObservationFinished(System.currentTimeMillis(), sid)) return false
         cancelRemindersForStudy(sid)
+        clearCompletedPatientSessionUi()
+        refreshHandoffCandidatesInternal()
+        return true
+    }
+
+    private fun clearCompletedPatientSessionUi() {
         _uiState.value = _uiState.value.copy(
             lockedStudyId = "",
             patientDndLabel = "",
@@ -379,16 +397,14 @@ class MainViewModel(
             patientAssessmentRefreshing = false,
             timepointProgress = emptyList(),
             message = "",
-            snackbarMessage = "72시간 입력이 끝나 연결이 해제되었습니다."
+            snackbarMessage = "설문이 종료되어 연결이 해제되었습니다."
         )
-        refreshHandoffCandidatesInternal()
-        return true
     }
 
     /** 화면 복귀·권한 허용 후 등 — 활성 대상 알람을 OS에 다시 등록합니다. */
     fun reschedulePatientRemindersIfLocked() {
         viewModelScope.launch {
-            if (releaseLockIfFinalWindowClosed()) return@launch
+            if (releaseLockIfObservationFinished()) return@launch
             val sid = repository.getLockedStudyId()?.takeIf { it.isNotBlank() } ?: return@launch
             syncPatientReminderAlarms(sid)
         }
@@ -429,13 +445,17 @@ class MainViewModel(
         }
     }
 
-    fun prepareDischargeQorRescue(dischargeEpochMs: Long, onHour: (Int?) -> Unit) {
+    fun prepareDischargeQorRescue(onHour: (Int?) -> Unit) {
         viewModelScope.launch {
+            if (releaseLockIfObservationFinished()) {
+                onHour(null)
+                return@launch
+            }
             val sid = repository.getLockedStudyId()
             val hour = if (sid.isNullOrBlank()) {
                 null
             } else {
-                repository.findDischargeQorRescueHour(sid, dischargeEpochMs)
+                repository.findDischargeQorRescueHour(sid, System.currentTimeMillis())
             }
             onHour(hour)
         }
@@ -443,7 +463,6 @@ class MainViewModel(
 
     fun discontinueLockedStudy(
         reason: StudyDiscontinuationReason,
-        dischargeEpochMs: Long? = null,
         rescueTargetHour: Int? = null,
         rescueScores: List<Int>? = null,
         onDone: () -> Unit
@@ -458,19 +477,12 @@ class MainViewModel(
                 _uiState.value = _uiState.value.copy(message = "연결된 환자가 없습니다. 먼저 환자를 연결하세요.")
                 return@launch
             }
-            if (reason == StudyDiscontinuationReason.Discharge &&
-                (dischargeEpochMs == null || dischargeEpochMs <= 0L)
-            ) {
-                _uiState.value = _uiState.value.copy(message = "퇴원 시각을 입력해 주세요.")
-                return@launch
-            }
             try {
                 val now = System.currentTimeMillis()
                 val outcome = repository.confirmStudyDiscontinuation(
                     studyId = sid,
                     reason = reason,
                     withdrawnAtEpochMs = now,
-                    dischargeEpochMs = dischargeEpochMs,
                     rescueTargetHour = rescueTargetHour,
                     rescueScores = rescueScores
                 )
@@ -481,6 +493,12 @@ class MainViewModel(
                     }
                     StudyDiscontinuationOutcome.PatientNotFound -> {
                         _uiState.value = _uiState.value.copy(message = "해당 환자를 찾을 수 없습니다.")
+                        return@launch
+                    }
+                    StudyDiscontinuationOutcome.ObservationFinished -> {
+                        cancelRemindersForStudy(sid)
+                        clearCompletedPatientSessionUi()
+                        onDone()
                         return@launch
                     }
                     StudyDiscontinuationOutcome.Completed -> Unit
@@ -1090,7 +1108,7 @@ class MainViewModel(
             )
             return
         }
-        if (releaseLockIfFinalWindowClosed()) return
+        if (releaseLockIfObservationFinished()) return
         _uiState.value = _uiState.value.copy(patientAssessmentRefreshing = true)
         try {
             val now = System.currentTimeMillis()
@@ -1643,6 +1661,9 @@ class MainViewModel(
         }
         scheduler.cancelAllReminderOptionsForHour(sid, a.targetHour)
         syncPatientReminderAlarms(sid)
+        if (repository.isObservationFinished(sid, now) && repository.getLockedStudyId() == null) {
+            clearCompletedPatientSessionUi()
+        }
         _uiState.value = _uiState.value.copy(message = "")
         refreshCurrentPatientAssessmentInternal()
         return true
