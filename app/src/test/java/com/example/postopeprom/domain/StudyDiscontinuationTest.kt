@@ -2,7 +2,6 @@ package com.example.postopeprom.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudyDiscontinuationTest {
@@ -42,20 +41,4 @@ class StudyDiscontinuationTest {
         assertNull(StudyDiscontinuationReason.fromCode("handoff_drop"))
     }
 
-    @Test
-    fun `exit survey incomplete spans burden and two likert pages`() {
-        val empty = OutpatientUsabilityAnswers.EMPTY
-        val items = ExitSurveyIncomplete.all(empty)
-        assertEquals(ExitSurveyIncomplete.REQUIRED_COUNT, items.size)
-        assertEquals(1 + OutpatientUsability.likertPageCount(), ExitSurveyIncomplete.PAGE_COUNT)
-        assertEquals(1, ExitSurveyIncomplete.onPage(0, items).size)
-        assertEquals(OutpatientUsability.LIKERT_PER_PAGE, ExitSurveyIncomplete.onPage(1, items).size)
-        assertEquals(OutpatientUsability.LIKERT_PER_PAGE, ExitSurveyIncomplete.onPage(ExitSurveyIncomplete.PAGE_COUNT - 1, items).size)
-        assertEquals(0, ExitSurveyIncomplete.answeredCount(empty))
-        assertEquals(
-            ExitSurveyIncomplete.REQUIRED_COUNT,
-            ExitSurveyIncomplete.answeredCount(OutpatientUsabilityAnswers.complete())
-        )
-        assertTrue(OutpatientUsability.isComplete(OutpatientUsabilityAnswers.complete()))
-    }
 }

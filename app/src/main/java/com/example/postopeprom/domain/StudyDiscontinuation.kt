@@ -40,35 +40,3 @@ enum class StudyDiscontinuationReason(
         }
     }
 }
-
-object ExitSurveyIncomplete {
-    val PAGE_COUNT: Int = 1 + OutpatientUsability.likertPageCount()
-    const val REQUIRED_COUNT = 1 + OutpatientUsability.LIKERT_COUNT
-
-    fun all(usability: OutpatientUsabilityAnswers): List<IncompletePromItem> {
-        val items = mutableListOf<IncompletePromItem>()
-        if (!OutpatientUsability.isBurdenValid(usability.burden0to10)) {
-            items += IncompletePromItem(
-                id = OutpatientUsability.ID_GLOBAL_BURDEN,
-                page = 0,
-                label = "반복 설문의 전반적 부담"
-            )
-        }
-        usability.paddedLikert().forEachIndexed { index, score ->
-            if (!OutpatientUsability.isLikertValid(score)) {
-                items += IncompletePromItem(
-                    id = OutpatientUsability.likertId(index),
-                    page = 1 + OutpatientUsability.likertPageOffset(index),
-                    label = "${index + 1}. ${OutpatientUsability.likertItems[index].text}"
-                )
-            }
-        }
-        return items
-    }
-
-    fun onPage(page: Int, items: List<IncompletePromItem>): List<IncompletePromItem> =
-        items.filter { it.page == page }
-
-    fun answeredCount(usability: OutpatientUsabilityAnswers): Int =
-        (REQUIRED_COUNT - all(usability).size).coerceAtLeast(0)
-}

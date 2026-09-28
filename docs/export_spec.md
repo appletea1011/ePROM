@@ -10,10 +10,10 @@
 - JSON: `study_id` 단위 중첩. LLM 분석의 원본.
 - CSV: `patients` (1행/환자) + `assessments` (1행/시점) + `outpatient_visits` (1행/방문). wide 84열은 없습니다.
 - 이벤트는 JSON 배열로만 넣습니다. 태블릿은 이벤트 CSV를 쓰지 않습니다.
-- SHA-256은 파일 생성 **후** companion manifest에만 넣습니다.
+- manifest·SHA-256은 아직 미구현입니다. 구현 시 파일 생성 후 companion manifest에 기록할 예정입니다.
 - 컬럼 사전: 코드의 `AnalysisCatalog` / `ExportSchema.columns`와 동일. 생성 파일: `docs/sample_clinical_export/data_dictionary.csv`, `file_map.csv`.
 
-`export_version`: **13**. 분석 파일에는 `patient_registration_number`가 없습니다. 태블릿 ANALYSIS는 README + JSON + 표 3개만 씁니다. 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. `additional_instruction_count`·`onboarding_duration_sec`·`patient_experience_completion_status`·`patient_experience_admin_context`는 Room에만 남고 보내지 않습니다. `staff_note`는 `patient_experience_comment` 왼쪽 칸입니다. `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`는 `dnd_initial_enabled` 다음에 있습니다.
+`export_version`: **16**. 분석 파일에는 `patient_registration_number`가 없습니다. 태블릿 ANALYSIS는 README + JSON + 표 3개만 씁니다. 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. `additional_instruction_count`·`onboarding_duration_sec`·`patient_experience_completion_status`·`patient_experience_admin_context`는 Room에만 남고 보내지 않습니다. `staff_note`는 `patient_experience_comment` 왼쪽 칸입니다. `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`는 `dnd_initial_enabled` 다음에 있습니다.
 
 Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당시 effective DND로 덮이고 표시된 알람이 0**일 때만 참입니다. 이 값을 Primary 제외의 source로 씁니다. `dnd_change_count`는 QC용이며, 이력만으로 DND 구간을 완전히 재구성하지는 않습니다. `quiet_hours`(창의 50% 겹침)는 신규 부여하지 않고 내보내기에도 넣지 않습니다.
 
@@ -79,7 +79,7 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 ## JSON
 ```json
 {
-  "export_version": 15,
+  "export_version": 16,
   "app_version": "1.85",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-14T09:00:00+09:00",
@@ -120,3 +120,9 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 - Primary는 alert-opportunity protocol-adherent completion입니다. all-scheduled descriptive completion(`status=completed` / assessments 행)은 key secondary이며 Primary가 아닙니다.
 - `withdrawal_reason=discharge`는 administrative observation end입니다. 퇴원 전 미완료는 primary noncompletion, 퇴원 후 target는 Primary 분모에서 제외합니다.
 - Alarm columns/objects are aggregated from the `notification_jobs` event log.
+
+## v16 종료 기준 (2026-09-25 확정)
+
+퇴원 사유 중단의 종료 기준은 실제 퇴원시각이 아닌 최종 확인 버튼 시각이다. 기존 `withdrawn_at`/JSON `discontinuation.withdrawn_at`에 기록하고, 사유가 discharge일 때만 `planned_at <= withdrawn_at`로 Primary 분모를 자른다. `discharge_datetime`은 과거 실제 퇴원시각을 보존하는 칸으로 신규 입력하지 않는다. 상세 해석은 `analysis_guide.md`를 따른다. 열/Room 구조는 유지하고 해석 계약 변경을 export_version 16으로 구분한다.
+
+마지막 정규 설문 제출 또는 마지막 창 만료는 연결만 해제하며 중단 사건이나 퇴원시각을 만들지 않는다.

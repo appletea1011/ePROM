@@ -77,9 +77,6 @@ class DischargeMissingReasonPathTest {
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
             withdrawnAtEpochMs = dischargeAt,
-            exitSurveyRefused = true,
-            usability = OutpatientUsabilityAnswers.EMPTY,
-            dischargeEpochMs = dischargeAt
         )
         assertTrue(ok)
 
@@ -126,6 +123,9 @@ class DischargeMissingReasonPathTest {
             repository.activatePostoperative(studyId, surgeryEnd, at(2026, 9, 1, 10, 10))
         )
         assertEquals(24, repository.findDischargeQorRescueHour(studyId, dischargeAt))
+        // Historical actual-discharge data must not choose the rescue day or be overwritten.
+        val legacyActualDischarge = dischargeAt + 86_400_000L
+        repository.recordDischargeDatetime(studyId, legacyActualDischarge)
         val qor = db.assessmentDao().getByStudyAndHour(studyId, 24)!!
         db.promResponseDao().upsert(
             PromResponseEntity(
@@ -140,10 +140,6 @@ class DischargeMissingReasonPathTest {
                 studyId = studyId,
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = dischargeAt,
-                exitSurveyRefused = true,
-                usability = OutpatientUsabilityAnswers.EMPTY,
-                dischargeEpochMs = dischargeAt,
-                patientExperienceComment = null,
                 rescueTargetHour = 24,
                 rescueScores = List(15) { 10 }
             ) is StudyDiscontinuationOutcome.Completed
@@ -152,6 +148,8 @@ class DischargeMissingReasonPathTest {
         assertTrue(saved.preDischargeQorRescue)
         assertEquals(false, saved.patientFinalized)
         assertEquals(dischargeAt, saved.qorRescueSubmittedAtEpochMs)
+        assertEquals(dischargeAt, repository.getPatient(studyId)!!.withdrawnAtEpochMs)
+        assertEquals(legacyActualDischarge, repository.getPatient(studyId)!!.dischargeDatetimeEpochMs)
 
         val row = repository.buildExportRows("1.85").single {
             it.patient.studyId == studyId && it.assessment.targetHour == 24
@@ -174,10 +172,6 @@ class DischargeMissingReasonPathTest {
                 studyId = studyId,
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = dischargeAt,
-                exitSurveyRefused = true,
-                usability = OutpatientUsabilityAnswers.EMPTY,
-                dischargeEpochMs = dischargeAt,
-                patientExperienceComment = null,
                 rescueTargetHour = 24,
                 rescueScores = List(15) { 10 }
             ) is StudyDiscontinuationOutcome.Completed
@@ -223,10 +217,6 @@ class DischargeMissingReasonPathTest {
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
             withdrawnAtEpochMs = dischargeAt,
-            exitSurveyRefused = true,
-            usability = OutpatientUsabilityAnswers.EMPTY,
-            dischargeEpochMs = dischargeAt,
-            patientExperienceComment = null,
             rescueTargetHour = 24,
             rescueScores = List(15) { 8 }
         )
@@ -241,6 +231,11 @@ class DischargeMissingReasonPathTest {
         val surgeryEnd = at(2026, 9, 1, 10, 0)
         activateForRescue(studyId, "90000011", surgeryEnd)
         val otherDay = at(2026, 9, 3, 15, 0)
+        val rejected = repository.confirmStudyDiscontinuation(
+            studyId, StudyDiscontinuationReason.Discharge, otherDay, 24, List(15) { 8 }
+        )
+        assertTrue(rejected is StudyDiscontinuationOutcome.RescueNotSaved)
+        assertEquals(false, repository.getPatient(studyId)!!.isWithdrawn)
         assertEquals(
             false,
             repository.saveDischargeQorRescue(studyId, 24, List(15) { 8 }, otherDay, otherDay)
@@ -263,6 +258,47 @@ class DischargeMissingReasonPathTest {
             repository.saveDischargeQorRescue(studyId, 24, List(15) { 8 }, dischargeAt, dischargeAt)
         )
         assertEquals(false, db.assessmentDao().getByStudyAndHour(studyId, 24)!!.preDischargeQorRescue)
+    }
+
+    @Test
+    fun discontinuation_without_exit_survey_does_not_record_refusal_or_completion() = runBlocking {
+        val sid = "Welpass-920"
+        val t0 = at(2026, 9, 1, 10, 0)
+        activateForRescue(sid, "99999999", t0)
+        val outcome = repository.confirmStudyDiscontinuation(
+            studyId = sid, reason = StudyDiscontinuationReason.PatientRequest,
+            withdrawnAtEpochMs = t0 + 1000,
+            rescueTargetHour = null, rescueScores = null
+        )
+        assertEquals(StudyDiscontinuationOutcome.Completed, outcome)
+        val patient = repository.getPatient(sid)!!
+        assertEquals(false, patient.exitSurveyRefused)
+        assertNull(patient.usabilityGlobalBurden0to10)
+        assertNull(patient.usabilityFutureUse5)
+        assertNull(patient.patientExperienceCompletionStatus)
+        assertNull(patient.patientExperienceAdministeredAtEpochMs)
+        assertTrue(patient.isWithdrawn)
+    }
+
+    @Test
+    fun discontinuation_preserves_previously_collected_legacy_exit_answers() = runBlocking {
+        val sid = "Welpass-921"
+        val t0 = at(2026, 9, 1, 10, 0)
+        activateForRescue(sid, "99999999", t0)
+        val old = repository.getPatient(sid)!!.withExitUsability(
+            OutpatientUsabilityAnswers.complete(burden = 4, likert = 3)
+        ).copy(patientExperienceComment = "기존 의견")
+        db.patientDao().update(old)
+        repository.confirmStudyDiscontinuation(
+            studyId = sid, reason = StudyDiscontinuationReason.PatientRequest,
+            withdrawnAtEpochMs = t0 + 1000,
+            rescueTargetHour = null, rescueScores = null
+        )
+        val saved = repository.getPatient(sid)!!
+        assertEquals(old.exitUsabilityAnswers(), saved.exitUsabilityAnswers())
+        assertEquals(old.exitSurveyRefused, saved.exitSurveyRefused)
+        assertEquals(old.patientExperienceComment, saved.patientExperienceComment)
+        assertEquals(old.patientExperienceCompletionStatus, saved.patientExperienceCompletionStatus)
     }
 
     private suspend fun activateForRescue(studyId: String, registration: String, surgeryEnd: Long) {

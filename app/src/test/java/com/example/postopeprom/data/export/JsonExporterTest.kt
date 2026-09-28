@@ -25,7 +25,7 @@ class JsonExporterTest {
                 postopRow()
             )
         )
-        assertTrue(json.contains("\"export_version\": 15"))
+        assertTrue(json.contains("\"export_version\": 16"))
         assertFalse(json.contains("\"routine_visits\""))
         assertFalse(json.contains("\"unscheduled_support\""))
         assertFalse(json.contains("\"technical_events\""))

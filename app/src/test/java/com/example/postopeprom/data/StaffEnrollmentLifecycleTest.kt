@@ -96,7 +96,7 @@ class StaffEnrollmentLifecycleTest {
     }
 
     @Test
-    fun discharge_discontinue_stores_discharge_datetime() = runBlocking {
+    fun discharge_discontinue_records_confirmation_time_without_actual_discharge_input() = runBlocking {
         repository.enrollPatient("Welpass-004", "55555555", 1_000L, true, 1380, 420)
         val preop = db.assessmentDao().getByStudyAndHour(
             "Welpass-004",
@@ -108,18 +108,16 @@ class StaffEnrollmentLifecycleTest {
         repository.recordOnboarding("Welpass-004", 0, 1_300L)
         repository.activatePostoperative("Welpass-004", 2_000_000L, 3_000L)
         repository.lockPatientSession("Welpass-004", 3_000L)
-        val dischargedAt = 2_500_000L
         assertTrue(
             repository.discontinueStudy(
                 studyId = "Welpass-004",
                 reason = StudyDiscontinuationReason.Discharge,
                 withdrawnAtEpochMs = 3_500_000L,
-                exitSurveyRefused = true,
-                usability = OutpatientUsabilityAnswers.EMPTY,
-                dischargeEpochMs = dischargedAt
             )
         )
-        assertEquals(dischargedAt, repository.getPatient("Welpass-004")?.dischargeDatetimeEpochMs)
+        assertNull(repository.getPatient("Welpass-004")?.dischargeDatetimeEpochMs)
+        assertEquals(3_500_000L, repository.getPatient("Welpass-004")?.withdrawnAtEpochMs)
+        assertEquals("discharge", repository.getPatient("Welpass-004")?.withdrawalReasonCode)
 
         repository.enrollPatient("Maxigesic-001", "44444444", 1_000L, true, 1380, 420)
         val preopB = db.assessmentDao().getByStudyAndHour(
@@ -136,9 +134,6 @@ class StaffEnrollmentLifecycleTest {
                 studyId = "Maxigesic-001",
                 reason = StudyDiscontinuationReason.PatientRequest,
                 withdrawnAtEpochMs = 4_000_000L,
-                exitSurveyRefused = true,
-                usability = OutpatientUsabilityAnswers.EMPTY,
-                dischargeEpochMs = 9_999_999L
             )
         )
         assertNull(repository.getPatient("Maxigesic-001")?.dischargeDatetimeEpochMs)

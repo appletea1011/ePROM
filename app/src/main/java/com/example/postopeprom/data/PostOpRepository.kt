@@ -106,6 +106,7 @@ sealed class ActivationResult {
 
 sealed class StudyDiscontinuationOutcome {
     data object Completed : StudyDiscontinuationOutcome()
+    data object ObservationFinished : StudyDiscontinuationOutcome()
     data object PatientNotFound : StudyDiscontinuationOutcome()
     data class RescueNotSaved(val message: String) : StudyDiscontinuationOutcome()
 }
@@ -673,7 +674,7 @@ class PostOpRepository(private val db: AppDatabase) {
 
     suspend fun lockPatientSession(studyId: String, nowMs: Long) {
         val patient = db.patientDao().getByStudyId(studyId) ?: return
-        if (patient.isWithdrawn) return
+        if (patient.isWithdrawn || isObservationFinished(studyId, nowMs)) return
         if (patient.surgeryEndTimeEpochMs > 0L) {
             syncAssessmentScheduleForStudy(studyId, patient.surgeryEndTimeEpochMs)
         }
@@ -699,19 +700,26 @@ class PostOpRepository(private val db: AppDatabase) {
         )
     }
 
-    /** 72시간 입력 창이 닫히면 태블릿 연결만 해제합니다. 연구 중단으로 바꾸지 않습니다. */
-    suspend fun releasePatientLockIfFinalWindowClosed(nowMs: Long): Boolean {
-        val studyId = getLockedStudyId() ?: return false
+    /** 마지막 정규 제출 또는 마지막 창 종료. 구제 응답은 정규 제출로 보지 않습니다. */
+    suspend fun isObservationFinished(studyId: String, nowMs: Long): Boolean {
         val patient = getPatient(studyId) ?: return false
-        if (!FinalAssessmentWindow.hasClosed(
-                patient.surgeryEndTimeEpochMs,
-                nowMs
-            )
-        ) {
-            return false
+        if (FinalAssessmentWindow.hasClosed(patient.surgeryEndTimeEpochMs, nowMs)) return true
+        val lastHour = AppConstants.TARGET_HOURS.maxOrNull() ?: return false
+        return db.assessmentDao().getByStudyAndHour(studyId, lastHour)?.patientFinalized == true
+    }
+
+    /** 관찰이 끝나면 연결만 해제합니다. 연구 중단 기록은 만들지 않습니다. */
+    suspend fun releasePatientLockIfObservationFinished(
+        nowMs: Long,
+        expectedStudyId: String? = null
+    ): Boolean = db.withTransaction {
+        val studyId = getLockedStudyId() ?: return@withTransaction false
+        if (expectedStudyId != null && studyId != expectedStudyId) return@withTransaction false
+        if (!isObservationFinished(studyId, nowMs)) {
+            return@withTransaction false
         }
         clearActivePatientSession()
-        return true
+        true
     }
 
     suspend fun updatePatientDnd(
@@ -1131,7 +1139,8 @@ class PostOpRepository(private val db: AppDatabase) {
     }
 
     /**
-     * 퇴원일에 예정된 QoR-15K가 아직 없으면 구제 수집 대상 시각을 돌려줍니다.
+     * 퇴원 사유 중단 확정일에 예정된 QoR-15K가 아직 없으면 구제 수집 대상을 돌려줍니다.
+     * dischargeEpochMs에는 실제 퇴원시각이 아니라 준비/확정 버튼 시각을 전달합니다.
      * 이미 제출했거나 구제 수집한 시점은 null입니다.
      */
     suspend fun findDischargeQorRescueHour(studyId: String, dischargeEpochMs: Long): Int? {
@@ -1220,7 +1229,10 @@ class PostOpRepository(private val db: AppDatabase) {
         activeFillMs: Long?
     ): Boolean = db.withTransaction {
         val assessment = db.assessmentDao().getById(assessmentId) ?: return@withTransaction false
-        if (assessment.patientFinalized) return@withTransaction true
+        if (assessment.patientFinalized) {
+            releasePatientLockIfObservationFinished(nowMs, assessment.studyId)
+            return@withTransaction true
+        }
         if (assessment.preDischargeQorRescue) return@withTransaction false
         val patient = db.patientDao().getByStudyId(assessment.studyId) ?: return@withTransaction false
         if (patient.isWithdrawn) return@withTransaction false
@@ -1274,6 +1286,7 @@ class PostOpRepository(private val db: AppDatabase) {
                 lateFlag = false
             )
         )
+        releasePatientLockIfObservationFinished(nowMs, assessment.studyId)
         true
     }
 
@@ -1337,54 +1350,37 @@ class PostOpRepository(private val db: AppDatabase) {
         studyId: String,
         reason: StudyDiscontinuationReason,
         withdrawnAtEpochMs: Long,
-        exitSurveyRefused: Boolean,
-        usability: OutpatientUsabilityAnswers,
-        dischargeEpochMs: Long?,
-        patientExperienceComment: String?,
         rescueTargetHour: Int?,
         rescueScores: List<Int>?
     ): StudyDiscontinuationOutcome {
         val wantRescue = reason == StudyDiscontinuationReason.Discharge &&
-            dischargeEpochMs != null &&
             rescueTargetHour != null &&
             rescueScores != null
         return try {
             db.withTransaction {
+                if (getPatient(studyId) == null) return@withTransaction StudyDiscontinuationOutcome.PatientNotFound
+                if (isObservationFinished(studyId, withdrawnAtEpochMs)) {
+                    releasePatientLockIfObservationFinished(withdrawnAtEpochMs, studyId)
+                    return@withTransaction StudyDiscontinuationOutcome.ObservationFinished
+                }
                 if (wantRescue) {
                     val saved = saveDischargeQorRescue(
                         studyId = studyId,
                         targetHour = rescueTargetHour,
                         scores = rescueScores,
                         nowMs = withdrawnAtEpochMs,
-                        dischargeEpochMs = dischargeEpochMs
+                        dischargeEpochMs = withdrawnAtEpochMs
                     )
                     if (!saved) {
                         return@withTransaction StudyDiscontinuationOutcome.RescueNotSaved(
-                            "퇴원 전 QoR-15K를 저장하지 못했습니다. 그 시점이 이미 제출되었거나 퇴원일과 맞지 않습니다. 퇴원 처리는 하지 않았습니다."
+                            "퇴원 전 QoR-15K를 저장하지 못했습니다. 그 시점이 이미 제출되었거나 날짜가 바뀌었습니다. 중단 처리는 하지 않았습니다. 이전으로 돌아가 대상을 다시 확인해 주세요."
                         )
                     }
-                }
-                if (!patientExperienceComment.isNullOrBlank()) {
-                    recordPatientExperience(
-                        studyId = studyId,
-                        comment = patientExperienceComment,
-                        completionStatus = if (exitSurveyRefused) {
-                            PatientExperienceCompletionStatus.NotCompleted
-                        } else {
-                            PatientExperienceCompletionStatus.Completed
-                        },
-                        noncompletionReason = if (exitSurveyRefused) "exit_survey_refused" else null,
-                        adminContext = PatientExperienceAdminContext.Discontinuation,
-                        nowMs = withdrawnAtEpochMs
-                    )
                 }
                 if (!discontinueStudy(
                         studyId = studyId,
                         reason = reason,
-                        withdrawnAtEpochMs = withdrawnAtEpochMs,
-                        exitSurveyRefused = exitSurveyRefused,
-                        usability = usability,
-                        dischargeEpochMs = dischargeEpochMs
+                        withdrawnAtEpochMs = withdrawnAtEpochMs
                     )
                 ) {
                     throw DiscontinueRolledBack()
@@ -1430,32 +1426,21 @@ class PostOpRepository(private val db: AppDatabase) {
     }
 
     /**
-     * 연구 중단: 사유·시각·중단 설문을 남기고, 미제출 수술 후 시점에 이유를 채운 뒤
-     * 이 기기의 활성 연결을 해제합니다. 알람 취소는 호출 측에서 먼저 합니다.
+     * 연구 중단: 사유·시각을 남기고, 미제출 수술 후 시점에 이유를 채운 뒤
+     * 이 기기의 활성 연결을 해제합니다. 과거 종료설문 답은 보존합니다. 알람 취소는 commit 후 호출 측에서 합니다.
      */
     suspend fun discontinueStudy(
         studyId: String,
         reason: StudyDiscontinuationReason,
-        withdrawnAtEpochMs: Long,
-        exitSurveyRefused: Boolean,
-        usability: OutpatientUsabilityAnswers,
-        dischargeEpochMs: Long? = null
+        withdrawnAtEpochMs: Long
     ): Boolean {
         val sid = studyId.trim()
         val patient = db.patientDao().getByStudyId(sid) ?: return false
-        val storedUsability = if (exitSurveyRefused) OutpatientUsabilityAnswers.EMPTY else usability
-        val dischargeToStore = if (reason == StudyDiscontinuationReason.Discharge) {
-            dischargeEpochMs?.takeIf { it > 0L } ?: patient.dischargeDatetimeEpochMs
-        } else {
-            patient.dischargeDatetimeEpochMs
-        }
         db.patientDao().upsert(
-            patient.withExitUsability(storedUsability).copy(
+            patient.copy(
                 isWithdrawn = true,
                 withdrawalReasonCode = reason.code,
-                withdrawnAtEpochMs = withdrawnAtEpochMs,
-                exitSurveyRefused = exitSurveyRefused,
-                dischargeDatetimeEpochMs = dischargeToStore
+                withdrawnAtEpochMs = withdrawnAtEpochMs
             )
         )
         recordFollowUpEvent(
@@ -1472,18 +1457,6 @@ class PostOpRepository(private val db: AppDatabase) {
             resolved = true,
             affectedAssessmentId = null,
             freeText = null
-        )
-        recordPatientExperience(
-            studyId = sid,
-            comment = patient.patientExperienceComment,
-            completionStatus = if (exitSurveyRefused) {
-                PatientExperienceCompletionStatus.NotCompleted
-            } else {
-                PatientExperienceCompletionStatus.Completed
-            },
-            noncompletionReason = if (exitSurveyRefused) "exit_survey_refused" else null,
-            adminContext = PatientExperienceAdminContext.Discontinuation,
-            nowMs = withdrawnAtEpochMs
         )
         val remainingReason = reason.remainingMissingReason.code
         db.assessmentDao().listAssessmentsForStudy(sid).forEach { assessment ->
@@ -1525,7 +1498,8 @@ class PostOpRepository(private val db: AppDatabase) {
                 !patient.isPreopOnly &&
                     !patient.isWithdrawn &&
                     patient.surgeryEndTimeEpochMs > 0L &&
-                    patient.studyId != skip
+                    patient.studyId != skip &&
+                    !isObservationFinished(patient.studyId, System.currentTimeMillis())
             }
             .sortedByDescending { it.surgeryEndTimeEpochMs }
     }

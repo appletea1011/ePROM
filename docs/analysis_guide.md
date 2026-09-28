@@ -1,6 +1,6 @@
 # Analysis guide
 
-보내기 **export_version 15**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
+보내기 **export_version 16**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
 
 | 산출 | 역할 |
 |---|---|
@@ -67,26 +67,20 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 
 **Primary**는 alert-opportunity protocol-adherent completion이다.
 
-- 분모: `t0_activation_status=activated`이고, 수술후 `planned_at`가 actual `discharge_datetime`보다 이전 또는 같으며, `full_window_dnd_no_alert=1`이 아닌 시점
-- `discharge_datetime`이 비어 있으면 퇴원 시각으로 분모를 자르지 않는다
-- `full_window_dnd_no_alert=1`은 자발 제출 여부와 관계없이 분모에서 뺀다
-- 그 분모에서 창 안 완료는 분자, 미완료는 failure
-- `status`, `is_withdrawn`, `withdrawal_reason`, `missing_reason`으로 분모 자격을 뒤집지 않는다
+- 기본 분모: `t0_activation_status=activated`인 대상자의 수술후 시점 중 `full_window_dnd_no_alert=1`이 아닌 시점.
+- `withdrawal_reason=discharge`이고 `withdrawn_at`가 있으면 `planned_at <= withdrawn_at`인 시점만 포함한다. **퇴원 사유로 중단을 확정한 시각**을 종료 기준으로 사용한다.
+- CSV는 `patients.withdrawn_at`, JSON은 환자 객체의 `discontinuation.withdrawn_at`이다. JSON의 사유는 `discontinuation.reason`이다.
+- 다른 중단 사유이거나 시각이 없으면 이 기준으로 분모를 자르지 않는다. `status`, `is_withdrawn`, `missing_reason`만으로 분모를 바꾸지 않는다.
+- 분모에 속한 정규 창 내 완료가 분자다. DND 전체창 제외는 자발 제출 여부와 무관하다.
+- `discharge_datetime`은 **과거 실제 퇴원시각 보존용**이다. 신규로 채우지 않으며 v16 분모의 기준으로 사용하지 않는다. 과거 값도 중단 확정 시각으로 덮어쓰지 않는다.
 
-**all-scheduled** descriptive completion은 `status=completed` / `assessments` 행이다. Primary가 아니다. key secondary로 함께 본다.
+**all-scheduled** descriptive completion은 `status=completed` / `assessments` 행이다. Primary가 아닌 key secondary다.
 
-- `discontinued`라는 분석 status는 없다. 연구 중단은 `patients`의 `is_withdrawn` / `withdrawal_reason`.
-- 등록이 끝난 환자의 미제출 시점은 `missed`이다. `pending`/`active`는 아직 등록이 이어지고 창이 안 끝났을 때만 있다.
-- `is_withdrawn`: 환자 플래그. 이미 낸 시점은 `completed`로 남는다. 이것만으로 Primary 분모를 정하지 않는다
-- 수술전만 있고 한 번도 제출하지 않은 행은 내보내기에 없음
-- 초안 PROM은 없음
+`withdrawal_reason=discharge`는 administrative observation end로 ePROM discontinuation rate나 feasibility failure로 세지 않는다. 확정 시각 이전/같은 target가 미완료면 primary noncompletion이며, 이후 target만 제외한다. 다른 사유의 ePROM 중단은 이 퇴원 기준으로 분모를 줄이지 않는다.
 
-`withdrawal_reason=discharge`는 administrative observation end이다. ePROM discontinuation rate나 feasibility failure로 세지 않는다.
+퇴원 중단 절차에서 확정일 달력에 예정된 QoR-15K가 미수집이면 선택적으로 구제 수집한다. `pre_discharge_qor_rescue=1`이며 정규 `completed`가 아니다. `qor_rescue_submitted_at`과 `withdrawn_at`은 같은 확정 버튼 시각이고, `qor_rescue_hours_since_t0`는 T0 이후 경과시간이다. 거부하면 미수집으로 남긴다. 준비와 확정 사이 날짜가 바뀌면 다시 대상을 확인한다. 초안 응답은 ANALYSIS에 넣지 않는다.
 
-- 퇴원 전 target가 미완료이면 status와 무관하게 primary noncompletion이다
-- 퇴원 후 target는 환자 행의 `discharge_datetime`으로 Primary 분모에서 제외한다
-- 앱은 퇴원 중단 때 `is_withdrawn=1`, `withdrawal_reason=discharge`를 환자 행에 남긴다. 미제출 시점 status는 `missed`이다
-- 퇴원일 달력에 예정된 QoR-15K를 아직 제출하지 않았으면 `pre_discharge_qor_rescue=1`로 1회 구제 수집할 수 있다. 이 행의 `status`는 `completed`가 아니다. 일차 시간창 내 완료율에 넣지 않는다. 작성 시각은 `qor_rescue_submitted_at`, T0 이후 경과시간은 `qor_rescue_hours_since_t0`이다. 거부하거나 응답할 수 없으면 구제 수집 칸은 0이고 미수집으로 남는다.
+마지막 +72h 정규 제출 또는 마지막 입력창 종료는 정상 종료다. 연결만 해제하고 `is_withdrawn`, `withdrawal_reason`, `withdrawn_at`이나 follow_up 사건을 만들지 않는다. 마지막 설문이 목표시각보다 이르게 제출되어도 퇴원으로 간주하여 그 시점을 분모에서 제외하지 않는다.
 
 ## status / missing_reason
 
@@ -101,6 +95,8 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 - 창이 지났고 이유가 없으면 빈 칸 + `status=missed`
 - `quiet_hours` / `asleep`는 신규 부여 없고 내보내면 빈 칸
 - `refused`는 `status=missed`
+
+마지막 +72h 정규 설문 제출 또는 응답창 종료(T0+74h 경계 이후) 시에는 환자 연결만 자동 해제하며 QoR 구제 수집을 다시 열지 않는다. 이 자동 해제를 `is_withdrawn`·퇴원·ePROM 중단·동의철회로 해석하지 않는다. 제출 답은 보존하고 미제출은 `missed`로 남긴다. 시간이 지났다는 사실만으로 `missing_reason=refused`를 새로 부여하지 않는다.
 
 ## QoR-15K
 
@@ -121,6 +117,10 @@ Primary 제외의 source는 exported `full_window_dnd_no_alert`만이다 (창 **
 `dnd_initial_enabled`, 시작·끝 분, `dnd_change_count`, `alarm_shown_count`, `alarm_suppressed_dnd_count`는 QC와 기술적 기술에 쓴다. JSON의 `dnd_policy_history[]`와 `notification_events[]`는 그대로다. 그 이력만으로 시점별 DND 구간을 완전히 다시 만들 수는 없다.
 
 `posted/shown` ≠ 환자 acknowledgement.
+
+## 과거 병동 종료설문
+
+2026-09-25부터 연구 중단 때 부담·사용성 등 최종설문은 시행하지 않고 외래에서 수집한다. 외래 만족도·부담·사용성 문항과 퇴원일 미제출 QoR-15K 구제 수집은 유지한다. 과거 자료를 보존하기 위해 병동 `exit_survey_refused`, `usability_*`와 JSON `discontinuation.exit_usability`의 구조는 남겨 둔다. 신규 중단은 해당 답과 시행 메타데이터를 만들지 않는다. 따라서 `exit_survey_refused=0`을 설문 시행 또는 완료로 해석하지 않는다. `sample_clinical_export`의 병동 종료설문 완료/거부 사례는 이전 절차로 수집된 자료의 호환 예시다.
 
 ## 작성 시간
 

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.example.postopeprom.data.PostOpRepository
 import com.example.postopeprom.data.local.DatabaseProvider
+import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.ReminderFireDecision
@@ -34,23 +35,29 @@ class AssessmentReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun handleReminder(
+    internal suspend fun handleReminder(
         appContext: Context,
         studyId: String,
         targetHour: Int,
         optionIndex: Int,
-        scheduledAtEpochMs: Long
+        scheduledAtEpochMs: Long,
+        db: AppDatabase = DatabaseProvider.get(appContext),
+        nowMs: Long = System.currentTimeMillis()
     ) {
-        val db = DatabaseProvider.get(appContext)
         val repository = PostOpRepository(db)
         val lockedId = repository.getLockedStudyId()
         if (lockedId != studyId) return
+
+        if (optionIndex == NotificationScheduler.SESSION_EXPIRED_OPTION_INDEX) {
+            PatientReminderSynchronizer(appContext, db) { nowMs }.syncForStudy(studyId)
+            return
+        }
 
         val assessment = db.assessmentDao().getByStudyAndHour(studyId, targetHour) ?: return
         // 이 시점 설문을 제출(확정)했으면 소리·반복을 모두 멈춥니다.
         if (assessment.patientFinalized) return
 
-        val firedAt = System.currentTimeMillis()
+        val firedAt = nowMs
         if (optionIndex == NotificationScheduler.WINDOW_EXPIRED_OPTION_INDEX) {
             repository.logNotificationEvent(
                 assessment.assessmentId, scheduledAtEpochMs, firedAt,

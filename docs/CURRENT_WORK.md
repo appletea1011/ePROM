@@ -20,14 +20,14 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - 2026-09-25 최종 제출은 `commitFinalProm` 한 트랜잭션이다. 이미 제출된 시점은 다시 쓰지 않는다. 구제 수집·필수 문항 누락·수술후 창 밖·잠긴 환자 불일치면 완료로 저장하지 않는다. CSV 공통 encoder는 쉼표·따옴표·줄바꿈을 감싼다. 분석·연결 보내기는 각각 한 읽기 트랜잭션이다. 삭제도 한 트랜잭션이다. 등록번호 중복 확인과 환자 행 삽입도 한 트랜잭션이다. 알림 표시 실패는 `delivery_failed`로 남긴다. 정확한 알람이 거절되면 부정확한 알람으로 넘기지 않는다. 시각·시간대·날짜 변경 시 T0는 그대로 두고 알람만 다시 잡는다. 제출 확인 버튼은 처리 중 다시 누르지 못한다.
 - 2026-09-25 `:app:testDebugUnitTest` 270개 통과, `:app:lintDebug`와 `:app:assembleDebug`도 통과. 병동 태블릿 connected 테스트와 실기기 알람 점검은 하지 않음.
 - 72시간 시점의 입력 창(±2시간)이 닫히면 태블릿의 환자 연결만 자동으로 해제한다. `is_withdrawn`으로 바꾸지 않는다. 그 시각 이후 수술후 시점은 `completed` 또는 `missed`이다.
-- UI: 수술전 미제출 임의 종료 시 등록 삭제(Study ID 재사용). 수술 종료 전달은 T0만, 「드랍」=활성화하지 않음. 연결된 환자에서 퇴원·추적·방문·지원·기술 입력 제거. 퇴원 시각은 연구 중단(퇴원)에서 기록.
+- UI: 수술전 미제출 임의 종료 시 등록 삭제(Study ID 재사용). 수술 종료 전달은 T0만, 「드랍」=활성화하지 않음. 연결된 환자에서 퇴원·추적·방문·지원·기술 입력 제거. 퇴원 사유 중단의 최종 확인 버튼 시각을 기록하며 실제 퇴원시각은 수집하지 않음.
 - **export_version 9**: 정기 방문·비정기 지원·기술 사건을 ANALYSIS 카탈로그·JSON·열 사전·`file_map`에서 뺌. 기기 묶음은 README + JSON + 표 3개. JSON에는 알람·DND·추적 종료만. Room 테이블은 그대로.
 - **export_version 10**: `additional_instruction_count`·`onboarding_duration_sec`를 ANALYSIS CSV/JSON에서 뺌. 수집은 `onboarding_assistance_level`만. Room 칸은 가산 마이그레이션으로 남기고 신규 저장 시 0으로 덮지 않음.
 - **export_version 11**: DND 제외 칸 이름을 `dnd_unalerted_opportunity` → `full_window_dnd_no_alert`.
 - **export_version 12**: `patient_experience_completion_status`·`patient_experience_admin_context`를 ANALYSIS에서 뺌. `staff_note`를 `patient_experience_comment` 왼쪽 칸으로 추가. 기기에서 쓰지 않는 이벤트 CSV(`notification_events`/`dnd_history`/`follow_up`/`provenance`)를 열 사전·`file_map`에서 삭제. Room 칸은 그대로.
 - **export_version 13**: `dnd_initial_start/end_minute_of_day`와 30분 sessionized `dnd_change_count`를 patients에 추가. RESTRICTED_LINKAGE에 제출 외래 `visit_id` 행 추가. Primary와 all-scheduled 준수율을 문서에서 분리. `patient_experience_comment` 라벨을 환자 구두의견으로 명확히 함.
 - **활성화 전 확인**: 「활성화하고 이 환자에게 전달」 전에 알림 표시·정확한 알람이 없으면 활성화하지 않음. 전체 화면 알림·배터리 최적화 제외는 경고 후 계속 가능. 병원 표준시와 기기 시각을 연구진이 확인하고, 5분 미만 확인 전에는 활성화하지 않음. 설정에서 돌아오면 확인을 다시 받음. Room·export는 그대로.
-- 외래 QoR: 통증 조절 만족도(0–10)와 전반적 부담(0–10)을 **한 화면**. 총 10쪽. 연구 중단 종료설문의 부담 화면은 그대로 따로.
+- 외래 QoR: 통증 조절 만족도(0–10)와 전반적 부담(0–10)을 **한 화면**. 총 10쪽. 2026-09-25 결정에 따라 연구 중단 종료설문은 제거하고 외래 설문은 유지.
 - 연결된 환자 탭: 연구진 특이사항·환자경험 부가 기록의 작은 설명글 제거 (제목·입력칸은 유지).
 - 10케이스 샘플을 실제 경로(등록→수술전→온보딩→활성화→시점)로 다시 채움. `docs/sample_clinical_export/` 갱신.
 - 인수인계 파일: `AGENTS.md`, `.cursor/rules/project.mdc`, 이 파일, `DECISIONS.md`
@@ -50,6 +50,42 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - `NotificationSchedulerTest`와 `ReminderDeliveryTest`는 정확한 알람 SecurityException, 알림 차단/화면 실패, 실패 후 재시도·중복 구분, 벽시계 역행을 검증한다.
 - 최종 검증: `:app:testDebugUnitTest` **68 suites / 289 tests / 실패·오류·skip 0**, `:app:lintDebug`, `:app:assembleDebug`, `git diff --check` 통과. unit task는 실제 실행되었고 `UP-TO-DATE` 통과가 아니다. 기존 테스트가 다시 생성한 샘플 파일은 이번 변경에서 제외했다. connected 테스트·설치·실기기 점검은 하지 않았으며 마지막 확인 설치는 여전히 debug 1.84이다.
 
+## 2026-09-25 연구 중단 종료설문 제거
+
+- 사용자 결정에 따라 중단 직후 부담·사용성 문항, 종료설문 거부 단계, 환자경험 의견 입력과 해당 저장·완료 메타데이터 생성을 제거했다. 최종설문은 외래에서 시행하며 외래 화면·검증·저장은 그대로다.
+- 흐름은 `중단 사유 → (퇴원일 미제출 QoR-15K가 있으면 구제 수집 또는 미수집 선택) → 중단 확인`이다. 당일 QoR를 이미 제출했거나 구제 대상이 없으면 바로 확인한다. 구제 수집과 중단의 transaction 및 구제 저장 거절 시 중단하지 않는 동작을 유지했다.
+- 과거 병동 종료설문 답·거부·의견을 삭제하거나 덮지 않는다. Room/export 구조를 유지하고 분석 가이드에 과거 필드 해석과 신규 미수집을 구분해 적었다.
+- 검증: `:app:testDebugUnitTest` **69 suites / 294 tests / 실패·오류·skip 0**, `:app:lintDebug`, `:app:assembleDebug`, `:app:compileDebugAndroidTestKotlin`, `git diff --check` 통과. UI 4경로(일반 중단, QoR 대상 없음, 미수집, 15문항 수집 후 확인)와 종료설문 신규 기록 없음·기존 답 보존을 검사했다. instrumentation은 소스 컴파일만 했고 connected 실행·기기 설치는 하지 않았다.
+
+## 2026-09-25 첨부 연구계획서 v1.0 흐름 검증
+
+- 기준은 PR #4의 `e8f73e1a19b3d3f8abbe23e750208858d53b1327`과 첨부 연구계획서 v1.0이다. 최신 사용자 결정인 최종설문 외래 시행을 우선하며, 계획서에 남은 퇴원 전 최종설문·퇴원 전 참여 종료 문구는 정합성 보완 대상으로 구분했다.
+- 승인 리뷰를 요청했으나 연결 GitHub 계정이 PR 작성자와 같아 HTTP 422(자체 승인 불가)로 거절됐다. 승인 리뷰가 등록된 것으로 표시하지 않는다. 병합 의미인지는 사용자에게 확인 요청했다.
+- 수정 필요: 외래 최종 제출과 자동저장이 겹치면 제출 성공 후 초안으로 되돌아가 export에서 빠진다. 실제 Room과 제어된 coroutine dispatcher로 재현했다.
+- 최초 감사의 사후 실제 퇴원시각·+74h 이후 구제 수집 제안은 사용자 정정으로 철회했다. 퇴원 중단 절차 안에서만 당일 QoR를 선택 수집한다.
+- 수정 필요: 활성화 중 +8h 시점 SQL 삽입 실패 시 activated 상태와 +4h만 남고 대기 목록에서 빠진다. 활성화 상태·전체 일정 저장을 transaction으로 묶어야 한다.
+- 추가 확인: 실제 퇴원시각 입력은 이번 확정으로 제거했다. 문항 일부 응답은 DB 초안에 남아도 ANALYSIS에는 빠지므로 계획서의 문항별 미응답 분석을 그대로 지원하지 않는다. 일시 중단/재개/전면 동의철회와 동의 후 미활성화 집계는 별도 운영로그와의 계약을 명확히 해야 한다.
+- 검증: 기존 294개 + 관찰된 문제를 재현하는 임시 진단 6개 = **70 suites / 300 tests / 실패·오류·skip 0**. 진단 통과는 문제가 없다는 뜻이 아니다. unit은 실제 실행했으며 lintDebug, assembleDebug, compileDebugAndroidTestKotlin도 exit 0. 진단 소스와 상세 보고서는 작업의 outputs에 보존하고 제품 테스트 디렉터리에서 제거했다. 재생성된 샘플은 원복했다.
+- 이번에는 검토만 수행하여 앱 구현·Room/export 구조·원본 연구계획서를 변경하지 않았고 새 commit/push는 하지 않았다. 실기기 설치·connected 테스트는 미실시다.
+
+## 2026-09-25 마지막 입력창 종료 시 자동 연결 해제 보완
+
+- 사용자 정정에 따라 위 감사의 ‘중단 후 실제 퇴원시각 사후 입력 경로 필요’와 ‘+74h 이후 POD3 QoR 구제 필요’ 제안은 철회한다. 퇴원 사유로 중단하는 절차 안에서 해당일 QoR를 선택 수집하고, 환자가 거부하면 미수집으로 두면 된다. 마지막 창이 닫힌 뒤에는 구제를 다시 열지 않는다.
+- 기존 자동 해제는 앱 시작/화면 갱신에 의존했다. 이제 T0+74h 입력창 종료 경계 직후 무음 OS 콜백을 별도 예약한다. 마지막 시점 미제출 상태에서 알림을 꺼도 유지하며, 한 시점의 알림 취소와 분리한다. 재부팅/시각 변경 동기화도 종료 여부를 검사한다.
+- 콜백은 활성 연결만 해제하고 응답·중단 사유·withdrawal/follow_up 기록을 변경하지 않는다. Session Flow로 열린 화면에도 해제를 반영한다. 종료 후 오래된 중단 확인 버튼을 눌러도 불필요한 중단/구제 기록을 만들지 않는다. 과거 환자의 콜백이 다른 환자를 해제하지 않도록 대상 ID와 종료 여부를 transaction 안에서 확인한다.
+- 단순 시간 경과를 명시적 거부(refused)로 바꾸지 않는다. 기존 미완료·거부·DND 구분을 유지한다.
+- 추가 `PatientSessionExpiryTest` 8개: 마지막 미제출/알림 끄기에서도 종료 예약 유지, 무음 예약, 종료 경계, 응답·환자·추적 사건 보존, 다른 환자 보호, 재부팅/시각 변경 동기화 경로, 오래된 중단 확인 차단, 정확 알람 권한 거절, 백그라운드 해제의 UI 반영을 검사한다. 최종 검증은 **70 suites / 302 tests / 실패·오류·skip 0**이며 unit task는 실제 실행했다. lintDebug, assembleDebug, compileDebugAndroidTestKotlin, git diff --check 통과. 테스트가 다시 만든 샘플 파일은 원복했다.
+- 아래 후속 사용자 확정으로 종료 기준과 마지막 제출 시 해제까지 보완했다. 기기 설치·connected 실행·commit/push는 하지 않았다.
+
+## 2026-09-25 마지막 제출 즉시 해제 및 퇴원 종료 기준 확정
+
+- 사용자 확정: 마지막 +72h 정규 설문을 최종 제출하면 즉시 환자 연결을 해제한다. 제출하지 않으면 마지막 입력창(+74h) 종료 직후 해제한다. 앞 시점 미제출이 있어도 마지막 제출로 종료한다. 두 경우 모두 정상 종료이며 중단/퇴원/follow_up 기록을 만들지 않는다.
+- 최종 응답·시점 완료·연결 해제를 같은 Room transaction에 묶었다. 해제 저장 실패 시 제출도 rollback하며 이전 시점 제출·불완전한 마지막 답은 연결을 해제하지 않는다. 열린 화면에서도 Session Flow로 해제를 반영하고 종료 환자를 재연결 후보에서 제외한다.
+- 퇴원 사유 중단의 종료 기준은 **최종 중단 확인 버튼을 누른 시각**이다. 실제 퇴원 날짜/시각 입력을 제거했다. 해당일 미수집 QoR 수집/거부 선택은 유지하며 확정 시 재검사한다. 마지막 창 이후 구제 수집은 하지 않는다.
+- `withdrawn_at`을 확정 시각으로 쓰고 `withdrawal_reason=discharge`이면 이 시각 이후 target을 Primary 분모에서 제외한다. 기존 `discharge_datetime`은 과거 값 보존용이며 덮어쓰거나 신규 수집하지 않는다. Room 18/열 구조는 그대로이며 해석 계약은 export_version **16**으로 구분했다. DECISIONS·analysis_guide·export_spec·자동 생성 README/열 사전/샘플도 동기화했다.
+- 추가 검사: 최종 제출 즉시 해제/앞 시점 미제출 허용, 이전 시점·불완전 답 해제 차단, 해제 쓰기 실패 rollback, 제출 직후 화면 반영, 중복 제출 불변, 과거 퇴원시각 보존, 준비/확정 사이 날짜 변경 시 구제 저장 거절.
+- 최종 검증: **70 suites / 306 tests / 실패·오류·skip 0**. unit task 실제 재실행, lintDebug·assembleDebug·compileDebugAndroidTestKotlin·git diff --check 통과. 샘플의 무작위 UUID만 바뀐 부분은 기존 ID를 유지했다. 실기기 설치·connected 테스트·commit/push는 하지 않았다. 첨부 연구계획서 원문은 변경하지 않았다.
+
 ## Remaining
 
 코드에 아직 없는 것. 구현한 것처럼 적지 않는다.
@@ -67,7 +103,7 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - [ ] 알람: foreground, background, 프로세스 종료, 화면 꺼짐, 잠금, 재부팅, Doze, 배터리 최적화
 - [ ] 권한 해제: 알림, 전체 화면, 정확한 알람
 - [ ] 날짜를 하루 앞당김, 하루 뒤로 옮긴 뒤 원복, 시간대 변경, 자정을 넘는 방해금지
-- [ ] 제출 직전·직후 알람, 여러 시점 연속, 72시간 창이 닫힌 뒤 연결 해제
+- [ ] 제출 직전·직후 알람, 여러 시점 연속, 마지막 제출 직후/마지막 창이 닫힌 뒤 연결 해제
 - [ ] Hermes와 연구 설계·분석 논의 (`DECISIONS.md` + `analysis_guide.md` + `sample_clinical_export/`)
 - [ ] 3대 보내기 합본 시 병동 `study_id`가 기기 간에 안 겹치게 운영
 
@@ -84,7 +120,7 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - 환자경험 완료상태·시행맥락은 운영 메타데이터라 보내지 않는다. Room에는 남김.
 - 통증 조절 만족도 = 0–10 NRS.
 - 수술전 미제출 등록은 임의 종료 시 삭제하고 Study ID를 재사용한다.
-- 퇴원 시각은 연구 중단(퇴원)에서만 기록. 연결된 환자 탭의 추적/정기방문/비정기지원/기술이벤트 입력은 없앤다.
+- 퇴원 사유 중단 확정 시각을 기록하며 실제 퇴원시각은 수집하지 않는다. 연결된 환자 탭의 추적/정기방문/비정기지원/기술이벤트 입력은 없앤다.
 - 직원 화면에서 지운 방문·지원·기술은 보내기에도 넣지 않는다. `follow_up`은 연구 중단 시 자동 기록이라 JSON에 남긴다.
 - 온보딩은 도움 수준 0–4만 수집·보낸다. 추가 설명 횟수·온보딩 시간은 수집하지 않는다.
 - DND 제외 칸 이름은 `full_window_dnd_no_alert`.

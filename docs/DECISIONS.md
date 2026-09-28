@@ -2,7 +2,7 @@
 
 Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**으로 읽는다. 구현 세부는 링크한 문서로 간다. PRD_v1·옛 대화와 충돌하면 **이쪽이 맞다**.
 
-프로토콜 식별자: `feasibility-v1.1`. 앱 1.85, Room 18, export_version **15**.
+프로토콜 식별자: `feasibility-v1.1`. 앱 1.85, Room 18, export_version **16**.
 
 ## Design that must hold
 
@@ -11,15 +11,17 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 | 일정 | 술후 12시점 (4–72h). 창 ±1h(4–24h), ±2h(32–72h). T0 = 수술 종료. |
 | 활성화 | 술후 스케줄은 **활성화** 후에만. 활성화 안 함은 스케줄 없음. 온보딩 도움 4는 활성화 차단. v16 `t0_activation_status=null` + 기존 수술종료 경로는 스케줄 허용(legacy). |
 | 제출 | 시점당 최종 제출 1회. 제출 후 환자 재수정 없음. `EDIT_WINDOW_MINUTES`는 평가기 호환용이지 재수정 창이 아님. |
-| 준수율 | **Primary** = alert-opportunity protocol-adherent completion. 분모는 `t0_activation_status=activated`이고 수술후 `planned_at`가 actual `discharge_datetime`보다 이전 또는 같으며 `full_window_dnd_no_alert=1`이 아닌 시점. `discharge_datetime`이 비어 있으면 퇴원으로 자르지 않음. `status`·`is_withdrawn`·`withdrawal_reason`·`missing_reason`으로 분모 자격을 뒤집지 않음. **all-scheduled** descriptive completion(`status=completed` / assessments 행)은 key secondary이며 Primary가 아님. |
+| 준수율 | **Primary** = alert-opportunity protocol-adherent completion. 분모는 활성화 대상자의 수술후 시점 중 `full_window_dnd_no_alert=1`이 아닌 시점이다. `withdrawal_reason=discharge`이며 `withdrawn_at`가 있으면 `planned_at <= withdrawn_at`만 포함한다. 종료 기준은 **퇴원 사유로 중단을 확정한 시각**이다. 다른 중단 사유 또는 시각 누락이면 이 기준으로 자르지 않는다. `discharge_datetime`은 과거 실제 퇴원시각 보존용이며 v16 분모에는 사용하지 않는다. `status`·`is_withdrawn`·`missing_reason`만으로 분모를 뒤집지 않는다. **all-scheduled** descriptive completion은 key secondary다. |
 | QoR-15K | preop·24h·48h·72h. 문항 11–15는 **이미 역채점**(높을수록 좋음). 총점 `qor15_total`. 분석 시 다시 뒤집지 말 것. |
 | 식별자 | ANALYSIS: `study_id` / `visit_id`만. RESTRICTED_LINKAGE: `linkage_record_type` + 병동 `study_id` 또는 외래 `visit_id` + `patient_registration_number`. 나이·성별·시행일·PROM은 LINKAGE에 없음. 두 파일 모두 Downloads에 떨어지므로 운영상 분리. 최종 분석자료에는 등록번호를 빼고 비식별 longitudinal ID만 남긴다(그 ID는 앱이 만들지 않음). |
 | DND 제외 | Primary 제외의 source는 exported `full_window_dnd_no_alert`(창 **전체**가 당시 DND이고 표시된 알람=0). `dnd_initial_*`와 `dnd_change_count`(최초 설정 제외, 실제 값 변경을 30분 rolling gap으로 묶은 episode)와 shown/suppressed count는 QC. 이력만으로 시점별 DND 구간을 완전히 다시 만들 수는 없음. `quiet_hours`(50% 겹침)는 **신규 부여·내보내기 없음**. |
 | 기기사용 | `device_use_frequency` UI 폐기. 현 변수 `digital_self_efficacy_1to5`. |
 | 온보딩 | 수집·보내기는 `onboarding_assistance_level`(0–4)만. `additional_instruction_count`·`onboarding_duration_sec`는 Room 잔여이며 신규 저장·ANALYSIS에 없음. |
+| 중단 시 설문 | 병동 연구 중단 때 만족도·부담·사용성 최종설문과 환자경험 의견은 묻지 않고 외래에서 시행한다. `사유 → (퇴원 사유이면 당일 미수집 QoR 선택 수집 또는 미수집) → 중단 확인`으로 진행한다. 실제 퇴원 날짜·시각을 입력하지 않으며 최종 확인 버튼 시각을 자동 기록한다. 과거 종료설문 답·거부 기록은 보존한다. |
 | 자유기술 | PROM `free_text`는 신규 저장 안 함. `staff_note`는 연구진 시행상황·운영 메모. `patient_experience_comment`는 환자가 말한 앱 사용 경험을 연구진이 선택 입력(사용성 점수에 넣지 않음). 둘 다 성명·등록번호·병실을 적지 않음. `patient_experience_completion_status`·`patient_experience_admin_context`는 Room 잔여이며 ANALYSIS에 없음. |
-| 퇴원 | `withdrawal_reason=discharge`는 administrative observation end이다. ePROM discontinuation rate나 feasibility failure로 세지 않는다. 등록이 끝나면 미제출 시점은 `status=missed`이다. `discontinued` status는 분석 파일에 없다. 중단 시각에 창이 아직 안 끝난 미제출만 `missing_reason=discharged`. 창이 이미 지나 놓친 시점은 그 이유를 덮지 않는다. DND로 놓친 시점은 `quiet_hours`를 넣지 않고 `full_window_dnd_no_alert`로 표시한다. Primary 분모는 `planned_at`와 actual `discharge_datetime`으로 자른다. 기존 제출은 지우지 않음. 시각은 **연구 중단 → 퇴원에 의한 중단**에서 기록. 퇴원일 달력에 예정된 QoR-15K(24h·48h·72h)를 아직 제출하지 않았으면 그 절차에서 1회 구제 수집할 수 있다. 이미 제출한 날은 다시 묻지 않는다. 놓쳤거나 DND로 알림이 억제된 경우에도 구제 수집은 가능하다. 구제 수집은 `pre_discharge_qor_rescue=1`이며 `status=completed`가 아니다. 일차 시간창 내 완료율에 넣지 않는다. 작성 시각은 `qor_rescue_submitted_at`, T0 이후 경과시간은 `qor_rescue_hours_since_t0`. 거부하거나 응답할 수 없으면 구제 수집 없이 미수집으로 남긴다. |
+| 퇴원 | `withdrawal_reason=discharge`는 administrative observation end로 ePROM 중단 실패율에 넣지 않는다. **퇴원 사유로 중단을 확정한 시각**을 `withdrawn_at`에 남기고 이후 target만 Primary 분모에서 제외한다. 실제 퇴원시각은 신규 수집하지 않고 기존 `discharge_datetime`은 보존한다. 이미 제출한 답과 창이 끝난 미제출 이유는 덮지 않는다. 중단 확정일 달력에 예정된 24·48·72h QoR가 미수집이면 절차 안에서 1회 구제 수집할 수 있다. 거부하면 미수집이다. 구제는 `pre_discharge_qor_rescue=1`이고 정규 completed가 아니며 `qor_rescue_submitted_at`도 확정 버튼 시각이다. 준비와 확정 사이 날짜가 바뀌면 대상을 재검사하고 불일치한 응답을 저장하지 않는다. 정상 종료 후에는 구제를 다시 열지 않는다. |
 | 알림 진행 | 창이 끝나면 앱을 다시 열지 않아도 N+1 알람(window-expired). |
+| 정상 종료 | **마지막 +72h 정규 설문을 최종 제출했거나 마지막 창(±2h)이 닫히면** 연결만 자동 해제한다. 앞 시점에 미제출이 있어도 마지막 시점 제출은 정상 종료다. 최종 응답·시점 완료·연결 해제는 한 transaction이며 알람 취소는 commit 이후다. 마지막 미제출이면 T0+74h 경계 직후 무음 콜백으로 해제하며 재부팅/시각 변경/앱 복귀에서도 검사한다. 정상 종료는 withdrawal/follow_up을 만들거나 실제 퇴원으로 표시하지 않는다. 기존 답은 보존하고 시간 경과를 명시적 거부로 변환하지 않는다. |
 | 작성 시간 | `opened_at`, `first_response_at`, `submitted_at`, `active_fill_sec`. 벽시계 초 칸은 없음. |
 | provenance | 앱/Room/프로토콜 버전은 씀. Git commit은 비움(주입하지 않음). |
 
@@ -80,6 +82,7 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 | `PRD_v1.md`, `timepoint_engine.md` | 초기 문서. 충돌 시 이 파일·schedule_final이 우선 |
 
 ## Open (연구 쪽)
+
 
 - IRB/식별자 운영: 연결파일 보관 주체·폐기는 앱이 강제하지 않음.
 - 분석 스크립트·통계 모형은 이 저장소 밖(Hermes 논의)에서 정함.
