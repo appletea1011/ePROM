@@ -13,7 +13,7 @@
 - manifest·SHA-256은 아직 미구현입니다. 구현 시 파일 생성 후 companion manifest에 기록할 예정입니다.
 - 컬럼 사전: 코드의 `AnalysisCatalog` / `ExportSchema.columns`와 동일. 생성 파일: `docs/sample_clinical_export/data_dictionary.csv`, `file_map.csv`.
 
-`export_version`: **16**. 분석 파일에는 `patient_registration_number`가 없습니다. 태블릿 ANALYSIS는 README + JSON + 표 3개만 씁니다. 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. `additional_instruction_count`·`onboarding_duration_sec`·`patient_experience_completion_status`·`patient_experience_admin_context`는 Room에만 남고 보내지 않습니다. `staff_note`는 `patient_experience_comment` 왼쪽 칸입니다. `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`는 `dnd_initial_enabled` 다음에 있습니다.
+`export_version`: **17**. 분석 파일에는 `patient_registration_number`가 없습니다. 태블릿 ANALYSIS는 README + JSON + 표 3개만 씁니다. 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. `additional_instruction_count`·`onboarding_duration_sec`·`patient_experience_completion_status`·`patient_experience_admin_context`는 Room에만 남고 보내지 않습니다. `staff_note`는 `patient_experience_comment` 왼쪽 칸입니다. `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`는 `dnd_initial_enabled` 다음에 있습니다.
 
 Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당시 effective DND로 덮이고 표시된 알람이 0**일 때만 참입니다. 이 값을 Primary 제외의 source로 씁니다. `dnd_change_count`는 QC용이며, 이력만으로 DND 구간을 완전히 재구성하지는 않습니다. `quiet_hours`(창의 50% 겹침)는 신규 부여하지 않고 내보내기에도 넣지 않습니다.
 
@@ -79,7 +79,7 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 ## JSON
 ```json
 {
-  "export_version": 16,
+  "export_version": 17,
   "app_version": "1.85",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-14T09:00:00+09:00",
@@ -125,4 +125,15 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 
 퇴원 사유 중단의 종료 기준은 실제 퇴원시각이 아닌 최종 확인 버튼 시각이다. 기존 `withdrawn_at`/JSON `discontinuation.withdrawn_at`에 기록하고, 사유가 discharge일 때만 `planned_at <= withdrawn_at`로 Primary 분모를 자른다. `discharge_datetime`은 과거 실제 퇴원시각을 보존하는 칸으로 신규 입력하지 않는다. 상세 해석은 `analysis_guide.md`를 따른다. 열/Room 구조는 유지하고 해석 계약 변경을 export_version 16으로 구분한다.
 
+2026-09-29 확정(README 문구 추가): 분석 경계는 병동 ePROM 추가 수집을 실제로 멈춘 시각이다. 확인 버튼이 늦게 눌렸으면 `withdrawn_at`을 고치지 않고 운영기록으로 판정한다. 그날 앞서 `refused`인 QoR 시점도 퇴원 구제 대상이다. `patient_request`는 전체 동의철회를 구분하지 않으며 일시 중단·재개 기록은 없다.
+
 마지막 정규 설문 제출 또는 마지막 창 만료는 연결만 해제하며 중단 사건이나 퇴원시각을 만들지 않는다.
+
+## v17 (2026-09-29)
+
+열·파일 구성은 v16과 같다. 생성 규칙만 바뀐다.
+
+- CSV `staff_note`·`patient_experience_comment`·`activation_failure_other_text`는 `CsvCells.formulaSafe`로 `= + - @`(와 탭·CR) 시작 시 `'`를 앞에 붙인다. JSON은 원문.
+- 알람 예약 이벤트(`scheduled`·`intended`·`dnd_pre_shift`·`dnd_pre_drop`)는 `PatientReminderSynchronizer`가 같은 `intended_at`의 마지막 예약 결정(종류·OS 예약 시각)과 다를 때만 기록한다. OS 알람 재등록은 매번 한다. `dnd_pre_shift`는 뒤따르는 `scheduled` 행으로 판단한다.
+- provenance `room_schema_version` = `AppDatabase.SCHEMA_VERSION`(19), `configuration_version` = `eprom-room19-feasibility-v1.1`. 기술사건 `configuration_ref`도 새 값을 쓴다. 이전 행은 고치지 않는다.
+- JSON 최상위 배열 `surgery_end_changes`(Room 19 `surgery_end_history`): `event_id`, `study_id`, `changed_at`, `previous_surgery_end`, `new_surgery_end`. 누가 바꿨는지는 남기지 않는다(늘 연구진). 같은 값으로 저장하면 행을 만들지 않는다. CSV에는 없다. 수정은 원래 T0의 첫 설문 창이 열리기 전에만 받으므로 모든 수술후 `planned_at`이 새 T0 기준이다.

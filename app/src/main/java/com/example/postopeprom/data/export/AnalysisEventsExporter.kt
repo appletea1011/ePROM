@@ -1,8 +1,10 @@
 package com.example.postopeprom.data.export
 
+import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.FollowUpEventEntity
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
+import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
 import com.example.postopeprom.domain.StudyProtocol
 import java.time.ZoneId
 
@@ -11,7 +13,7 @@ data class AnalysisProvenance(
     val generatedAt: String,
     val timezone: String,
     val appVersion: String,
-    val roomSchemaVersion: Int = 17,
+    val roomSchemaVersion: Int = AppDatabase.SCHEMA_VERSION,
     val protocolVersion: String = StudyProtocol.PROTOCOL_VERSION,
     val instrumentVersion: String = StudyProtocol.INSTRUMENT_VERSION,
     val configurationVersion: String = StudyProtocol.CONFIGURATION_VERSION,
@@ -21,7 +23,8 @@ data class AnalysisProvenance(
 data class AnalysisSideDatasets(
     val notificationJobs: List<NotificationJobEntity> = emptyList(),
     val dndHistory: List<NotificationPolicyHistoryEntity> = emptyList(),
-    val followUps: List<FollowUpEventEntity> = emptyList()
+    val followUps: List<FollowUpEventEntity> = emptyList(),
+    val surgeryEndChanges: List<SurgeryEndHistoryEntity> = emptyList()
 )
 
 object AnalysisEventsExporter {

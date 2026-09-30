@@ -34,7 +34,7 @@ fun AdminPreopSurveyTab(
             Text(
                 text = "수술전 설문이 열려 있습니다.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary
+                color = MaterialTheme.colorScheme.primary
             )
         }
     }

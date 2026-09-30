@@ -17,6 +17,15 @@ class DndTimeFormatTest {
         assertEquals(6 * 60, DndTimeFormat.parseCompactToMinuteOfDay("0600"))
     }
 
+    /** WP-5: 방해금지도 10분 단위 선택기로 고르므로 예전 값은 가장 가까운 10분 칸으로 보입니다. */
+    @Test
+    fun picker_value_snaps_to_ten_minute_grid() {
+        assertEquals("2300", DndTimeFormat.minuteOfDayToPickerHhmm(23 * 60))
+        assertEquals("0700", DndTimeFormat.minuteOfDayToPickerHhmm(7 * 60))
+        assertEquals("2250", DndTimeFormat.minuteOfDayToPickerHhmm(22 * 60 + 45))
+        assertEquals("2350", DndTimeFormat.minuteOfDayToPickerHhmm(23 * 60 + 58))
+    }
+
     @Test
     fun parse_threeDigits() {
         assertEquals(9 * 60 + 30, DndTimeFormat.parseCompactToMinuteOfDay("930"))

@@ -1,31 +1,31 @@
 # Admin/Patient Flow Spec
 
-> **Assessment schedule:** [`assessment_schedule_final.md`](assessment_schedule_final.md)
+> 갱신 2026-09-29. 앱 1.85 화면 기준. 일정·창은 [`assessment_schedule_final.md`](assessment_schedule_final.md), 연구 계약은 [`DECISIONS.md`](DECISIONS.md)가 우선.
+> 태블릿은 세로 고정. 앱 안 「설명서」(`StaffGuide.kt`)가 같은 순서를 단계별로 안내한다.
 
-## Entry screen
-- Buttons:
-  - `환자 설문 시작`
-  - `관리자 모드`
+## 시작
 
-## Admin mode (PIN protected)
-1. Enter or select `study_id`.
-2. Set `surgery_end_time` (date + 10-minute-step time).
-3. Set patient registration number.
-4. Auto-generate assessments for **4, 8, 12, 16, 20, 24, 32, 40, 48, 56, 64, 72h**.
-5. Set daily 방해금지 window after discussing with patient.
-6. Save and lock patient session.
-7. Hand tablet to patient.
+- 연결된 환자가 있으면 환자 화면, 없으면 직원 PIN 화면으로 연다.
+- 환자 화면에서 직원 화면으로는 뒤로가기·「직원 홈」·제목 길게 누르기 모두 PIN을 거친다.
 
-## Patient mode (locked session)
-- Patient cannot change study ID or logout.
-- UI shows **one** current or next assessment using timepoint logic.
-- While waiting for the next timepoint: patient selects **first alarm time** (30-minute steps from window start; **window-end time is not offered**; default = **planned/target time**). Slots that fall in 방해금지 are disabled and shown muted. Labels are clock times only (no “창 시작” / “창 끝”).
-- Alarms fire at the chosen time, then every **30 minutes until that timepoint is submitted** (or the window ends). A separate last reminder fires **10 minutes before** window end.
-- Questionnaire submission requires all mandatory fields; **제출 완료** finalizes the timepoint (no re-entry).
-- Previously submitted timepoints are never shown again for data entry.
+## 병동 (한 태블릿 = 한 환자 연결)
 
-## Daily admin visit flow
-1. Admin authenticates with PIN.
-2. Reviews adherence (admin data tab).
-3. Adjusts 방해금지 window if needed → saves → reminders reschedule immediately.
-4. CSV export when ready for PC transfer.
+1. **등록** — 직원 홈 → 「환자 등록 · 설명 · 수술전 설문」. Study(자동 일련번호), 환자등록번호, 방해금지(기본 23:00~07:00). 같은 등록번호는 한 기기에 한 번만.
+2. **설명** — QoR 2부 역방향 안내, 알람 선택 예시. 「수술전 설문 시작」.
+3. **수술전 설문(환자)** — 디지털 자기효능 → PROM → QoR-15K. 이 단계에서는 뒤로가기로 나갈 수 없고 「의료진 종료」만 있다(미제출이면 등록 취소 확인).
+4. **온보딩 도움 수준(직원)** — 제출 직후 같은 화면에서 0–4를 저장해야 「다음 환자 등록」·「직원 홈」이 나온다. 4는 활성화 불가.
+5. **수술 종료·전달** — 수술이 끝나면 같은 태블릿에서 「수술 종료 · 전달」(대기 인원 표시). 환자 선택 → 수술 종료 날짜·시각(10분 단위) → 「활성화하고 이 환자에게 전달」 → 알림·정확한 알람 권한과 병원 표준시(5분 미만) 확인 → 환자 화면(화면 고정). 활성화하지 않으면 「드랍」에서 사유.
+6. **환자 사용** — 대기 화면에서 첫 알람 시각 선택(방해금지 시각 불가) → 창이 열리면 설문 → 제출(재수정 없음) 또는 「이번 설문만 거부」.
+7. **일일 방문(평일)** — PIN → 「연결된 환자」: 진행 요약(제출 칸을 누르면 답 보기), 수술 종료 시각 수정(첫 설문 창이 열리기 전까지만), 연구진 특이사항, 환자경험 메모, 방해금지 변경, 「활성 대상 해제」(연결만 풀기, 다시 연결 가능).
+8. **종료**
+   - 정상: 마지막 +72h 제출 또는 마지막 창 종료 뒤 연결 자동 해제.
+   - 중단: 「연구 중단」 → 사유 → (퇴원이고 오늘 QoR 미수집이면 구제 수집 또는 미수집) → 확인. 확인 시각이 중단 시각이며, 병동 수집을 멈춘 때 바로 누른다. 병동 종료 설문은 없다.
+9. **회수·재사용** — 「데이터 보내기」에서 ANALYSIS와 RESTRICTED_LINKAGE를 따로 보내고(각각 PIN) PC로 복사한 뒤에만 삭제.
+
+## 외래 (병동 등록과 무관)
+
+직원 홈 → 「수술 후 외래 설문」 → 방문 정보(등록번호·나이·성별·시행일, 직원 입력) → 「설문 시작」 → 환자가 QoR-15K, 통증 조절 만족도(0–10), 부담(0–10), 사용성 9문항 → 제출 → 「다음 환자」. 작성 중 뒤로가기는 「의료진 종료」와 같은 확인을 거친다. 외래 대상 여부는 앱이 판정하지 않는다.
+
+## 기기 준비
+
+「기기 설정」에서 네 가지 권한(알림, 정확한 알람, 전체 화면 알림, 배터리 최적화 제외), 기기 이름, PIN. 「화면 점검」은 저장되지 않는 미리보기.

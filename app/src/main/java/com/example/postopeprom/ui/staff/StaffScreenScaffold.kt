@@ -92,15 +92,8 @@ fun StaffScreenScaffold(
     }
 }
 
-fun staffMessageLooksLikeError(message: String): Boolean =
-    message.contains("오류") ||
-        message.contains("실패") ||
-        message.contains("올바르지") ||
-        message.contains("일치하지") ||
-        message.contains("보내기 실패") ||
-        message.contains("삭제 실패") ||
-        message.contains("목록 로드") ||
-        message.contains("없습니다") ||
-        message.contains("입력해") ||
-        message.contains("확인해") ||
-        message.contains("필요")
+/**
+ * `UiState.message`는 실패·입력 확인 요청 전용입니다. 성공·안내는 snackbar/toast로 보냅니다.
+ * 예전에는 문구 키워드로 추측해 "선택해 주세요"·"저장하지 못했습니다" 같은 실패가 안내색으로 보였습니다.
+ */
+fun staffMessageLooksLikeError(message: String): Boolean = message.isNotBlank()

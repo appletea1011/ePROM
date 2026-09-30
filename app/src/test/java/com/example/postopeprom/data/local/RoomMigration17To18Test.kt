@@ -65,7 +65,8 @@ class RoomMigration17To18Test {
 
         // Opening production Room runs its complete schema validator after the migration.
         val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(DatabaseProvider.MIGRATION_17_18).allowMainThreadQueries().build()
+            .addMigrations(DatabaseProvider.MIGRATION_17_18, DatabaseProvider.MIGRATION_18_19)
+            .allowMainThreadQueries().build()
         try {
             assertEquals("99999999", room.patientDao().getByStudyId("ePROM-001")?.patientRegistrationNumber)
             val a = room.assessmentDao().getById("a1")!!
@@ -82,7 +83,7 @@ class RoomMigration17To18Test {
             assertEquals("ePROM-001", room.sessionDao().getAppSession()?.lockedStudyId)
             assertEquals("tablet", room.sessionDao().getPreferencesOnce()?.deviceLabel)
             assertEquals("h1", room.sessionDao().listPolicyHistoryForStudy("ePROM-001").single().historyId)
-            assertEquals(18, room.openHelper.writableDatabase.version)
+            assertEquals(AppDatabase.SCHEMA_VERSION, room.openHelper.writableDatabase.version)
             room.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
         } finally {
             room.close()

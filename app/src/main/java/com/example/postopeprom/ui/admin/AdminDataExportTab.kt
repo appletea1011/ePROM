@@ -38,6 +38,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.postopeprom.data.model.AppConstants
+import com.example.postopeprom.domain.ExportBeforeDelete
+import com.example.postopeprom.domain.KoreanRelativeDateTime
 import com.example.postopeprom.domain.MissingReason
 import com.example.postopeprom.domain.StaffTourTarget
 import com.example.postopeprom.ui.AdminDataCell
@@ -51,6 +53,7 @@ import com.example.postopeprom.ui.staff.LocalStaffTour
 import com.example.postopeprom.ui.staff.staffTourTarget
 
 private sealed class PendingPinAction {
+    data object ExportBoth : PendingPinAction()
     data object ExportAnalysis : PendingPinAction()
     data object ExportLinkage : PendingPinAction()
     data object DeleteAll : PendingPinAction()
@@ -74,6 +77,20 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
 
     LaunchedEffect(Unit) {
         vm.refreshAdminDataExportOverview()
+        vm.refreshExportLog(context)
+    }
+    // WP-8: 삭제 확인창마다 이 기기의 마지막 보내기 시각을 붙입니다.
+    val exportNote = ExportBeforeDelete.note(
+        analysisAt = uiState.lastAnalysisExportAtEpochMs,
+        linkageAt = uiState.lastLinkageExportAtEpochMs,
+        format = { KoreanRelativeDateTime.formatDateTime(it) }
+    )
+    @Composable
+    fun ExportNoteText() {
+        Text(
+            exportNote.text,
+            color = if (exportNote.warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 
     val touring = LocalStaffTour.current?.session != null
@@ -110,14 +127,25 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
 
         Spacer(modifier = Modifier.height(16.dp))
         PrimaryBlueButton(
-            text = "분석 파일 보내기 (JSON + 표 3개)",
+            text = "분석 파일 + 제한 연결파일 한 번에 보내기",
             enabled = !touring,
+            onClick = {
+                pinInput = ""
+                pendingPinAction = PendingPinAction.ExportBoth
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
             onClick = {
                 pinInput = ""
                 pendingPinAction = PendingPinAction.ExportAnalysis
             },
+            enabled = !touring,
             modifier = Modifier.fillMaxWidth()
-        )
+        ) {
+            Text("분석 파일만 보내기 (JSON + 표 3개)")
+        }
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(
             onClick = {
@@ -127,7 +155,7 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
             enabled = !touring,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("제한 연결파일 보내기 (RESTRICTED_LINKAGE)")
+            Text("제한 연결파일만 보내기 (RESTRICTED_LINKAGE)")
         }
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(
@@ -148,16 +176,19 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
             onDismissRequest = { rowPendingDelete = null },
             title = { Text("데이터 삭제 확인") },
             text = {
-                Text(
-                    when (pending) {
-                        is PendingRowDelete.Study ->
-                            "${pending.kindLabel} · 연구ID ${pending.studyId} 를 삭제하시겠습니까?\n" +
-                                "연결된 평가·응답이 모두 지워지며 복구할 수 없습니다."
-                        is PendingRowDelete.Outpatient ->
-                            "수술 후 외래 설문 · 등록번호 ${pending.registration} 를 삭제하시겠습니까?\n" +
-                                "이 방문 기록이 지워지며 복구할 수 없습니다."
-                    }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        when (pending) {
+                            is PendingRowDelete.Study ->
+                                "${pending.kindLabel} · 연구ID ${pending.studyId} 를 삭제하시겠습니까?\n" +
+                                    "연결된 평가·응답이 모두 지워지며 복구할 수 없습니다."
+                            is PendingRowDelete.Outpatient ->
+                                "수술 후 외래 설문 · 등록번호 ${pending.registration} 를 삭제하시겠습니까?\n" +
+                                    "이 방문 기록이 지워지며 복구할 수 없습니다."
+                        }
+                    )
+                    ExportNoteText()
+                }
             },
             confirmButton = {
                 TextButton(
@@ -186,9 +217,12 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
             onDismissRequest = { showDeleteAllConfirm = false },
             title = { Text("기기 데이터 삭제") },
             text = {
-                Text(
-                    "PC에 CSV·JSON을 저장했는지 확인했나요? 삭제하면 이 태블릿의 모든 병동·수술 전 설문·수술 후 외래 설문·평가·응답이 지워지며 복구할 수 없습니다."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "PC에 CSV·JSON을 저장했는지 확인했나요? 삭제하면 이 태블릿의 모든 병동·수술 전 설문·수술 후 외래 설문·평가·응답이 지워지며 복구할 수 없습니다."
+                    )
+                    ExportNoteText()
+                }
             },
             confirmButton = {
                 TextButton(
@@ -217,6 +251,8 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         when (pinAction) {
+                            PendingPinAction.ExportBoth ->
+                                "분석 파일과 제한 연결파일을 다운로드에 저장합니다. 등록번호는 연결파일에만 있으니 두 묶음을 따로 보관하세요."
                             PendingPinAction.ExportAnalysis ->
                                 "분석 파일을 다운로드에 저장합니다. 환자등록번호는 포함되지 않습니다."
                             PendingPinAction.ExportLinkage ->
@@ -244,6 +280,7 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
                         pendingPinAction = null
                         pinInput = ""
                         when (pinAction) {
+                            PendingPinAction.ExportBoth -> vm.exportBothBundles(context, pin)
                             PendingPinAction.ExportAnalysis -> vm.exportAllStudyDataAsCsv(context, pin)
                             PendingPinAction.ExportLinkage -> vm.exportRestrictedLinkage(context, pin)
                             PendingPinAction.DeleteAll -> vm.deleteAllLocalStudyDataAfterTransfer(pin)

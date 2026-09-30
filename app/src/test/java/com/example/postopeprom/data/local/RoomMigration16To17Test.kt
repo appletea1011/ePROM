@@ -71,7 +71,11 @@ class RoomMigration16To17Test {
         sqlite.close()
 
         val room = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(DatabaseProvider.MIGRATION_16_17, DatabaseProvider.MIGRATION_17_18)
+            .addMigrations(
+                DatabaseProvider.MIGRATION_16_17,
+                DatabaseProvider.MIGRATION_17_18,
+                DatabaseProvider.MIGRATION_18_19
+            )
             .allowMainThreadQueries()
             .build()
 

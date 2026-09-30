@@ -1,6 +1,9 @@
 # Domain and Room Schema
 
-Room **17**. v16에서 올라온 기존 행의 활성화·온보딩·DND 최초값·퇴원 시각은 **null(legacy/unknown)** 이며 migration이 값을 추정하지 않습니다.
+Room **19**. v16에서 올라온 기존 행의 활성화·온보딩·DND 최초값·퇴원 시각은 **null(legacy/unknown)** 이며 migration이 값을 추정하지 않습니다. 아래 표 목록은 17 기준이고, 이후 가산분은 다음과 같습니다(전체 스키마 원본은 `app/schemas/.../19.json`).
+
+- 18: `assessments.pre_discharge_qor_rescue` INTEGER(기본 0), `assessments.qor_rescue_submitted_at_epoch_ms` INTEGER nullable
+- 19: `surgery_end_history` — `history_id` TEXT PK, `study_id` TEXT, `changed_at_epoch_ms`, `previous_surgery_end_epoch_ms`, `new_surgery_end_epoch_ms` INTEGER. 활성화 뒤 T0 수정 기록(append-only). 수정자는 남기지 않음(늘 연구진). 환자 삭제 때 함께 삭제
 
 ## Tables
 - `patients`

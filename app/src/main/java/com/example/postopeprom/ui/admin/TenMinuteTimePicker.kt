@@ -29,8 +29,9 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** 10분 단위 시·분 선택기. 수술 종료 시각과 방해금지 시작·종료(WP-5)에 씁니다. 값은 HHmm. */
 @Composable
-fun SurgeryEndTenMinuteTimePicker(
+fun TenMinuteTimePicker(
     timeHhMm: String,
     onTimeChange: (String) -> Unit,
     modifier: Modifier = Modifier

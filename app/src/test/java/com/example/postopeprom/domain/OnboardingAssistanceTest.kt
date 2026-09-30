@@ -1,6 +1,8 @@
 package com.example.postopeprom.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnboardingAssistanceTest {
@@ -13,5 +15,24 @@ class OnboardingAssistanceTest {
         assertEquals("일부 직접적인 조작 도움이 필요", OnboardingAssistanceLevel.PartialHandsOn.labelKo)
         assertEquals("독립적인 사용이 어려움", OnboardingAssistanceLevel.UnableIndependent.labelKo)
         assertEquals(listOf(0, 1, 2, 3, 4), OnboardingAssistanceLevel.entries.map { it.code })
+    }
+
+    /** WP-4: 전달 대기 목록에서 도움 수준이 빠진 환자를 바로 알아볼 수 있게 합니다. */
+    @Test
+    fun handoff_caption_flags_missing_level() {
+        assertEquals(
+            "수술전 설문 제출 9/29 10:00 · 도움 수준 미기록",
+            OnboardingAssistance.handoffCaption("9/29 10:00", null)
+        )
+        assertEquals("수술전 설문 제출 9/29 10:00", OnboardingAssistance.handoffCaption("9/29 10:00", 2))
+    }
+
+    /** 수술전 설문을 제출하고 도움 수준을 저장하기 전에는 등록 화면을 떠날 수 없습니다(2026-09-29). */
+    @Test
+    fun leaving_enrollment_requires_saved_level_after_submission() {
+        assertTrue(OnboardingAssistance.mustRecordBeforeLeaving(submitted = true, saved = false, inspect = false))
+        assertFalse(OnboardingAssistance.mustRecordBeforeLeaving(submitted = true, saved = true, inspect = false))
+        assertFalse(OnboardingAssistance.mustRecordBeforeLeaving(submitted = false, saved = false, inspect = false))
+        assertFalse("화면 점검은 저장하지 않음", OnboardingAssistance.mustRecordBeforeLeaving(true, false, inspect = true))
     }
 }

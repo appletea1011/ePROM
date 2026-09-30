@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.example.postopeprom.domain.ActivationPreflight
 import com.example.postopeprom.domain.ActivationReadiness
@@ -42,6 +43,48 @@ class ActivationPreflightDialogTest {
         composeRule.onNodeWithText("병원 표준시와 비교하세요.", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("차이가 5분 이상이면", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText(ActivationPreflight.CLOCK_CONFIRM_LABEL).assertIsDisplayed()
+        composeRule.onNodeWithTag("activation-preflight-confirm").assertIsNotEnabled()
+    }
+
+    @Test
+    fun tapping_the_confirmation_text_checks_the_box() {
+        var confirmed: Boolean? = null
+        composeRule.setContent {
+            PostOpTheme {
+                ActivationPreflightDialog(
+                    readiness = ActivationReadiness.allGranted,
+                    clockConfirmed = false,
+                    onClockConfirmedChange = { confirmed = it },
+                    onOpenSetting = {},
+                    onConfirm = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText(ActivationPreflight.CLOCK_CONFIRM_LABEL).performClick()
+        org.junit.Assert.assertEquals(true, confirmed)
+    }
+
+    @Test
+    fun shows_entered_t0_and_blocks_a_t0_more_than_four_hours_ahead() {
+        val now = 1_800_000_000_000L
+        composeRule.setContent {
+            PostOpTheme {
+                ActivationPreflightDialog(
+                    readiness = ActivationReadiness.allGranted,
+                    clockConfirmed = true,
+                    onClockConfirmedChange = {},
+                    onOpenSetting = {},
+                    onConfirm = {},
+                    onDismiss = {},
+                    surgeryEndEpochMs = now + 5 * 3_600_000L,
+                    nowEpochMs = { now }
+                )
+            }
+        }
+        composeRule.onNodeWithTag("activation-preflight-t0").assertIsDisplayed()
+        composeRule.onNodeWithText("지금부터 5시간 뒤").assertIsDisplayed()
+        composeRule.onNodeWithText("4시간보다 뒤", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("activation-preflight-confirm").assertIsNotEnabled()
     }
 

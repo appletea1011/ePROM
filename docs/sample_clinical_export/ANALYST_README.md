@@ -1,4 +1,4 @@
-SNUBH ePROM ANALYSIS (export_version 16)
+SNUBH ePROM ANALYSIS (export_version 17)
 
 LLM에 넣을 때
 1) 이 README
@@ -23,6 +23,8 @@ RESTRICTED_LINKAGE 와 등록번호는 넣지 마세요.
   t0_activation_status=activated 이고 full_window_dnd_no_alert=1 이 아닌 수술후 시점이 분모입니다.
   withdrawal_reason=discharge 이고 withdrawn_at 이 있으면 planned_at <= withdrawn_at 인 시점만 포함합니다.
   종료 기준은 퇴원 사유로 중단을 확정한 시각입니다. CSV는 patients.withdrawn_at, JSON은 discontinuation.withdrawn_at 입니다.
+  분석 경계는 병동 ePROM 추가 수집을 실제로 멈춘 시각입니다. 확인 버튼이 늦게 눌렸으면 withdrawn_at 을 고치지 말고
+  운영기록으로 실제 중단 시각을 판정해 근거를 이 파일 밖에 남기세요. 앱은 이 예외를 자동으로 처리하지 않습니다.
   다른 중단 사유이거나 시각이 없으면 이 기준으로 자르지 않습니다. status, is_withdrawn, missing_reason 만으로 분모를 바꾸지 않습니다.
   discharge_datetime 은 과거 실제 퇴원 시각 보존용이며 v16의 분모 기준이 아닙니다.
 - all-scheduled descriptive completion 은 status=completed / assessments 행입니다. Primary가 아닙니다. key secondary 입니다.
@@ -30,6 +32,8 @@ RESTRICTED_LINKAGE 와 등록번호는 넣지 마세요.
 - 등록이 끝난 환자의 미제출 시점은 pending/active 로 두지 않고 missed 입니다.
 - withdrawal_reason=discharge 는 administrative observation end 입니다. ePROM discontinuation rate 로 세지 않습니다.
 - pre_discharge_qor_rescue=1 은 퇴원 전 QoR-15K 구제 수집입니다. status=completed 가 아니며 시간창 내 완료율에 넣지 않습니다. 작성 시각은 qor_rescue_submitted_at, T0 이후 시간은 qor_rescue_hours_since_t0 입니다.
+  그날 앞서 거부(missing_reason=refused)한 QoR 시점도 구제 대상이며, 구제 후에도 refused 는 남습니다.
+- withdrawal_reason=patient_request 는 ePROM 중단과 전체 동의철회를 구분하지 않습니다. 일시 중단·재개 기록은 없습니다.
 - 퇴원 사유 중단 확정 시각 이전/같은 target 가 미완료이면 primary noncompletion 입니다.
 - 퇴원 사유 중단 확정 시각 이후 target 만 Primary 분모에서 뺍니다.
 - 마지막 정규 설문 제출 또는 마지막 창 종료는 정상 종료로 연결만 해제하며, withdrawal/follow_up 기록을 만들지 않습니다.
@@ -53,3 +57,11 @@ QoR-15K
 missing_reason
 - refused | discharged | other
 - 창이 지났는데 이유가 없으면 빈 칸 + status=missed
+
+export_version 17 변경
+- CSV의 staff_note, patient_experience_comment, activation_failure_other_text 가 = + - @ 로 시작하면 앞에 ' 를 붙입니다(Excel 수식 실행 방지). JSON은 원문입니다.
+- JSON 알람 이벤트의 scheduled / intended / dnd_pre_shift / dnd_pre_drop 은 예약 결정이 바뀔 때만 기록합니다. 16 이하 파일에는 화면 복귀마다 같은 행이 반복될 수 있으니 행 수를 알람 수로 세지 마세요.
+- provenance 의 room_schema_version 은 실제 DB 버전(19), configuration_version 은 eprom-room19-feasibility-v1.1 입니다.
+- JSON surgery_end_changes 는 활성화 뒤 연구진이 수술 종료 시각(T0)을 바꾼 기록입니다(이전·새 값, 바꾼 시각).
+  수정은 원래 T0의 첫 설문 창이 열리기 전에만 할 수 있어 모든 수술후 planned_at 이 새 T0 기준입니다.
+  T0를 앞당겼으면 새 창의 앞부분이 changed_at 보다 앞설 수 있습니다(그 구간에는 알람이 없었음).

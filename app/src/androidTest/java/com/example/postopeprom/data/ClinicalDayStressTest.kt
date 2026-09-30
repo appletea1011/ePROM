@@ -16,7 +16,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -70,7 +69,7 @@ class ClinicalDayStressTest {
         assertEquals(listOf("Maxigesic-001", "Welpass-001"), waiting)
 
         val firstEnd = localToday(14, 0)
-        repository.updateSurgeryEndForStudy("Welpass-001", firstEnd)
+        repository.updateSurgeryEndForStudy("Welpass-001", firstEnd, firstEnd)
         repository.lockPatientSession("Welpass-001", firstEnd)
         assertEquals("Welpass-001", repository.getLockedStudyId())
         assertTrue(repository.listHandoffCandidates().none { it.studyId == "Welpass-001" })
@@ -83,7 +82,7 @@ class ClinicalDayStressTest {
         }
 
         val secondEnd = localToday(16, 30)
-        repository.updateSurgeryEndForStudy("Maxigesic-001", secondEnd)
+        repository.updateSurgeryEndForStudy("Maxigesic-001", secondEnd, secondEnd)
         repository.lockPatientSession("Maxigesic-001", secondEnd)
         assertEquals("Maxigesic-001", repository.getLockedStudyId())
         val relink = repository.listRelinkCandidates("Maxigesic-001")
@@ -97,7 +96,7 @@ class ClinicalDayStressTest {
         submitPreop("Welpass-010", atMs = 1_000L)
         val now = localToday(16, 0)
         val actualEnd = now - (7 * hourMs)
-        repository.updateSurgeryEndForStudy("Welpass-010", actualEnd)
+        repository.updateSurgeryEndForStudy("Welpass-010", actualEnd, actualEnd)
         repository.lockPatientSession("Welpass-010", now)
 
         val snaps = snapshots("Welpass-010")
@@ -115,7 +114,7 @@ class ClinicalDayStressTest {
         enroll("Welpass-011", "11112222")
         submitPreop("Welpass-011", atMs = 1_000L)
         val surgeryEnd = localToday(22, 0)
-        repository.updateSurgeryEndForStudy("Welpass-011", surgeryEnd)
+        repository.updateSurgeryEndForStudy("Welpass-011", surgeryEnd, surgeryEnd)
 
         val nextMorning = surgeryEnd + (10 * hourMs)
         repository.applyAutomaticMissingReasons("Welpass-011", nextMorning)
@@ -132,7 +131,7 @@ class ClinicalDayStressTest {
         enroll("Welpass-012", "12121212")
         submitPreop("Welpass-012", atMs = 1_000L)
         val surgeryEnd = localToday(22, 0)
-        repository.updateSurgeryEndForStudy("Welpass-012", surgeryEnd)
+        repository.updateSurgeryEndForStudy("Welpass-012", surgeryEnd, surgeryEnd)
         val nextMorning = surgeryEnd + (10 * hourMs)
         repository.applyAutomaticMissingReasons("Welpass-012", nextMorning)
         repository.updatePatientDnd(
@@ -153,24 +152,38 @@ class ClinicalDayStressTest {
     }
 
     @Test
-    fun surgery_end_correction_keeps_submitted_4h_and_moves_later() = runBlocking {
+    fun surgery_end_correction_moves_every_timepoint_until_first_window_opens() = runBlocking {
         enroll("Welpass-013", "13131313")
         submitPreop("Welpass-013", atMs = 1_000L)
         val firstEnd = localToday(14, 0)
-        repository.updateSurgeryEndForStudy("Welpass-013", firstEnd)
-        val four = db.assessmentDao().getByStudyAndHour("Welpass-013", 4)!!
-        val originalFourPlanned = four.plannedTimeEpochMs
-        val originalEightPlanned = db.assessmentDao().getByStudyAndHour("Welpass-013", 8)!!.plannedTimeEpochMs
-        submitHour(four.assessmentId, atMs = originalFourPlanned)
+        repository.updateSurgeryEndForStudy("Welpass-013", firstEnd, firstEnd)
 
+        // 첫 창(firstEnd + 3h)이 열리기 전: 모든 수술후 시점이 새 T0로 옮겨집니다.
         val correctedEnd = firstEnd + (2 * hourMs)
-        repository.updateSurgeryEndForStudy("Welpass-013", correctedEnd)
+        assertEquals(
+            ActivationResult.Ok,
+            repository.updateSurgeryEndForStudy("Welpass-013", correctedEnd, firstEnd + hourMs)
+        )
+        AppConstants.TARGET_HOURS.forEach { hour ->
+            assertEquals(
+                correctedEnd + AppConstants.targetOffsetMillis(hour),
+                db.assessmentDao().getByStudyAndHour("Welpass-013", hour)!!.plannedTimeEpochMs
+            )
+        }
+
+        // 첫 창이 열린 뒤(4h 제출 후): 더 고칠 수 없고 제출 시점도 그대로입니다.
+        val four = db.assessmentDao().getByStudyAndHour("Welpass-013", 4)!!
+        submitHour(four.assessmentId, atMs = four.plannedTimeEpochMs)
+        val late = repository.updateSurgeryEndForStudy(
+            "Welpass-013",
+            correctedEnd + hourMs,
+            four.plannedTimeEpochMs + 1
+        )
+        assertTrue(late is ActivationResult.Failed)
+        assertEquals(correctedEnd, repository.getPatient("Welpass-013")!!.surgeryEndTimeEpochMs)
         val fourAfter = db.assessmentDao().getByStudyAndHour("Welpass-013", 4)!!
-        val eightAfter = db.assessmentDao().getByStudyAndHour("Welpass-013", 8)!!
-        assertEquals(originalFourPlanned, fourAfter.plannedTimeEpochMs)
+        assertEquals(four.plannedTimeEpochMs, fourAfter.plannedTimeEpochMs)
         assertTrue(fourAfter.patientFinalized)
-        assertNotEquals(originalEightPlanned, eightAfter.plannedTimeEpochMs)
-        assertEquals(correctedEnd + AppConstants.targetOffsetMillis(8), eightAfter.plannedTimeEpochMs)
     }
 
     @Test
@@ -178,7 +191,7 @@ class ClinicalDayStressTest {
         enroll("Welpass-014", "14141414")
         submitPreop("Welpass-014", atMs = 1_000L)
         val surgeryEnd = localToday(9, 0)
-        repository.updateSurgeryEndForStudy("Welpass-014", surgeryEnd)
+        repository.updateSurgeryEndForStudy("Welpass-014", surgeryEnd, surgeryEnd)
         val eight = db.assessmentDao().getByStudyAndHour("Welpass-014", 8)!!
         repository.setMissingReason(eight.assessmentId, MissingReason.REFUSED.code)
         val nowIn8h = eight.plannedTimeEpochMs
@@ -193,7 +206,7 @@ class ClinicalDayStressTest {
         enroll("Welpass-015", "15151515")
         submitPreop("Welpass-015", atMs = 1_000L)
         val surgeryEnd = localToday(10, 0)
-        repository.updateSurgeryEndForStudy("Welpass-015", surgeryEnd)
+        repository.updateSurgeryEndForStudy("Welpass-015", surgeryEnd, surgeryEnd)
         val fourId = db.assessmentDao().getByStudyAndHour("Welpass-015", 4)!!.assessmentId
         repeat(40) { tap ->
             saveDraft(fourId, painRest = tap % 11)
@@ -216,7 +229,7 @@ class ClinicalDayStressTest {
         saveDraft(draftSession.assessmentId, painRest = 1)
 
         val surgeryEnd = localToday(11, 0)
-        repository.updateSurgeryEndForStudy("Welpass-016", surgeryEnd)
+        repository.updateSurgeryEndForStudy("Welpass-016", surgeryEnd, surgeryEnd)
         val fourId = db.assessmentDao().getByStudyAndHour("Welpass-016", 4)!!.assessmentId
         submitHour(fourId, atMs = surgeryEnd + AppConstants.targetOffsetMillis(4))
         val eight = db.assessmentDao().getByStudyAndHour("Welpass-016", 8)!!
@@ -254,7 +267,7 @@ class ClinicalDayStressTest {
         submitPreop("Welpass-020", atMs = 1_000L)
         submitPreop("Welpass-021", atMs = 2_000L)
         val end = localToday(13, 0)
-        repository.updateSurgeryEndForStudy("Welpass-020", end)
+        repository.updateSurgeryEndForStudy("Welpass-020", end, end)
         repository.lockPatientSession("Welpass-020", end)
         assertTrue(repository.deleteStudyPayloadAndClearSessionLockIfNeeded("Welpass-021"))
         assertEquals("Welpass-020", repository.getLockedStudyId())
@@ -289,7 +302,7 @@ class ClinicalDayStressTest {
         enroll("Welpass-024", "24242424")
         submitPreop("Welpass-024", atMs = 1_000L)
         val surgeryEnd = localToday(8, 0)
-        repository.updateSurgeryEndForStudy("Welpass-024", surgeryEnd)
+        repository.updateSurgeryEndForStudy("Welpass-024", surgeryEnd, surgeryEnd)
         val at24 = surgeryEnd + AppConstants.targetOffsetMillis(24)
         val snaps = snapshots("Welpass-024")
         assertEquals(AssessmentStatus.MISSED, AssessmentProgression.statusOf(hourSnap(snaps, 20), at24))

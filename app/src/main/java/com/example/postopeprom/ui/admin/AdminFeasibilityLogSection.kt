@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.example.postopeprom.domain.StaffMemoCopy
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.components.PrimaryBlueButton
+import com.example.postopeprom.ui.components.TrackUnsavedChange
 
 @Composable
 fun AdminFeasibilityLogSection(
@@ -26,6 +27,18 @@ fun AdminFeasibilityLogSection(
 ) {
     var pxComment by remember(studyId, initialPxComment) {
         mutableStateOf(initialPxComment.orEmpty())
+    }
+
+    if (!touring) {
+        TrackUnsavedChange(
+            key = "linked.px",
+            order = 3,
+            label = StaffMemoCopy.PATIENT_COMMENT_TITLE,
+            dirty = pxComment != initialPxComment.orEmpty()
+        ) {
+            vm.recordPatientExperienceFromAdmin(studyId, pxComment, completed = true)
+            true
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -1,5 +1,6 @@
 package com.example.postopeprom.ui.staff
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -355,6 +356,9 @@ private fun OutpatientQorSurveyForm(
         fillClock.onInteraction()
     }
 
+    // 환자가 작성 중이므로 시스템 뒤로가기도 「의료진 종료」와 같은 확인을 거칩니다.
+    BackHandler { showStaffAbortConfirm = true }
+
     Column(
         modifier = modifier
             .then(if (fillHeight) Modifier.fillMaxSize() else Modifier)
@@ -629,7 +633,7 @@ internal fun UsabilityLikertPage(
                 HorizontalDivider(
                     modifier = Modifier.fillMaxWidth(),
                     thickness = 2.dp,
-                    color = HospitalBrand.Blue.copy(alpha = 0.38f)
+                    color = HospitalBrand.QuestionDivider
                 )
             }
         }

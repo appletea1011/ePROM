@@ -1,11 +1,13 @@
 package com.example.postopeprom.ui.staff
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,11 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.postopeprom.domain.OnboardingAssistance
 import com.example.postopeprom.domain.StaffTourTarget
 import com.example.postopeprom.domain.StudyIds
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.UiState
 import com.example.postopeprom.ui.admin.PreopStaffInstructionCard
+import com.example.postopeprom.ui.admin.TenMinuteTimePicker
 import com.example.postopeprom.ui.components.HospitalElevatedCard
 import com.example.postopeprom.ui.components.PrimaryBlueButton
 import com.example.postopeprom.ui.components.SecondaryOutlineButton
@@ -80,6 +84,11 @@ fun EnrollPreopFlowScreen(
             EnrollTourPhase.Teach -> step = EnrollStep.Teach
             null -> { }
         }
+    }
+
+    // 단계마다 같은 스크롤 상태를 쓰므로, 단계가 바뀌면 맨 위부터 보이게 합니다.
+    LaunchedEffect(step) {
+        stepScroll.scrollTo(0)
     }
 
     LaunchedEffect(studyName) {
@@ -140,6 +149,26 @@ fun EnrollPreopFlowScreen(
         }
     }
 
+    // 수술전 설문 제출 뒤 도움 수준을 저장하지 않았으면 이 화면을 떠나지 못하게 합니다(2026-09-29).
+    var showOnboardingRequired by remember { mutableStateOf(false) }
+    fun onboardingMissing(): Boolean = tourPhase == null && OnboardingAssistance.mustRecordBeforeLeaving(
+        submitted = preop.submitted,
+        saved = preop.onboardingAssistanceSaved,
+        inspect = PatientUiInspect.isInspectId(preop.assessmentId)
+    )
+    fun leaveAfterOnboarding(action: () -> Unit) {
+        if (onboardingMissing()) showOnboardingRequired = true else action()
+    }
+
+    // 시스템 뒤로가기도 화면 버튼과 같게: 환자가 설문을 쓰는 동안은 직원 홈으로 나가지 않고,
+    // 제출·거부 뒤와 그 밖의 단계는 「직원 홈」처럼 확인을 거칩니다.
+    BackHandler(enabled = tourPhase == null) {
+        when {
+            step != EnrollStep.Survey -> finishToHub()
+            preop.submitted || preop.declined -> leaveAfterOnboarding(::finishToHub)
+        }
+    }
+
     StaffScreenScaffold(
         title = "SNUBH ePROM",
         subtitle = "환자 등록 · 설명 · 수술전 설문",
@@ -184,21 +213,15 @@ fun EnrollPreopFlowScreen(
                         Text("방해금지 사용", style = MaterialTheme.typography.bodyLarge)
                         Switch(checked = dndEnabled, onCheckedChange = { dndEnabled = it })
                     }
-                    OutlinedTextField(
-                        value = dndStart,
-                        onValueChange = { dndStart = it },
-                        label = { Text("방해금지 시작") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
+                    Text("방해금지 시작", style = MaterialTheme.typography.titleSmall)
+                    TenMinuteTimePicker(
+                        timeHhMm = dndStart,
+                        onTimeChange = { dndStart = it }
                     )
-                    OutlinedTextField(
-                        value = dndEnd,
-                        onValueChange = { dndEnd = it },
-                        label = { Text("방해금지 종료") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
+                    Text("방해금지 종료", style = MaterialTheme.typography.titleSmall)
+                    TenMinuteTimePicker(
+                        timeHhMm = dndEnd,
+                        onTimeChange = { dndEnd = it }
                     )
                     PrimaryBlueButton(
                         text = "등록하고 설명으로",
@@ -242,6 +265,14 @@ fun EnrollPreopFlowScreen(
                     modifier = Modifier.staffTourTarget(StaffTourTarget.EnrollTeachCard)
                 )
                 PreopAlarmPreviewSection(modifier = Modifier.fillMaxWidth())
+                }
+                // WP-7: 긴 안내를 끝까지 내리지 않아도 누를 수 있게 버튼은 스크롤 밖 화면 아래에 둡니다.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 PrimaryBlueButton(
                     text = "수술전 설문 시작",
                     enabled = tourPhase == null,
@@ -292,23 +323,14 @@ fun EnrollPreopFlowScreen(
                             fillHeight = false,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        if (
-                            preop.declined ||
-                            (
-                                preop.submitted &&
-                                    (
-                                        preop.onboardingAssistanceSaved ||
-                                            PatientUiInspect.isInspectId(preop.assessmentId)
-                                        )
-                                )
-                        ) {
+                        if (preop.declined || preop.submitted) {
                             PrimaryBlueButton(
                                 text = "다음 환자 등록",
-                                onClick = { startAnotherPatient() }
+                                onClick = { leaveAfterOnboarding(::startAnotherPatient) }
                             )
                             SecondaryOutlineButton(
                                 text = "직원 홈",
-                                onClick = ::finishToHub
+                                onClick = { leaveAfterOnboarding(::finishToHub) }
                             )
                         }
                     }
@@ -333,6 +355,18 @@ fun EnrollPreopFlowScreen(
                         abandonThenLeave()
                     }
                 ) { Text("종료") }
+            }
+        )
+    }
+    if (showOnboardingRequired) {
+        AlertDialog(
+            onDismissRequest = { showOnboardingRequired = false },
+            title = { Text("도움 수준을 기록해 주세요") },
+            text = {
+                Text("수술전 설문 아래에서 환자에게 필요했던 도움 수준을 고르고 「도움 수준 저장」을 누른 뒤 넘어갈 수 있습니다. 기록하지 않으면 이 환자를 수술 후에 전달할 수 없습니다.")
+            },
+            confirmButton = {
+                TextButton(onClick = { showOnboardingRequired = false }) { Text("확인") }
             }
         )
     }

@@ -48,7 +48,7 @@ class StudyDiscontinuationWorkflowTest {
         enroll(studyId, "30303030")
         submitPreop(studyId, atMs = 1_000L)
         val end = 1_700_000_000_000L
-        repository.updateSurgeryEndForStudy(studyId, end)
+        repository.updateSurgeryEndForStudy(studyId, end, end)
         repository.lockPatientSession(studyId, end)
         val hour4 = db.assessmentDao().getByStudyAndHour(studyId, AppConstants.TARGET_HOURS.first())!!
         submitHour(hour4.assessmentId, atMs = end + TimeUnit.HOURS.toMillis(4))
@@ -61,7 +61,6 @@ class StudyDiscontinuationWorkflowTest {
         )
 
         val withdrawnAt = end + TimeUnit.HOURS.toMillis(5)
-        val dischargedAt = end + TimeUnit.HOURS.toMillis(4)
         val ok = repository.discontinueStudy(
             studyId = studyId,
             reason = StudyDiscontinuationReason.Discharge,
@@ -72,7 +71,8 @@ class StudyDiscontinuationWorkflowTest {
         assertTrue(patient.isWithdrawn)
         assertEquals(StudyDiscontinuationReason.Discharge.code, patient.withdrawalReasonCode)
         assertEquals(withdrawnAt, patient.withdrawnAtEpochMs)
-        assertEquals(dischargedAt, patient.dischargeDatetimeEpochMs)
+        // 퇴원 경계는 확인 버튼 시각(withdrawn_at). 실제 퇴원시각은 새로 기록하지 않는다(v16 결정).
+        assertNull(patient.dischargeDatetimeEpochMs)
         assertFalse(patient.exitSurveyRefused)
         assertNull(patient.usabilityGlobalBurden0to10)
         assertNull(patient.usabilityFutureUse5)
@@ -109,7 +109,7 @@ class StudyDiscontinuationWorkflowTest {
         enroll(studyId, "31313131")
         submitPreop(studyId, atMs = 2_000L)
         val end = 1_700_100_000_000L
-        repository.updateSurgeryEndForStudy(studyId, end)
+        repository.updateSurgeryEndForStudy(studyId, end, end)
         repository.lockPatientSession(studyId, end)
         val ok = repository.discontinueStudy(
             studyId = studyId,

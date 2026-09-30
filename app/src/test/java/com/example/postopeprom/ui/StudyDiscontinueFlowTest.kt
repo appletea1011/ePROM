@@ -32,8 +32,8 @@ class StudyDiscontinueFlowTest {
                 StudyDiscontinueFlowContent(
                     uiState = UiState(lockedStudyId = "ePROM-001"),
                     onBackToHub = {}, onRefresh = {},
-                    prepareRescue = { reply -> reply(rescueHour) },
-                    onConfirm = { reason, hour, scores ->
+                    prepareRescue = { _, reply -> reply(rescueHour) },
+                    onConfirm = { _, reason, hour, scores ->
                         confirmed = reason
                         savedRescueHour = hour
                         savedScores = scores
@@ -41,6 +41,47 @@ class StudyDiscontinueFlowTest {
                 )
             } }
         }
+    }
+
+    /** WP-6: 「활성 대상 해제」로 연결만 푼 환자도 다시 연결하지 않고 여기서 골라 중단합니다. */
+    @Test fun unlinked_active_patient_can_be_chosen_and_discontinued() {
+        var confirmedStudy: String? = null
+        var rescueAskedFor: String? = null
+        compose.setContent {
+            PostOpTheme { Surface {
+                StudyDiscontinueFlowContent(
+                    uiState = UiState(
+                        relinkCandidates = listOf(RelinkCandidateUi("ePROM-002", "99999999", "오늘 오전 9시"))
+                    ),
+                    onBackToHub = {}, onRefresh = {},
+                    prepareRescue = { sid, reply -> rescueAskedFor = sid; reply(null) },
+                    onConfirm = { sid, reason, _, _ -> confirmedStudy = sid; confirmed = reason }
+                )
+            } }
+        }
+        compose.onNodeWithText("연결되지 않은 환자 중 중단할 환자를 고르세요.").assertIsDisplayed()
+        compose.onNodeWithText("Study ID ePROM-002 · 99999999").performClick()
+        compose.onNodeWithText("연구번호  ePROM-002").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("퇴원에 의한 중단").performScrollTo().performClick()
+        compose.onNodeWithText("다음").performScrollTo().performClick()
+        assertEquals("ePROM-002", rescueAskedFor)
+        compose.onNodeWithText("연결되지 않은 환자입니다. 확인을 누르면 해제 시각이 기록되고, 같은 환자에게 다시 연결할 수 없습니다.")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("연구 중단 확정").performScrollTo().performClick()
+        assertEquals("ePROM-002", confirmedStudy)
+        assertEquals(StudyDiscontinuationReason.Discharge, confirmed)
+    }
+
+    @Test fun no_linked_or_unlinked_patient_says_so() {
+        compose.setContent {
+            PostOpTheme { Surface {
+                StudyDiscontinueFlowContent(
+                    uiState = UiState(), onBackToHub = {}, onRefresh = {},
+                    prepareRescue = { _, reply -> reply(null) }, onConfirm = { _, _, _, _ -> }
+                )
+            } }
+        }
+        compose.onNodeWithText("중단할 수 있는 환자가 없습니다.").assertIsDisplayed()
     }
 
     @Test fun patient_request_goes_straight_to_confirmation_without_exit_survey() {

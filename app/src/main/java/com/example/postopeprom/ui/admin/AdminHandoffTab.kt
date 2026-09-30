@@ -30,16 +30,20 @@ import com.example.postopeprom.domain.ActivationReadiness
 import android.content.Context
 import com.example.postopeprom.domain.PreflightSetting
 import com.example.postopeprom.notification.AlarmPermissionHelper
+import com.example.postopeprom.domain.OnboardingAssistance
 import com.example.postopeprom.domain.OnboardingAssistanceLevel
 import com.example.postopeprom.domain.StaffTourTarget
+import com.example.postopeprom.domain.SurgeryEndDateTime
 import com.example.postopeprom.ui.HandoffCandidateUi
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.UiState
 import com.example.postopeprom.ui.staff.LocalStaffTour
+import com.example.postopeprom.ui.staff.PreopOnboardingAssistanceSection
 import com.example.postopeprom.ui.staff.staffTourTarget
 import com.example.postopeprom.ui.components.HospitalElevatedCard
 import com.example.postopeprom.ui.components.PrimaryBlueButton
 import com.example.postopeprom.ui.components.SelectableChoiceRow
+import com.example.postopeprom.ui.components.TrackUnsavedChange
 
 @Composable
 fun AdminHandoffTab(
@@ -121,7 +125,10 @@ fun AdminHandoffTab(
                 ) {
                     SelectableChoiceRow(
                         title = "Study ID ${candidate.studyId} · ${candidate.patientRegistrationNumber}",
-                        caption = "수술전 설문 제출 ${candidate.preopSubmittedLabel}",
+                        caption = OnboardingAssistance.handoffCaption(
+                            candidate.preopSubmittedLabel,
+                            candidate.onboardingAssistanceLevel
+                        ),
                         selected = selectedStudyId == candidate.studyId,
                         onClick = {
                             selectedStudyId = candidate.studyId
@@ -192,7 +199,35 @@ fun AdminHandoffTab(
                     text = "선택한 환자 ${selected.studyId}",
                     style = MaterialTheme.typography.titleMedium
                 )
-                if (OnboardingAssistanceLevel.blocksActivation(selected.onboardingAssistanceLevel)) {
+                if (selected.onboardingAssistanceLevel == null) {
+                    // 앱 재시작 등으로 수술전 설문 뒤 기록을 놓친 경우 여기서 바로 기록합니다(WP-4).
+                    Text(
+                        "도움 수준이 기록되지 않아 아직 활성화할 수 없습니다. 수술전 설명 때 필요했던 도움 수준을 고르고 저장하세요.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    var pendingLevel by remember(selected.studyId) { mutableStateOf<Int?>(null) }
+                    if (!touring) {
+                        TrackUnsavedChange(
+                            key = "handoff.onboarding",
+                            order = 1,
+                            label = "도움 수준",
+                            dirty = pendingLevel != null
+                        ) {
+                            pendingLevel?.let { vm.recordOnboardingFromAdmin(selected.studyId, it) }
+                            true
+                        }
+                    }
+                    PreopOnboardingAssistanceSection(
+                        selectedLevel = pendingLevel,
+                        saved = false,
+                        onSelectLevel = { pendingLevel = it },
+                        onSave = {
+                            val level = pendingLevel
+                            if (level != null && !touring) vm.recordOnboardingFromAdmin(selected.studyId, level)
+                        }
+                    )
+                } else if (OnboardingAssistanceLevel.blocksActivation(selected.onboardingAssistanceLevel)) {
                     Text(
                         "수술전 설문 뒤에 기록한 도움 수준이 4라서 활성화할 수 없습니다. 오른쪽 「드랍」에서 활성화하지 않음을 기록하세요.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -241,6 +276,7 @@ fun AdminHandoffTab(
                         ).show()
                     }
                 },
+                surgeryEndEpochMs = SurgeryEndDateTime.parseEpochMillis(surgeryDate, surgeryTime),
                 onConfirm = {
                     val live = readReadiness()
                     preflightReadiness = live

@@ -23,7 +23,13 @@ object HospitalBrand {
     val SurfaceCanvas = Color(0xFFE8F3FB)
     val SurfaceCard = Color(0xFFFFFFFF)
     val OutlineSoft = Color(0xFF9EC4E4)
+
+    /** 누를 수 있는 칸·입력칸 테두리. 흰 카드 3.58:1, 바탕 3.18:1 (WCAG 1.4.11 3:1). */
+    val OutlineControl = Color(0xFF5E8BB8)
     val TextMuted = Color(0xFF2C3E5A)
     val SuccessContainer = Color(0xFFE7F3EC)
     val SuccessOnContainer = Color(0xFF0F3D24)
+
+    /** 설문 문항 사이 구분선. 병동·외래 설문이 같은 값을 씁니다. */
+    val QuestionDivider = Blue.copy(alpha = 0.38f)
 }

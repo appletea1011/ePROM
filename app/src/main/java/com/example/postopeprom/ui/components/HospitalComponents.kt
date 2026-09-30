@@ -246,10 +246,11 @@ fun SelectableChoiceRow(
     enabled: Boolean = true,
     caption: String? = null
 ) {
-    val border = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outline
+    // 고를 수 없는 행(예: 방해금지 시간 알람)은 테두리·원도 흐리게 해 누를 수 있어 보이지 않게 합니다.
+    val border = when {
+        selected -> MaterialTheme.colorScheme.primary
+        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_OUTLINE_ALPHA)
+        else -> MaterialTheme.colorScheme.outline
     }
     val bg = if (selected) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
@@ -274,11 +275,7 @@ fun SelectableChoiceRow(
         Box(
             modifier = Modifier
                 .size(22.dp)
-                .border(
-                    width = 2.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    shape = CircleShape
-                ),
+                .border(width = 2.dp, color = border, shape = CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (selected) {
@@ -444,7 +441,14 @@ fun SecondaryOutlineButton(
             .heightIn(min = 56.dp),
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(
+            1.dp,
+            if (enabled) {
+                MaterialTheme.colorScheme.outline
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_OUTLINE_ALPHA)
+            }
+        ),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = MaterialTheme.colorScheme.onSurface
         )
@@ -452,6 +456,9 @@ fun SecondaryOutlineButton(
         Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
+
+/** Material 3 비활성 테두리 투명도. */
+private const val DISABLED_OUTLINE_ALPHA = 0.12f
 
 @Composable
 fun QuietTextButton(

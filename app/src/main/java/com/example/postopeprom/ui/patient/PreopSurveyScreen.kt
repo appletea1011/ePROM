@@ -36,6 +36,7 @@ import com.example.postopeprom.ui.components.PrimaryBlueButton
 import com.example.postopeprom.ui.components.SecondaryOutlineButton
 import com.example.postopeprom.ui.components.StaffAbortOutlineButton
 import com.example.postopeprom.ui.components.TabletContentContainer
+import com.example.postopeprom.ui.staff.staffMessageLooksLikeError
 
 /** 환자 본 설문 화면과 동일한 레이아웃의 수술 전 baseline 전체 화면 */
 @Composable
@@ -94,8 +95,7 @@ fun PreopSurveyScreen(
                     if (uiState.message.isNotBlank()) {
                         MessageBanner(
                             message = uiState.message,
-                            isError = uiState.message.contains("오류") ||
-                                uiState.message.contains("확인")
+                            isError = staffMessageLooksLikeError(uiState.message)
                         )
                     }
                 }
@@ -125,7 +125,7 @@ fun PreopSurveyScreen(
                             Text(
                                 text = "환자 정보",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = MaterialTheme.colorScheme.primary
                             )
                             OutlinedTextField(
                                 value = preop.patientRegistrationNumber,
@@ -154,8 +154,7 @@ fun PreopSurveyScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             MessageBanner(
                                 message = uiState.message,
-                                isError = uiState.message.contains("오류") ||
-                                    uiState.message.contains("확인")
+                                isError = staffMessageLooksLikeError(uiState.message)
                             )
                         }
                         Spacer(modifier = Modifier.height(16.dp))

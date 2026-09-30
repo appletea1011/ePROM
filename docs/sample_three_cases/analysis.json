@@ -1,5 +1,5 @@
 {
-  "export_version": 16,
+  "export_version": 17,
   "app_version": "1.83",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-10T18:00:00+09:00",
@@ -1328,5 +1328,7 @@
     }
   ],
   "follow_up_events": [
+  ],
+  "surgery_end_changes": [
   ]
 }
