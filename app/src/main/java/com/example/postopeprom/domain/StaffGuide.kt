@@ -159,13 +159,13 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "제출 확인과 방해금지 설정을 변경할 수 있습니다",
-                    body = "제출된 칸을 누르면 답을 볼 수 있습니다. 방해금지 시간도 여기서 바꿉니다. 수술 종료 시각 변경, 연구진 특이사항, 「활성 대상 해제」로 잠깐 연결만 풀 수 있습니다. 퇴원·추적 종료는 직원 홈의 「연구 중단」을 씁니다.",
+                    body = "제출된 칸을 누르면 답을 볼 수 있습니다. 방해금지 시간도 여기서 바꿉니다. 수술 종료 시각 변경(첫 설문 창이 열리기 전까지만),연구진 특이사항, 「활성 대상 해제」로 잠깐 연결만 풀 수 있습니다. 퇴원·추적 종료는 직원 홈의 「연구 중단」을 씁니다.",
                     destination = StaffTourDestination.LinkedPatient,
                     target = StaffTourTarget.LinkedBody
                 ),
                 StaffGuideStep(
                     title = "연구를 중단할 때는 이 메뉴를 씁니다",
-                    body = "「연결된 환자」와 「환자 화면」 사이의 「연구 중단」에서 사유를 고르고, 전반적 부담과 앱 사용 경험 9문항에 답합니다. 환자가 거부하면 설문 없이 진행할 수 있습니다. 확인하면 알람이 취소되고 연결이 해제되며, 해제 시각이 기록됩니다. 같은 환자에게 다시 연결할 수 없습니다.",
+                    body = "「연결된 환자」와 「환자 화면」 사이의 「연구 중단」에서 사유를 고릅니다. 퇴원이면 오늘 예정된 QoR-15K를 아직 받지 않았을 때 한 번 받을 수 있고, 환자가 거부하면 미수집으로 둡니다. 부담·사용성 종료 설문은 병동에서 하지 않고 외래에서 합니다. 확인 버튼을 누른 시각이 중단 시각으로 기록되니, 병동 설문을 더 받지 않기로 한 때 바로 누르세요. 확인하면 알람이 취소되고 연결이 해제되며, 같은 환자에게 다시 연결할 수 없습니다. 「활성 대상 해제」로 연결만 푼 환자도 다시 연결하지 않고 여기서 골라 중단합니다.",
                     destination = StaffTourDestination.Hub,
                     target = StaffTourTarget.HubDiscontinue
                 ),
@@ -198,7 +198,7 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "환자에게 QoR·만족도·사용성을 맡깁니다",
-                    body = "시작 후 태블릿을 환자에게 넘깁니다. 지난 24시간 기준 QoR-15K를 작성한 다음, 이번 수술 이후 통증 조절 만족도(1~7)를 고릅니다. 이어서 반복 설문의 부담(0~10)과 사용성 문항(1~5)에 답합니다. 끝나면 태블릿을 회수합니다.",
+                    body = "시작 후 태블릿을 환자에게 넘깁니다. 지난 24시간 기준 QoR-15K를 작성한 다음, 이번 수술 이후 통증 조절 만족도(${PainControlSatisfaction.MIN}~${PainControlSatisfaction.MAX})를 고릅니다. 이어서 반복 설문의 부담(0~10)과 사용성 문항(1~5)에 답합니다. 끝나면 태블릿을 회수합니다.",
                     destination = StaffTourDestination.OutpatientRegister,
                     target = StaffTourTarget.OutpatientForm
                 )
@@ -243,7 +243,7 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "데이터를 보냅니다",
-                    body = "「데이터 보내기」에서 PIN을 넣은 뒤 CSV·JSON을 다운로드 폴더에 저장합니다. USB로 PC에 복사하세요. 태블릿끼리 데이터가 없으므로 보낼 기기에서 각각 보내기 합니다.",
+                    body = "「데이터 보내기」에서 「분석 파일 + 제한 연결파일 한 번에 보내기」를 누르고 PIN을 넣으면 두 묶음(CSV·JSON)이 다운로드 폴더에 저장됩니다. USB로 PC에 복사하세요. 등록번호는 연결파일에만 있으니 따로 보관하세요. 삭제 확인창에는 마지막 보내기 시각이 나옵니다. USB로 PC에 복사하세요. 태블릿끼리 데이터가 없으므로 보낼 기기에서 각각 보내기 합니다.",
                     destination = StaffTourDestination.Hub,
                     target = StaffTourTarget.HubData
                 ),

@@ -4,6 +4,7 @@ import com.example.postopeprom.data.local.entity.FollowUpEventEntity
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
+import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.DischargeDayQorRescue
 import com.example.postopeprom.domain.FormTelemetry
@@ -141,6 +142,19 @@ class JsonExporter(
         }
         fieldArr("follow_up_events") {
             side.followUps.sortedBy { it.eventDatetimeEpochMs }.forEach { writeFollowUp(it) }
+        }
+        fieldArr("surgery_end_changes") {
+            side.surgeryEndChanges.sortedBy { it.changedAtEpochMs }.forEach { writeSurgeryEndChange(it) }
+        }
+    }
+
+    private fun JsonBuf.writeSurgeryEndChange(c: SurgeryEndHistoryEntity) {
+        itemObj {
+            field("event_id", c.historyId)
+            field("study_id", c.studyId)
+            field("changed_at", at(c.changedAtEpochMs).ifEmpty { null })
+            field("previous_surgery_end", at(c.previousSurgeryEndEpochMs).ifEmpty { null })
+            field("new_surgery_end", at(c.newSurgeryEndEpochMs).ifEmpty { null })
         }
     }
 

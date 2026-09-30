@@ -14,6 +14,7 @@ import com.example.postopeprom.data.StartOutpatientVisitResult
 import com.example.postopeprom.data.export.AnalysisProvenance
 import com.example.postopeprom.data.export.CsvExporter
 import com.example.postopeprom.data.export.ExportFileWriter
+import com.example.postopeprom.data.export.ExportLog
 import com.example.postopeprom.data.export.ExportManifest
 import com.example.postopeprom.data.export.ExportSchema
 import com.example.postopeprom.data.export.JsonExporter
@@ -192,12 +193,17 @@ data class UiState(
     val patientUiInspectStep: PatientUiInspectStep = PatientUiInspectStep.Enroll,
     val inspectReminderSlotIndex: Int = -1,
     val kioskLockFailed: Boolean = false,
+    /** 마지막 설문 제출·마지막 창 종료로 방금 연결이 풀림. 직원 PIN 인증이나 새 연결 때 지웁니다(WP-3). */
+    val patientSessionFinished: Boolean = false,
     val deviceLabel: String = "",
     val timepointProgress: List<TimepointProgressUi> = emptyList(),
     val handoffCandidates: List<HandoffCandidateUi> = emptyList(),
     val relinkCandidates: List<RelinkCandidateUi> = emptyList(),
     val adminTimepointProgress: List<TimepointProgressUi> = emptyList(),
-    val sessionReady: Boolean = false
+    val sessionReady: Boolean = false,
+    /** 이 기기의 마지막 보내기 성공 시각. 삭제 확인창 안내용(WP-8). */
+    val lastAnalysisExportAtEpochMs: Long? = null,
+    val lastLinkageExportAtEpochMs: Long? = null
 )
 
 class MainViewModel(
@@ -281,6 +287,7 @@ class MainViewModel(
     private suspend fun applyLockedPatientKioskState(studyId: String, patient: PatientEntity?) {
         _uiState.value = _uiState.value.copy(
             lockedStudyId = studyId,
+            patientSessionFinished = false,
             patientDndLabel = dndLabelOf(
                 patient?.isDndEnabled == true,
                 patient?.dndStartMinuteOfDay ?: 0,
@@ -396,6 +403,7 @@ class MainViewModel(
             currentPatientAssessment = CurrentPatientAssessmentUi(),
             patientAssessmentRefreshing = false,
             timepointProgress = emptyList(),
+            patientSessionFinished = true,
             message = "",
             snackbarMessage = "설문이 종료되어 연결이 해제되었습니다."
         )
@@ -445,23 +453,27 @@ class MainViewModel(
         }
     }
 
-    fun prepareDischargeQorRescue(onHour: (Int?) -> Unit) {
+    fun prepareDischargeQorRescue(studyId: String, onHour: (Int?) -> Unit) {
         viewModelScope.launch {
-            if (releaseLockIfObservationFinished()) {
+            val locked = repository.getLockedStudyId()
+            if (studyId == locked && releaseLockIfObservationFinished()) {
                 onHour(null)
                 return@launch
             }
-            val sid = repository.getLockedStudyId()
-            val hour = if (sid.isNullOrBlank()) {
+            val hour = if (studyId.isBlank()) {
                 null
             } else {
-                repository.findDischargeQorRescueHour(sid, System.currentTimeMillis())
+                repository.findDischargeQorRescueHour(studyId, System.currentTimeMillis())
             }
             onHour(hour)
         }
     }
 
-    fun discontinueLockedStudy(
+    /**
+     * 연구 중단. 연결된 환자이거나, 연결되지 않은 활성 환자(「활성 대상 해제」 뒤, WP-6)입니다.
+     */
+    fun discontinueStudyFromStaff(
+        studyId: String,
         reason: StudyDiscontinuationReason,
         rescueTargetHour: Int? = null,
         rescueScores: List<Int>? = null,
@@ -472,9 +484,14 @@ class MainViewModel(
                 _uiState.value = _uiState.value.copy(message = "관리자 PIN 인증이 필요합니다.")
                 return@launch
             }
-            val sid = repository.getLockedStudyId()
-            if (sid.isNullOrBlank()) {
-                _uiState.value = _uiState.value.copy(message = "연결된 환자가 없습니다. 먼저 환자를 연결하세요.")
+            val locked = repository.getLockedStudyId()
+            val sid = studyId.trim()
+            if (sid.isBlank()) {
+                _uiState.value = _uiState.value.copy(message = "중단할 환자를 고르세요.")
+                return@launch
+            }
+            if (sid != locked) {
+                discontinueUnlinkedStudy(sid, reason, rescueTargetHour, rescueScores, onDone)
                 return@launch
             }
             try {
@@ -498,6 +515,8 @@ class MainViewModel(
                     StudyDiscontinuationOutcome.ObservationFinished -> {
                         cancelRemindersForStudy(sid)
                         clearCompletedPatientSessionUi()
+                        // 직원이 들고 있는 상태이므로 환자용 종료 안내는 띄우지 않습니다.
+                        _uiState.value = _uiState.value.copy(patientSessionFinished = false)
                         onDone()
                         return@launch
                     }
@@ -524,6 +543,53 @@ class MainViewModel(
                     message = "연구 중단 실패: ${e.message ?: e.javaClass.simpleName}"
                 )
             }
+        }
+    }
+
+    /** 연결되지 않은 환자는 알람이 이미 없고 연결 상태도 바꾸지 않습니다. */
+    private suspend fun discontinueUnlinkedStudy(
+        sid: String,
+        reason: StudyDiscontinuationReason,
+        rescueTargetHour: Int?,
+        rescueScores: List<Int>?,
+        onDone: () -> Unit
+    ) {
+        try {
+            val outcome = repository.confirmStudyDiscontinuation(
+                studyId = sid,
+                reason = reason,
+                withdrawnAtEpochMs = System.currentTimeMillis(),
+                rescueTargetHour = rescueTargetHour,
+                rescueScores = rescueScores
+            )
+            when (outcome) {
+                is StudyDiscontinuationOutcome.RescueNotSaved -> {
+                    _uiState.value = _uiState.value.copy(message = outcome.message)
+                    return
+                }
+                StudyDiscontinuationOutcome.PatientNotFound -> {
+                    _uiState.value = _uiState.value.copy(message = "해당 환자를 찾을 수 없습니다.")
+                    return
+                }
+                StudyDiscontinuationOutcome.ObservationFinished ->
+                    _uiState.value = _uiState.value.copy(
+                        message = "",
+                        snackbarMessage = "이 환자는 이미 모든 설문 창이 끝나 중단하지 않았습니다."
+                    )
+                StudyDiscontinuationOutcome.Completed ->
+                    _uiState.value = _uiState.value.copy(
+                        message = "",
+                        snackbarMessage = "연구가 중단되었습니다."
+                    )
+            }
+            cancelRemindersForStudy(sid)
+            refreshAdminPatientSummary()
+            refreshAdminDataExportOverview()
+            onDone()
+        } catch (e: Exception) {
+            _uiState.value = _uiState.value.copy(
+                message = "연구 중단 실패: ${e.message ?: e.javaClass.simpleName}"
+            )
         }
     }
 
@@ -564,34 +630,80 @@ class MainViewModel(
                 return@launch
             }
             try {
-                val snapshot = repository.loadAnalysisExportSnapshot(BuildConfig.VERSION_NAME)
-                val csv = CsvExporter().exportBundle(snapshot.rows, snapshot.outpatientVisits)
-                val exportId = "ANL-${UUID.randomUUID()}"
-                val generatedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date())
-                val provenance = AnalysisProvenance(
-                    exportId = exportId,
-                    generatedAt = generatedAt,
-                    timezone = java.time.ZoneId.systemDefault().id,
-                    appVersion = BuildConfig.VERSION_NAME
-                )
-                val json = JsonExporter(appVersion = BuildConfig.VERSION_NAME).export(
-                    snapshot.rows,
-                    snapshot.outpatientVisits,
-                    snapshot.deviceLabel,
-                    snapshot.side,
-                    provenance
-                )
-                val written = writeAnalysisExport(context, csv, json)
+                val hint = writeAnalysisBundle(context)
                 _uiState.value = _uiState.value.copy(
                     message = "",
-                    snackbarMessage = "분석 파일 저장됨 — ${written.hint}. 연결정보는 별도 버튼으로 보내세요."
+                    snackbarMessage = "분석 파일 저장됨 — $hint. 연결정보는 별도 버튼으로 보내세요."
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     message = "데이터 보내기 실패: ${e.message ?: e.javaClass.simpleName}"
                 )
             }
+            refreshExportLog(context)
         }
+    }
+
+    /** WP-8: PIN 한 번으로 분석 파일과 제한 연결파일을 차례로 저장합니다. 파일은 따로 보관합니다. */
+    fun exportBothBundles(context: Context, pin: String) {
+        viewModelScope.launch {
+            if (!verifyAdminPinInternal(pin)) {
+                _uiState.value = _uiState.value.copy(message = "PIN이 올바르지 않습니다.")
+                return@launch
+            }
+            try {
+                val analysisHint = writeAnalysisBundle(context)
+                val linkageHint = try {
+                    writeLinkageBundle(context)
+                } catch (e: Exception) {
+                    _uiState.value = _uiState.value.copy(
+                        message = "분석 파일은 저장했지만 연결파일 보내기 실패: ${e.message ?: e.javaClass.simpleName}"
+                    )
+                    refreshExportLog(context)
+                    return@launch
+                }
+                _uiState.value = _uiState.value.copy(
+                    message = "",
+                    snackbarMessage = "분석 파일($analysisHint)과 제한 연결파일($linkageHint)을 저장했습니다. 두 묶음을 분리해 보관하세요."
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    message = "데이터 보내기 실패: ${e.message ?: e.javaClass.simpleName}"
+                )
+            }
+            refreshExportLog(context)
+        }
+    }
+
+    /** 삭제 확인창 안내용 마지막 보내기 시각을 다시 읽습니다. */
+    fun refreshExportLog(context: Context) {
+        _uiState.value = _uiState.value.copy(
+            lastAnalysisExportAtEpochMs = ExportLog.analysisAt(context),
+            lastLinkageExportAtEpochMs = ExportLog.linkageAt(context)
+        )
+    }
+
+    private suspend fun writeAnalysisBundle(context: Context): String {
+        val snapshot = repository.loadAnalysisExportSnapshot(BuildConfig.VERSION_NAME)
+        val csv = CsvExporter().exportBundle(snapshot.rows, snapshot.outpatientVisits)
+        val exportId = "ANL-${UUID.randomUUID()}"
+        val generatedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date())
+        val provenance = AnalysisProvenance(
+            exportId = exportId,
+            generatedAt = generatedAt,
+            timezone = java.time.ZoneId.systemDefault().id,
+            appVersion = BuildConfig.VERSION_NAME
+        )
+        val json = JsonExporter(appVersion = BuildConfig.VERSION_NAME).export(
+            snapshot.rows,
+            snapshot.outpatientVisits,
+            snapshot.deviceLabel,
+            snapshot.side,
+            provenance
+        )
+        val written = writeAnalysisExport(context, csv, json)
+        ExportLog.recordAnalysis(context, System.currentTimeMillis())
+        return written.hint
     }
 
     fun exportRestrictedLinkage(context: Context, pin: String) {
@@ -601,48 +713,55 @@ class MainViewModel(
                 return@launch
             }
             try {
-                val exportId = "LINK-${UUID.randomUUID()}"
-                val generatedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
-                    .format(Date())
-                val linkage = repository.loadLinkageExportSnapshot()
-                val csv = LinkageExporter.export(
-                    patients = linkage.patients,
-                    outpatientVisits = linkage.outpatientVisits,
-                    exportId = exportId,
-                    generatedAt = generatedAt
-                )
-                val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val csvName = "ePROM_RESTRICTED_LINKAGE_${ts}.csv"
-                val manifestName = "ePROM_RESTRICTED_LINKAGE_${ts}_manifest.json"
-                val csvBytes = csv.toByteArray(Charsets.UTF_8)
-                val manifest = ExportManifest.json(
-                    exportId = exportId,
-                    packageKind = "RESTRICTED_LINKAGE",
-                    generatedAt = generatedAt,
-                    schemaVersion = ExportSchema.VERSION,
-                    appVersion = BuildConfig.VERSION_NAME,
-                    files = listOf(
-                        com.example.postopeprom.data.export.ExportManifestFile(
-                            filename = csvName,
-                            byteLength = csvBytes.size,
-                            sha256 = ExportManifest.sha256(csvBytes)
-                        )
-                    )
-                )
-                val written = ExportFileWriter.writeNamedTexts(
-                    context.applicationContext,
-                    mapOf(csvName to csv, manifestName to manifest)
-                )
+                val hint = writeLinkageBundle(context)
                 _uiState.value = _uiState.value.copy(
                     message = "",
-                    snackbarMessage = "제한 연결파일 저장됨 — ${written.hint}. 분석 파일과 분리해 보관하세요."
+                    snackbarMessage = "제한 연결파일 저장됨 — $hint. 분석 파일과 분리해 보관하세요."
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     message = "연결파일 보내기 실패: ${e.message ?: e.javaClass.simpleName}"
                 )
             }
+            refreshExportLog(context)
         }
+    }
+
+    private suspend fun writeLinkageBundle(context: Context): String {
+        val exportId = "LINK-${UUID.randomUUID()}"
+        val generatedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+            .format(Date())
+        val linkage = repository.loadLinkageExportSnapshot()
+        val csv = LinkageExporter.export(
+            patients = linkage.patients,
+            outpatientVisits = linkage.outpatientVisits,
+            exportId = exportId,
+            generatedAt = generatedAt
+        )
+        val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val csvName = "ePROM_RESTRICTED_LINKAGE_${ts}.csv"
+        val manifestName = "ePROM_RESTRICTED_LINKAGE_${ts}_manifest.json"
+        val csvBytes = csv.toByteArray(Charsets.UTF_8)
+        val manifest = ExportManifest.json(
+            exportId = exportId,
+            packageKind = "RESTRICTED_LINKAGE",
+            generatedAt = generatedAt,
+            schemaVersion = ExportSchema.VERSION,
+            appVersion = BuildConfig.VERSION_NAME,
+            files = listOf(
+                com.example.postopeprom.data.export.ExportManifestFile(
+                    filename = csvName,
+                    byteLength = csvBytes.size,
+                    sha256 = ExportManifest.sha256(csvBytes)
+                )
+            )
+        )
+        val written = ExportFileWriter.writeNamedTexts(
+            context.applicationContext,
+            mapOf(csvName to csv, manifestName to manifest)
+        )
+        ExportLog.recordLinkage(context, System.currentTimeMillis())
+        return written.hint
     }
 
     private fun writeAnalysisExport(
@@ -663,11 +782,16 @@ class MainViewModel(
         )
     }
 
+    /** 전달 화면에서 빠진 도움 수준을 기록합니다(WP-4). 저장 뒤 전달 대기 목록을 다시 읽습니다. */
     fun recordOnboardingFromAdmin(
         studyId: String,
         level: Int
     ) {
         viewModelScope.launch {
+            if (!_uiState.value.adminPinValid) {
+                _uiState.value = _uiState.value.copy(message = "관리자 PIN 인증이 필요합니다.")
+                return@launch
+            }
             when (val result = repository.recordOnboarding(
                 studyId,
                 level,
@@ -675,8 +799,11 @@ class MainViewModel(
             )) {
                 is ActivationResult.Failed ->
                     _uiState.value = _uiState.value.copy(message = result.message)
-                ActivationResult.Ok ->
-                    showTransientToast("온보딩을 저장했습니다.")
+                ActivationResult.Ok -> {
+                    refreshHandoffCandidatesInternal()
+                    _uiState.value = _uiState.value.copy(message = "")
+                    showTransientToast("도움 수준을 저장했습니다.")
+                }
             }
         }
     }
@@ -719,6 +846,11 @@ class MainViewModel(
                 }
             }
         }
+    }
+
+    /** 화면이 닫혀도 끝까지 저장합니다. 화면 scope는 닫히는 순간 취소됩니다. */
+    fun persistAfterScreenCloses(save: suspend () -> Unit) {
+        viewModelScope.launch { save() }
     }
 
     fun persistQuestionnaireTelemetry(assessmentId: String, state: QuestionnaireTelemetryState) {
@@ -1756,6 +1888,7 @@ class MainViewModel(
         val valid = AdminPin.matches(pin, cachedPinHash)
         _uiState.value = _uiState.value.copy(
             adminPinValid = valid,
+            patientSessionFinished = _uiState.value.patientSessionFinished && !valid,
             message = if (valid) "" else "PIN이 올바르지 않습니다."
         )
         return valid
@@ -1765,7 +1898,7 @@ class MainViewModel(
         cachedPinHash = repository.ensureAdminPinHash()
         val valid = AdminPin.matches(pin, cachedPinHash)
         if (valid) {
-            _uiState.value = _uiState.value.copy(adminPinValid = true, message = "")
+            _uiState.value = _uiState.value.copy(adminPinValid = true, patientSessionFinished = false, message = "")
         }
         return valid
     }
@@ -1833,7 +1966,11 @@ class MainViewModel(
                 return@launch
             }
             try {
-                repository.updateSurgeryEndForStudy(sid, epoch)
+                val result = repository.updateSurgeryEndForStudy(sid, epoch, System.currentTimeMillis())
+                if (result is ActivationResult.Failed) {
+                    _uiState.value = _uiState.value.copy(message = result.message)
+                    return@launch
+                }
                 cancelRemindersForStudy(sid)
                 syncPatientReminderAlarms(sid)
                 refreshAdminPatientSummary()

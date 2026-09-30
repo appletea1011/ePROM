@@ -3,7 +3,7 @@
 > **상태:** 2026-08-27 기준 앱 구현과 일치하는 **최종안**  
 > **연구 계약:** 식별자·DND·보내기·준수율은 [`DECISIONS.md`](DECISIONS.md)가 우선.  
 > **코드 기준:** `app/src/main/java/com/example/postopeprom/data/model/AppConstants.kt`  
-> **빌드:** Debug / Release 모두 동일 스케줄 (`USE_DEBUG_SHORT_TIMEPOINTS = false`, versionName 1.76, Room 17). 창을 놓친 뒤에도 window-expired 예약으로 N+1 초기 알람이 등록됩니다.
+> **빌드:** Debug / Release 모두 동일 스케줄 (`USE_DEBUG_SHORT_TIMEPOINTS = false`, versionName 1.85, Room 19). 창을 놓친 뒤에도 window-expired 예약으로 N+1 초기 알람이 등록됩니다.
 
 수술 **종료 시각**을 time zero(0)로 두고, 아래 시점에 PROM을 수집한다.
 
@@ -59,7 +59,7 @@
 - **제출 후 해당 시점 재진입·재제출 불가**. 문서의 10분 수정창은 사용하지 않습니다
 - 작성 중 **문항 단위 초안 저장**은 필수 문항이 비어 있어도 됩니다. 초안은 내보내기에 넣지 않습니다
 - 창이 끝난 뒤 환자 화면에서 늦게 받아 주는 경로는 없습니다. 미제출은 staff가 이유를 기록합니다
-- **제출 확정된** 평가 데이터는 일정 동기화 시 삭제·덮어쓰기 금지. 초안만 있는 평가는 수술 종료 시각 수정 때 일정을 다시 계산할 수 있습니다
+- **제출 확정된** 평가 데이터는 일정 동기화 시 삭제·덮어쓰기 금지. 수술 종료 시각 수정은 첫 설문 창이 열리기 전에만 받으므로(2026-09-29) 수정 때 모든 수술후 일정을 다시 계산합니다
 
 ---
 

@@ -45,6 +45,10 @@ object DndTimeFormat {
         return "%02d%02d".format(h, m)
     }
 
+    /** 10분 단위 시각 선택기에 넣을 HHmm. 예전에 숫자로 넣은 값은 가장 가까운 10분 칸으로 맞춥니다(WP-5). */
+    fun minuteOfDayToPickerHhmm(minuteOfDay: Int): String =
+        SurgeryEndDateTime.snapHhmmToTenMinuteStep(minuteOfDayToCompact(minuteOfDay))
+
     /** 화면 표시용 "HH:mm" (예: 1380 → "23:00") */
     fun minuteOfDayToDisplay(minuteOfDay: Int): String {
         val clamped = minuteOfDay.coerceIn(0, 1439)

@@ -243,6 +243,10 @@ class PatientSessionExpiryTest {
             assertFalse(vm.uiState.value.patientLoggedIn)
             assertNull(vm.uiState.value.adminPatientSummary)
             assertFalse(repo.getPatient(sid)!!.isWithdrawn)
+            // WP-3: 환자 화면은 종료 안내를 보이고, 직원이 PIN으로 돌려받으면 지웁니다.
+            assertTrue(vm.uiState.value.patientSessionFinished)
+            assertTrue(vm.verifyAdminPin("1234"))
+            assertFalse(vm.uiState.value.patientSessionFinished)
         } finally {
             store.clear()
             Dispatchers.resetMain()

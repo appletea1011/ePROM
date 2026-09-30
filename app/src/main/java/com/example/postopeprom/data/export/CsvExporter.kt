@@ -225,5 +225,5 @@ class CsvExporter(
         false -> "0"
     }
 
-    private fun sanitizePlain(text: String): String = text
+    private fun sanitizePlain(text: String): String = CsvCells.formulaSafe(text)
 }

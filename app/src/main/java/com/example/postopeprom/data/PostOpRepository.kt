@@ -10,6 +10,7 @@ import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.local.entity.PatientReminderSlotEntity
+import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
 import com.example.postopeprom.data.local.entity.NotificationPreferencesEntity
 import com.example.postopeprom.data.export.AnalysisSideDatasets
 import com.example.postopeprom.data.export.ExportRow
@@ -228,6 +229,14 @@ class PostOpRepository(private val db: AppDatabase) {
     suspend fun syncAssessmentScheduleForStudy(
         studyId: String,
         surgeryEndEpochMs: Long
+    ): ScheduleSyncResult = db.withTransaction {
+        // 백그라운드 동기화와 환자 제출이 겹쳐도 일정 행을 반쯤 고친 채 남기지 않습니다.
+        syncAssessmentScheduleInTransaction(studyId, surgeryEndEpochMs)
+    }
+
+    private suspend fun syncAssessmentScheduleInTransaction(
+        studyId: String,
+        surgeryEndEpochMs: Long
     ): ScheduleSyncResult {
         val patient = db.patientDao().getByStudyId(studyId)
         if (patient?.isPreopOnly == true) return ScheduleSyncResult()
@@ -329,9 +338,46 @@ class PostOpRepository(private val db: AppDatabase) {
     suspend fun listTargetHoursForStudy(studyId: String): List<Int> =
         db.assessmentDao().listAssessmentsForStudy(studyId).map { it.targetHour }.distinct()
 
-    suspend fun updateSurgeryEndForStudy(studyId: String, newSurgeryEndEpochMs: Long) {
-        val patient = db.patientDao().getByStudyId(studyId) ?: return
+    /**
+     * 활성화 뒤 T0 수정. 저장된 T0의 첫 입력 창이 열리기 전까지만 받고, 전달 때와 같은 범위 규칙을 씁니다
+     * (2026-09-29 연구자 결정). 이전·새 값을 [SurgeryEndHistoryEntity]에 남깁니다.
+     * 환자 행·이력·일정은 한 트랜잭션입니다.
+     */
+    suspend fun updateSurgeryEndForStudy(
+        studyId: String,
+        newSurgeryEndEpochMs: Long,
+        nowMs: Long
+    ): ActivationResult = db.withTransaction {
+        val patient = db.patientDao().getByStudyId(studyId)
+            ?: return@withTransaction ActivationResult.Failed("환자를 찾을 수 없습니다.")
+        if (patient.isWithdrawn) {
+            return@withTransaction ActivationResult.Failed("연구 중단된 환자는 수술 종료 시각을 고칠 수 없습니다.")
+        }
+        if (patient.surgeryEndTimeEpochMs == newSurgeryEndEpochMs) {
+            return@withTransaction ActivationResult.Ok
+        }
+        if (T0ActivationRules.mayCreatePostoperativeSchedule(
+                patient.t0ActivationStatus,
+                patient.surgeryEndTimeEpochMs
+            )
+        ) {
+            T0ActivationRules.changeLockedProblem(patient.surgeryEndTimeEpochMs, nowMs)?.let {
+                return@withTransaction ActivationResult.Failed(it)
+            }
+        }
+        T0ActivationRules.timingProblem(newSurgeryEndEpochMs, nowMs)?.let {
+            return@withTransaction ActivationResult.Failed(it)
+        }
         db.patientDao().upsert(patient.copy(surgeryEndTimeEpochMs = newSurgeryEndEpochMs))
+        db.patientDao().insertSurgeryEndChange(
+            SurgeryEndHistoryEntity(
+                historyId = UUID.randomUUID().toString(),
+                studyId = studyId,
+                changedAtEpochMs = nowMs,
+                previousSurgeryEndEpochMs = patient.surgeryEndTimeEpochMs,
+                newSurgeryEndEpochMs = newSurgeryEndEpochMs
+            )
+        )
         if (T0ActivationRules.mayCreatePostoperativeSchedule(
                 patient.t0ActivationStatus,
                 newSurgeryEndEpochMs
@@ -339,6 +385,7 @@ class PostOpRepository(private val db: AppDatabase) {
         ) {
             syncAssessmentScheduleForStudy(studyId, newSurgeryEndEpochMs)
         }
+        ActivationResult.Ok
     }
 
     suspend fun recordOnboarding(
@@ -349,15 +396,17 @@ class PostOpRepository(private val db: AppDatabase) {
         OnboardingAssistance.validate(level)?.let {
             return ActivationResult.Failed(it)
         }
-        val patient = db.patientDao().getByStudyId(studyId)
-            ?: return ActivationResult.Failed("환자를 찾을 수 없습니다.")
-        db.patientDao().upsert(
-            patient.copy(
-                onboardingAssistanceLevel = level,
-                onboardingRecordedDatetimeEpochMs = patient.onboardingRecordedDatetimeEpochMs ?: nowMs
+        return db.withTransaction {
+            val patient = db.patientDao().getByStudyId(studyId)
+                ?: return@withTransaction ActivationResult.Failed("환자를 찾을 수 없습니다.")
+            db.patientDao().upsert(
+                patient.copy(
+                    onboardingAssistanceLevel = level,
+                    onboardingRecordedDatetimeEpochMs = patient.onboardingRecordedDatetimeEpochMs ?: nowMs
+                )
             )
-        )
-        return ActivationResult.Ok
+            ActivationResult.Ok
+        }
     }
 
     suspend fun recordSelfEfficacy(studyId: String, score: Int, nowMs: Long) {
@@ -385,9 +434,9 @@ class PostOpRepository(private val db: AppDatabase) {
         noncompletionReason: String?,
         adminContext: PatientExperienceAdminContext,
         nowMs: Long
-    ): ActivationResult {
+    ): ActivationResult = db.withTransaction {
         val patient = db.patientDao().getByStudyId(studyId)
-            ?: return ActivationResult.Failed("환자를 찾을 수 없습니다.")
+            ?: return@withTransaction ActivationResult.Failed("환자를 찾을 수 없습니다.")
         db.patientDao().upsert(
             patient.copy(
                 patientExperienceComment = comment?.trim()?.takeIf { it.isNotEmpty() },
@@ -405,7 +454,7 @@ class PostOpRepository(private val db: AppDatabase) {
                     patient.patientExperienceAdministeredAtEpochMs ?: nowMs
             )
         )
-        return ActivationResult.Ok
+        ActivationResult.Ok
     }
 
     suspend fun activatePostoperative(
@@ -418,23 +467,30 @@ class PostOpRepository(private val db: AppDatabase) {
         if (patient.t0ActivationStatus == T0ActivationStatus.NotActivated.code) {
             return ActivationResult.Failed("활성화하지 않기로 확정된 대상입니다.")
         }
-        T0ActivationRules.validateActivate(surgeryEndEpochMs, patient.onboardingAssistanceLevel)?.let {
+        T0ActivationRules.validateActivate(
+            surgeryEndEpochMs,
+            patient.onboardingAssistanceLevel,
+            nowEpochMs = decisionEpochMs
+        )?.let {
             return ActivationResult.Failed(it)
         }
         if (patient.onboardingAssistanceLevel == null) {
             return ActivationResult.Failed("활성화 전에 온보딩을 입력해 주세요.")
         }
-        db.patientDao().upsert(
-            patient.copy(
-                surgeryEndTimeEpochMs = surgeryEndEpochMs,
-                t0ActivationStatus = T0ActivationStatus.Activated.code,
-                t0ActivationDatetimeEpochMs = patient.t0ActivationDatetimeEpochMs ?: decisionEpochMs,
-                activationScreenFailure = false,
-                activationFailureReason = null,
-                activationFailureOtherText = null
+        // 일정 생성이 실패하면 활성화도 남기지 않아야 대기 목록에서 사라지지 않습니다.
+        db.withTransaction {
+            db.patientDao().upsert(
+                patient.copy(
+                    surgeryEndTimeEpochMs = surgeryEndEpochMs,
+                    t0ActivationStatus = T0ActivationStatus.Activated.code,
+                    t0ActivationDatetimeEpochMs = patient.t0ActivationDatetimeEpochMs ?: decisionEpochMs,
+                    activationScreenFailure = false,
+                    activationFailureReason = null,
+                    activationFailureOtherText = null
+                )
             )
-        )
-        syncAssessmentScheduleForStudy(studyId, surgeryEndEpochMs)
+            syncAssessmentScheduleForStudy(studyId, surgeryEndEpochMs)
+        }
         return ActivationResult.Ok
     }
 
@@ -468,11 +524,13 @@ class PostOpRepository(private val db: AppDatabase) {
         return ActivationResult.Ok
     }
 
+    /** 행 전체를 다시 쓰므로 읽기와 쓰기를 묶어 최종 제출 표시를 덮지 않습니다. */
     suspend fun saveQuestionnaireTelemetry(
         assessmentId: String,
         state: QuestionnaireTelemetryState
-    ) {
-        val a = db.assessmentDao().getById(assessmentId) ?: return
+    ) = db.withTransaction {
+        val a = db.assessmentDao().getById(assessmentId) ?: return@withTransaction
+        telemetryBeforeWrite?.invoke()
         db.assessmentDao().update(
             a.copy(
                 questionnaireOpenDatetimeEpochMs = a.questionnaireOpenDatetimeEpochMs ?: state.openEpochMs,
@@ -730,8 +788,9 @@ class PostOpRepository(private val db: AppDatabase) {
         endMinute: Int,
         enabled: Boolean,
         nowMs: Long
-    ) {
-        val patient = db.patientDao().getByStudyId(studyId) ?: return
+    ) = db.withTransaction {
+        // 현재 값과 변경 이력이 어긋나면 full_window_dnd_no_alert 계산이 틀어집니다.
+        val patient = db.patientDao().getByStudyId(studyId) ?: return@withTransaction
         db.patientDao().upsert(
             patient.copy(
                 isDndEnabled = enabled,
@@ -1086,7 +1145,8 @@ class PostOpRepository(private val db: AppDatabase) {
     suspend fun loadAnalysisSideDatasets(): AnalysisSideDatasets = AnalysisSideDatasets(
         notificationJobs = db.notificationJobDao().listAll(),
         dndHistory = db.sessionDao().listAllPolicyHistory(),
-        followUps = db.feasibilityEventDao().listAllFollowUp()
+        followUps = db.feasibilityEventDao().listAllFollowUp(),
+        surgeryEndChanges = db.patientDao().listAllSurgeryEndChanges()
     )
 
     /** 알람 취소는 호출 측(스케줄러)에서 먼저 처리한 뒤 호출하세요. */
@@ -1097,6 +1157,7 @@ class PostOpRepository(private val db: AppDatabase) {
             db.patientReminderSlotDao().deleteAll()
             db.sessionDao().deleteAllPolicyHistory()
             db.feasibilityEventDao().deleteAllTechnical()
+            db.patientDao().deleteAllSurgeryEndChanges()
             db.patientDao().deleteAll()
             val cur = db.sessionDao().getAppSession() ?: AppSessionEntity()
             db.sessionDao().upsertAppSession(
@@ -1123,6 +1184,7 @@ class PostOpRepository(private val db: AppDatabase) {
             db.sessionDao().deletePolicyHistoryForStudy(sid)
             db.notificationJobDao().deleteByStudyId(sid)
             db.feasibilityEventDao().deleteTechnicalForStudy(sid)
+            db.patientDao().deleteSurgeryEndChanges(sid)
             db.assessmentDao().deleteByStudyId(sid)
             db.patientDao().deleteByStudyId(sid)
             val cur = db.sessionDao().getAppSession()
@@ -1293,6 +1355,13 @@ class PostOpRepository(private val db: AppDatabase) {
     @Volatile
     var commitFinalPromBeforeAssessmentUpdate: (() -> Unit)? = null
 
+    /** 경합 재현 테스트용. 읽기와 쓰기 사이에 끼어듭니다. */
+    @Volatile
+    internal var outpatientDraftBeforeWrite: (suspend () -> Unit)? = null
+
+    @Volatile
+    internal var telemetryBeforeWrite: (suspend () -> Unit)? = null
+
     suspend fun loadAnalysisExportSnapshot(appVersion: String): AnalysisExportSnapshot =
         db.withTransaction {
             val problems = exportInvariantProblems()
@@ -1358,7 +1427,10 @@ class PostOpRepository(private val db: AppDatabase) {
             rescueScores != null
         return try {
             db.withTransaction {
-                if (getPatient(studyId) == null) return@withTransaction StudyDiscontinuationOutcome.PatientNotFound
+                val patient = getPatient(studyId)
+                    ?: return@withTransaction StudyDiscontinuationOutcome.PatientNotFound
+                // 확인 버튼을 연달아 누르면 두 번째 호출이 follow_up과 withdrawn_at을 다시 쓰지 않게 합니다.
+                if (patient.isWithdrawn) return@withTransaction StudyDiscontinuationOutcome.Completed
                 if (isObservationFinished(studyId, withdrawnAtEpochMs)) {
                     releasePatientLockIfObservationFinished(withdrawnAtEpochMs, studyId)
                     return@withTransaction StudyDiscontinuationOutcome.ObservationFinished
@@ -1415,8 +1487,9 @@ class PostOpRepository(private val db: AppDatabase) {
         return deleteStudyPayloadAndClearSessionLockIfNeeded(sid)
     }
 
-    suspend fun updateStaffNote(studyId: String, note: String) {
-        val patient = db.patientDao().getByStudyId(studyId) ?: return
+    /** 환자 행을 읽고 다시 쓰므로 다른 칸 저장과 겹쳐도 서로 지우지 않게 트랜잭션으로 묶습니다. */
+    suspend fun updateStaffNote(studyId: String, note: String) = db.withTransaction {
+        val patient = db.patientDao().getByStudyId(studyId) ?: return@withTransaction
         db.patientDao().upsert(patient.copy(staffNote = note.trim()))
     }
 
@@ -1588,9 +1661,9 @@ class PostOpRepository(private val db: AppDatabase) {
         return db.patientDao().getByStudyId(a.studyId)?.isPreopOnly == true
     }
 
-    suspend fun setMissingReason(assessmentId: String, reasonCode: String?) {
-        val a = db.assessmentDao().getById(assessmentId) ?: return
-        if (a.patientFinalized) return
+    suspend fun setMissingReason(assessmentId: String, reasonCode: String?) = db.withTransaction {
+        val a = db.assessmentDao().getById(assessmentId) ?: return@withTransaction
+        if (a.patientFinalized) return@withTransaction
         val stored = reasonCode?.let { MissingReason.canonicalCode(it) ?: it }
         db.assessmentDao().update(a.copy(missingReason = stored))
     }
@@ -1637,9 +1710,11 @@ class PostOpRepository(private val db: AppDatabase) {
         nowMs: Long,
         usability: OutpatientUsabilityAnswers = OutpatientUsabilityAnswers.EMPTY,
         activeFillMs: Long? = null
-    ): Boolean {
-        val visit = db.outpatientQorVisitDao().getById(visitId) ?: return false
-        if (!visit.isDraft) return false
+    ): Boolean = db.withTransaction {
+        // 확인과 쓰기를 묶어야 늦게 도착한 자동저장이 제출된 방문을 초안으로 되돌리지 않습니다.
+        val visit = db.outpatientQorVisitDao().getById(visitId) ?: return@withTransaction false
+        if (!visit.isDraft) return@withTransaction false
+        outpatientDraftBeforeWrite?.invoke()
         db.outpatientQorVisitDao().upsert(
             visit.withQor15Scores(qor15Scores).withUsability(usability).copy(
                 painControlSatisfaction7 = painControlSatisfaction7,
@@ -1647,7 +1722,7 @@ class PostOpRepository(private val db: AppDatabase) {
                 activeFillMs = activeFillMs ?: visit.activeFillMs
             )
         )
-        return true
+        true
     }
 
     suspend fun finalizeOutpatientVisit(
@@ -1657,12 +1732,12 @@ class PostOpRepository(private val db: AppDatabase) {
         nowMs: Long,
         usability: OutpatientUsabilityAnswers = OutpatientUsabilityAnswers.EMPTY,
         activeFillMs: Long? = null
-    ): Boolean {
-        val visit = db.outpatientQorVisitDao().getById(visitId) ?: return false
-        if (!visit.isDraft) return true
-        if (Qor15Scoring.total(qor15Scores) == null) return false
-        if (!PainControlSatisfaction.isValid(painControlSatisfaction7)) return false
-        if (!OutpatientUsability.isComplete(usability)) return false
+    ): Boolean = db.withTransaction {
+        val visit = db.outpatientQorVisitDao().getById(visitId) ?: return@withTransaction false
+        if (!visit.isDraft) return@withTransaction true
+        if (Qor15Scoring.total(qor15Scores) == null) return@withTransaction false
+        if (!PainControlSatisfaction.isValid(painControlSatisfaction7)) return@withTransaction false
+        if (!OutpatientUsability.isComplete(usability)) return@withTransaction false
         val filledMs = activeFillMs ?: visit.activeFillMs
         db.outpatientQorVisitDao().upsert(
             visit.withQor15Scores(qor15Scores).withUsability(usability).copy(
@@ -1674,7 +1749,7 @@ class PostOpRepository(private val db: AppDatabase) {
                 activeFillMs = filledMs
             )
         )
-        return true
+        true
     }
 
     suspend fun listSubmittedOutpatientVisits(): List<OutpatientQorVisitEntity> =

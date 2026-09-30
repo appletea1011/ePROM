@@ -534,6 +534,18 @@ object DatabaseProvider {
         }
     }
 
+    /** 가산만: T0 변경 이력 표를 새로 만듭니다. 기존 행은 건드리지 않습니다. */
+    val MIGRATION_18_19 = object : Migration(18, 19) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `surgery_end_history` (`history_id` TEXT NOT NULL, " +
+                    "`study_id` TEXT NOT NULL, `changed_at_epoch_ms` INTEGER NOT NULL, " +
+                    "`previous_surgery_end_epoch_ms` INTEGER NOT NULL, `new_surgery_end_epoch_ms` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`history_id`))"
+            )
+        }
+    }
+
     @Volatile
     private var instance: AppDatabase? = null
 
@@ -561,7 +573,8 @@ object DatabaseProvider {
                     MIGRATION_14_15,
                     MIGRATION_15_16,
                     MIGRATION_16_17,
-                    MIGRATION_17_18
+                    MIGRATION_17_18,
+                    MIGRATION_18_19
                 )
                 .build().also { instance = it }
         }

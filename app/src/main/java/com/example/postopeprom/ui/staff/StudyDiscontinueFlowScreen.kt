@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.example.postopeprom.ui.staff
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -52,8 +53,9 @@ fun StudyDiscontinueFlowScreen(
         onBackToHub = onBackToHub,
         onRefresh = vm::refreshAdminPatientSummary,
         prepareRescue = vm::prepareDischargeQorRescue,
-        onConfirm = { reason, rescueHour, scores ->
-            vm.discontinueLockedStudy(
+        onConfirm = { studyId, reason, rescueHour, scores ->
+            vm.discontinueStudyFromStaff(
+                studyId = studyId,
                 reason = reason,
                 rescueTargetHour = rescueHour,
                 rescueScores = scores,
@@ -68,8 +70,8 @@ internal fun StudyDiscontinueFlowContent(
     uiState: UiState,
     onBackToHub: () -> Unit,
     onRefresh: () -> Unit,
-    prepareRescue: ((Int?) -> Unit) -> Unit,
-    onConfirm: (StudyDiscontinuationReason, Int?, List<Int>?) -> Unit
+    prepareRescue: (String, (Int?) -> Unit) -> Unit,
+    onConfirm: (String, StudyDiscontinuationReason, Int?, List<Int>?) -> Unit
 ) {
     var step by remember { mutableStateOf(DiscontinueStep.Reason) }
     var reason by remember { mutableStateOf<StudyDiscontinuationReason?>(null) }
@@ -77,10 +79,19 @@ internal fun StudyDiscontinueFlowContent(
     var rescueScores by remember { mutableStateOf(List<Int?>(15) { null }) }
     var rescuePage by remember { mutableIntStateOf(0) }
     var pendingRescue by remember { mutableStateOf<Pair<Int, List<Int>>?>(null) }
+    // WP-6: 연결된 환자가 없으면 「활성 대상 해제」로 연결만 푼 환자 중에서 고릅니다.
+    var chosenStudyId by remember { mutableStateOf<String?>(null) }
     val lockedId = uiState.lockedStudyId
-    val registration = uiState.adminPatientSummary?.patientRegistrationNumber
-        ?.takeIf { it.isNotBlank() }
-        ?: uiState.patientLoggedInRegistrationNumber
+    val linked = lockedId.isNotBlank()
+    val chosen = uiState.relinkCandidates.firstOrNull { it.studyId == chosenStudyId }
+    val targetId = if (linked) lockedId else chosen?.studyId.orEmpty()
+    val registration = if (linked) {
+        uiState.adminPatientSummary?.patientRegistrationNumber
+            ?.takeIf { it.isNotBlank() }
+            ?: uiState.patientLoggedInRegistrationNumber
+    } else {
+        chosen?.patientRegistrationNumber.orEmpty()
+    }
     val focusManager = LocalFocusManager.current
     val stepScroll = rememberScrollState()
 
@@ -93,6 +104,22 @@ internal fun StudyDiscontinueFlowContent(
         stepScroll.scrollTo(0)
     }
 
+    // 시스템 뒤로가기는 화면의 「이전」과 같게 한 단계만 돌아갑니다. 구제 QoR 답을 버리고 홈으로 나가지 않습니다.
+    // 연결되지 않은 환자를 고른 뒤 사유 단계에서는 환자 고르기로 돌아갑니다.
+    BackHandler(enabled = targetId.isNotBlank() && (step != DiscontinueStep.Reason || !linked)) {
+        focusManager.clearFocus(force = true)
+        if (step == DiscontinueStep.Reason) {
+            chosenStudyId = null
+            reason = null
+            return@BackHandler
+        }
+        step = when (step) {
+            DiscontinueStep.Confirm ->
+                if (rescueHour != null) DiscontinueStep.Rescue else DiscontinueStep.Reason
+            else -> DiscontinueStep.Reason
+        }
+    }
+
     StaffScreenScaffold(
         title = "SNUBH ePROM",
         subtitle = "연구 중단",
@@ -102,11 +129,38 @@ internal fun StudyDiscontinueFlowContent(
         messageIsError = staffMessageLooksLikeError(uiState.message)
     ) {
         when {
-            lockedId.isBlank() -> {
+            targetId.isBlank() && uiState.relinkCandidates.isEmpty() -> {
                 Text(
-                    "연결된 환자가 없습니다. 「연결된 환자」에서 대상을 확인한 뒤, 연결된 상태에서 연구를 중단하세요.",
+                    "중단할 수 있는 환자가 없습니다.",
                     style = MaterialTheme.typography.bodyLarge
                 )
+            }
+            targetId.isBlank() -> {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(stepScroll),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "연결되지 않은 환자 중 중단할 환자를 고르세요.",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    uiState.relinkCandidates.forEach { candidate ->
+                        SelectableChoiceRow(
+                            title = "Study ID ${candidate.studyId} · ${candidate.patientRegistrationNumber}",
+                            caption = "수술 종료 ${candidate.surgeryEndLabel}",
+                            selected = false,
+                            onClick = {
+                                chosenStudyId = candidate.studyId
+                                reason = null
+                                step = DiscontinueStep.Reason
+                            }
+                        )
+                    }
+                }
             }
             step == DiscontinueStep.Reason -> {
                 Column(
@@ -116,7 +170,7 @@ internal fun StudyDiscontinueFlowContent(
                         .verticalScroll(stepScroll)
                 ) {
                     ReasonStep(
-                        studyId = lockedId,
+                        studyId = targetId,
                         registration = registration,
                         reason = reason,
                         onReason = { reason = it },
@@ -127,7 +181,7 @@ internal fun StudyDiscontinueFlowContent(
                             focusManager.clearFocus(force = true)
                             pendingRescue = null
                             if (reason == StudyDiscontinuationReason.Discharge) {
-                                prepareRescue { hour ->
+                                prepareRescue(targetId) { hour ->
                                     rescueHour = hour
                                     rescueScores = List(15) { null }
                                     rescuePage = 0
@@ -168,9 +222,10 @@ internal fun StudyDiscontinueFlowContent(
                         .verticalScroll(stepScroll)
                 ) {
                 ConfirmStep(
-                    studyId = lockedId,
+                    studyId = targetId,
                     registration = registration,
                     reason = reason,
+                    linked = linked,
                     onBack = {
                         focusManager.clearFocus(force = true)
                         step = if (rescueHour != null) DiscontinueStep.Rescue else DiscontinueStep.Reason
@@ -178,6 +233,7 @@ internal fun StudyDiscontinueFlowContent(
                     onConfirm = {
                         val selected = reason ?: return@ConfirmStep
                         onConfirm(
+                            targetId,
                             selected,
                             pendingRescue?.first,
                             pendingRescue?.second
@@ -312,6 +368,7 @@ private fun ConfirmStep(
     studyId: String,
     registration: String,
     reason: StudyDiscontinuationReason?,
+    linked: Boolean,
     onBack: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -328,7 +385,11 @@ private fun ConfirmStep(
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    "확인을 누르면 알람이 취소되고 연결이 해제되며, 해제 시각이 기록됩니다. 같은 환자에게 다시 연결할 수 없습니다.",
+                    if (linked) {
+                        "확인을 누르면 알람이 취소되고 연결이 해제되며, 해제 시각이 기록됩니다. 같은 환자에게 다시 연결할 수 없습니다."
+                    } else {
+                        "연결되지 않은 환자입니다. 확인을 누르면 해제 시각이 기록되고, 같은 환자에게 다시 연결할 수 없습니다."
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -344,7 +405,7 @@ private fun ConfirmStep(
                 modifier = Modifier.weight(1f)
             )
             EmphasizedSubmitButton(
-                text = "연구 중단하고 연결 해제",
+                text = if (linked) "연구 중단하고 연결 해제" else "연구 중단 확정",
                 onClick = onConfirm,
                 modifier = Modifier.weight(1f)
             )

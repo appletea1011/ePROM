@@ -360,7 +360,7 @@ private fun QuestionDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(vertical = 6.dp),
         thickness = 2.dp,
-        color = HospitalBrand.Blue.copy(alpha = 0.38f)
+        color = HospitalBrand.QuestionDivider
     )
 }
 
@@ -1121,6 +1121,9 @@ private fun ActivePromForm(
         owner.lifecycle.addObserver(obs)
         onDispose {
             owner.lifecycle.removeObserver(obs)
+            // 뒤로가기로 화면이 바로 닫히면 0.45초 debounce 중인 마지막 답이 사라지지 않게 합니다.
+            // 제출된 시점은 저장 쪽 트랜잭션이 거절합니다.
+            if (draftLoaded) vm.persistAfterScreenCloses { persistDraft() }
         }
     }
 
@@ -1195,7 +1198,7 @@ private fun ActivePromForm(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 CircularProgressIndicator(
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = MaterialTheme.colorScheme.primary,
                     strokeWidth = 4.dp
                 )
                 Text(

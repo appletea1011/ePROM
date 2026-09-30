@@ -60,6 +60,10 @@ class StaffGuideTest {
                 dests.indexOf(StaffTourDestination.InspectPreviewSurvey)
         )
         assertFalse(text.contains("아직 수술 후 알람"))
+        // 2026-09-25 병동 종료설문 제거, 2026-09-29 퇴원 경계 확정
+        assertFalse(text.contains("9문항"))
+        assertTrue(text.contains("외래에서"))
+        assertTrue(text.contains("바로 누르세요"))
         val last = steps.last()
         assertEquals(StaffTourDestination.Hub, last.destination)
         assertEquals(StaffTourTarget.HubPatient, last.target)
@@ -69,7 +73,7 @@ class StaffGuideTest {
     fun `outpatient guide stays separate from ward enrollment`() {
         val text = StaffGuides.byId(StaffGuideId.Outpatient).steps.joinToString("\n") { it.body }
         assertTrue(text.contains("Study ID"))
-        assertTrue(text.contains("통증 조절 만족도"))
+        assertTrue(text.contains("통증 조절 만족도(${PainControlSatisfaction.MIN}~${PainControlSatisfaction.MAX})"))
         assertTrue(text.contains("사용성"))
         assertTrue(text.contains("부담"))
         assertFalse(text.contains("설명 중에는 실제로 시작하지 않습니다"))

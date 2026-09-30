@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -30,9 +29,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import com.example.postopeprom.domain.DndTimeFormat
+import com.example.postopeprom.domain.KoreanRelativeDateTime
+import com.example.postopeprom.domain.T0ActivationRules
 import com.example.postopeprom.domain.StaffMemoCopy
 import com.example.postopeprom.domain.StaffTourTarget
 import com.example.postopeprom.domain.SubmittedPromReview
@@ -50,6 +51,7 @@ import com.example.postopeprom.ui.components.HospitalElevatedCard
 import com.example.postopeprom.ui.components.PrimaryBlueButton
 import com.example.postopeprom.ui.components.StatusBadge
 import com.example.postopeprom.ui.components.StatusTone
+import com.example.postopeprom.ui.components.TrackUnsavedChange
 import com.example.postopeprom.ui.patient.TimepointProgressStrip
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,6 +64,7 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
     var editSurgeryDate by remember { mutableStateOf("") }
     var editSurgeryTime by remember { mutableStateOf("") }
     var showEditSurgeryDatePicker by remember { mutableStateOf(false) }
+    var pendingSurgeryEnd by remember { mutableStateOf<Long?>(null) }
     var staffNote by remember { mutableStateOf("") }
     var reviewAssessmentId by remember { mutableStateOf<String?>(null) }
     var reviewLoading by remember { mutableStateOf(false) }
@@ -98,8 +101,8 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
         if (cur == null) {
             return@LaunchedEffect
         }
-        linkedDndStart = DndTimeFormat.minuteOfDayToCompact(cur.dndStartMinute)
-        linkedDndEnd = DndTimeFormat.minuteOfDayToCompact(cur.dndEndMinute)
+        linkedDndStart = DndTimeFormat.minuteOfDayToPickerHhmm(cur.dndStartMinute)
+        linkedDndEnd = DndTimeFormat.minuteOfDayToPickerHhmm(cur.dndEndMinute)
         linkedDndEnabled = cur.dndEnabled
         editSurgeryDate = SurgeryEndDateTime.epochMillisToLocalDateString(cur.surgeryEndEpochMs)
         editSurgeryTime = SurgeryEndDateTime.epochMillisToLocalHhmm(cur.surgeryEndEpochMs)
@@ -130,6 +133,55 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
             },
             dismissButton = {
                 TextButton(onClick = { showDeactivateConfirm = false }) { Text("취소") }
+            }
+        )
+    }
+
+    val newT0 = pendingSurgeryEnd
+    if (newT0 != null && summary != null) {
+        // T0를 바꾸면 이후 창이 모두 옮겨지므로 이전·새 값을 보여 주고 한 번 더 확인합니다(WP-2).
+        val now = System.currentTimeMillis()
+        val problem = T0ActivationRules.changeLockedProblem(summary.surgeryEndEpochMs, now)
+            ?: T0ActivationRules.timingProblem(newT0, now)
+        val locksAfterSave = T0ActivationRules.changeLockedProblem(newT0, now) != null
+        AlertDialog(
+            onDismissRequest = { pendingSurgeryEnd = null },
+            title = { Text("수술 종료 시각을 바꿀까요?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("이전  ${KoreanRelativeDateTime.formatDateTime(summary.surgeryEndEpochMs, now)}")
+                    Text(
+                        "새 값  ${KoreanRelativeDateTime.formatDateTime(newT0, now)} · " +
+                            T0ActivationRules.offsetFromNow(newT0, now),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (problem != null) {
+                        Text(problem, color = MaterialTheme.colorScheme.error)
+                    } else {
+                        Text(
+                            "모든 수술후 시점의 입력 창과 알람을 새 시각 기준으로 다시 계산합니다. 변경 기록이 남습니다.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (locksAfterSave) {
+                            Text(
+                                "새 시각으로는 첫 설문 입력 창이 이미 열려 있어, 저장하면 다시 고칠 수 없습니다.",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = problem == null,
+                    onClick = {
+                        pendingSurgeryEnd = null
+                        vm.updateSurgeryEndFromAdmin(editSurgeryDate, editSurgeryTime)
+                    }
+                ) { Text("변경") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingSurgeryEnd = null }) { Text("취소") }
             }
         )
     }
@@ -252,34 +304,100 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
             }
             HorizontalDivider()
             Text("수술 종료", style = MaterialTheme.typography.titleMedium)
-            Box {
+            val renderNow = System.currentTimeMillis()
+            val surgeryEndLock = if (touring) null else {
+                T0ActivationRules.changeLockedProblem(summary.surgeryEndEpochMs, renderNow)
+            }
+            if (surgeryEndLock != null) {
                 OutlinedTextField(
-                    value = editSurgeryDate,
+                    value = KoreanRelativeDateTime.formatDateTime(summary.surgeryEndEpochMs, renderNow),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("수술 종료 날짜") },
+                    label = { Text("수술 종료 시각") },
+                    supportingText = { Text(surgeryEndLock) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .then(
-                            if (touring) Modifier else Modifier.clickable {
-                                showEditSurgeryDatePicker = true
-                            }
-                        )
+            } else {
+                Box {
+                    OutlinedTextField(
+                        value = editSurgeryDate,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("수술 종료 날짜") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .then(
+                                if (touring) Modifier else Modifier.clickable {
+                                    showEditSurgeryDatePicker = true
+                                }
+                            )
+                    )
+                }
+                TenMinuteTimePicker(
+                    timeHhMm = editSurgeryTime,
+                    onTimeChange = { editSurgeryTime = it }
                 )
+                PrimaryBlueButton(
+                    text = "수술 종료 시각 저장",
+                    enabled = !touring,
+                    onClick = {
+                        val parsed = SurgeryEndDateTime.parseEpochMillis(editSurgeryDate, editSurgeryTime)
+                        when {
+                            parsed == null -> vm.updateSurgeryEndFromAdmin(editSurgeryDate, editSurgeryTime)
+                            parsed != summary.surgeryEndEpochMs -> pendingSurgeryEnd = parsed
+                        }
+                    }
+                )
+                if (summary.surgeryEndEpochMs > 0L) {
+                    Text(
+                        "첫 설문 입력 창이 열리는 " + KoreanRelativeDateTime.formatDateTime(
+                            T0ActivationRules.firstWindowOpensAtEpochMs(summary.surgeryEndEpochMs),
+                            renderNow
+                        ) + " 전까지만 고칠 수 있습니다.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            SurgeryEndTenMinuteTimePicker(
-                timeHhMm = editSurgeryTime,
-                onTimeChange = { editSurgeryTime = it }
-            )
-            PrimaryBlueButton(
-                text = "수술 종료 시각 저장",
-                enabled = !touring,
-                onClick = { vm.updateSurgeryEndFromAdmin(editSurgeryDate, editSurgeryTime) }
-            )
+            if (!touring) {
+                // 저장 버튼을 누르지 않고 나가려 하면 저장할지 묻습니다(2026-09-29).
+                val editedT0 = SurgeryEndDateTime.parseEpochMillis(editSurgeryDate, editSurgeryTime)
+                TrackUnsavedChange(
+                    key = "linked.t0",
+                    order = 1,
+                    label = "수술 종료 시각",
+                    dirty = surgeryEndLock == null && editedT0 != null && editedT0 != summary.surgeryEndEpochMs
+                ) {
+                    // T0는 이전·새 값 확인창을 거쳐야 하므로 확인창을 열고 화면에 남습니다.
+                    pendingSurgeryEnd = SurgeryEndDateTime.parseEpochMillis(editSurgeryDate, editSurgeryTime)
+                    false
+                }
+                TrackUnsavedChange(
+                    key = "linked.note",
+                    order = 2,
+                    label = StaffMemoCopy.STAFF_NOTE_TITLE,
+                    dirty = staffNote != summary.staffNote
+                ) {
+                    vm.saveStaffNote(staffNote)
+                    true
+                }
+                TrackUnsavedChange(
+                    key = "linked.dnd",
+                    order = 4,
+                    label = "방해금지 시간",
+                    dirty = linkedDndEnabled != summary.dndEnabled ||
+                        linkedDndStart != DndTimeFormat.minuteOfDayToPickerHhmm(summary.dndStartMinute) ||
+                        linkedDndEnd != DndTimeFormat.minuteOfDayToPickerHhmm(summary.dndEndMinute)
+                ) {
+                    vm.updateDndFromCompactHhMm(summary.studyId, linkedDndStart, linkedDndEnd, linkedDndEnabled)
+                    true
+                }
+            }
             Text(StaffMemoCopy.STAFF_NOTE_TITLE, style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = staffNote,
@@ -314,23 +432,15 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                     enabled = !touring
                 )
             }
-            OutlinedTextField(
-                value = linkedDndStart,
-                onValueChange = { linkedDndStart = it },
-                label = { Text("방해금지 시작") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                enabled = !touring
+            Text("방해금지 시작", style = MaterialTheme.typography.titleSmall)
+            TenMinuteTimePicker(
+                timeHhMm = linkedDndStart,
+                onTimeChange = { linkedDndStart = it }
             )
-            OutlinedTextField(
-                value = linkedDndEnd,
-                onValueChange = { linkedDndEnd = it },
-                label = { Text("방해금지 종료") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                enabled = !touring
+            Text("방해금지 종료", style = MaterialTheme.typography.titleSmall)
+            TenMinuteTimePicker(
+                timeHhMm = linkedDndEnd,
+                onTimeChange = { linkedDndEnd = it }
             )
             PrimaryBlueButton(
                 text = "방해금지 시간 저장",

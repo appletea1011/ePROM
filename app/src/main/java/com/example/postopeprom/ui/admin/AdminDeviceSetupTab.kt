@@ -36,6 +36,7 @@ import com.example.postopeprom.ui.UiState
 import com.example.postopeprom.ui.staff.staffTourTarget
 import com.example.postopeprom.ui.components.PrimaryBlueButton
 import com.example.postopeprom.ui.components.SecondaryOutlineButton
+import com.example.postopeprom.ui.components.TrackUnsavedChange
 
 /**
  * 기기 최초 셋업용 권한 점검 탭.
@@ -113,7 +114,7 @@ fun AdminDeviceSetupTab(vm: MainViewModel, uiState: UiState) {
                     Text(
                         "허용됨",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = MaterialTheme.colorScheme.primary
                     )
                 } else {
                     TextButton(onClick = item.onRequest) {
@@ -126,7 +127,7 @@ fun AdminDeviceSetupTab(vm: MainViewModel, uiState: UiState) {
             Text(
                 "모든 권한이 허용되어 있습니다.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary
+                color = MaterialTheme.colorScheme.primary
             )
         }
         SecondaryOutlineButton(
@@ -155,6 +156,16 @@ private fun DeviceOpsSettings(
     var confirmPin by remember { mutableStateOf("") }
     LaunchedEffect(uiState.deviceLabel) {
         deviceLabel = uiState.deviceLabel
+    }
+    // PIN 입력칸은 대신 제출하지 않습니다(보안 입력). 기기 이름만 저장 여부를 묻습니다.
+    TrackUnsavedChange(
+        key = "device.label",
+        order = 1,
+        label = "기기 이름",
+        dirty = deviceLabel.trim() != uiState.deviceLabel
+    ) {
+        vm.saveDeviceLabel(deviceLabel)
+        true
     }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Text("기기·보안", style = MaterialTheme.typography.titleMedium)

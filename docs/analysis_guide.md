@@ -1,6 +1,6 @@
 # Analysis guide
 
-보내기 **export_version 16**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
+보내기 **export_version 17**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
 
 | 산출 | 역할 |
 |---|---|
@@ -13,7 +13,7 @@
 
 ## 태블릿에서 나오는 묶음
 
-**ANALYSIS** (관리자 「분석 파일 보내기」) — 태블릿 Downloads에는 **5개만** 떨어진다.
+**ANALYSIS** (관리자 「분석 파일 + 제한 연결파일 한 번에 보내기」 또는 「분석 파일만 보내기」) — 태블릿 Downloads에는 **5개만** 떨어진다.
 
 - `*_README.md`
 - `*.json` (원본. 알람·DND·추적 종료 배열도 여기)
@@ -28,6 +28,15 @@
 - 제한 환경에서 등록번호로 붙인 뒤, ANALYSIS의 `age_years`·`sex`로 close-miss를 볼 수 있다. 최종 자료에는 등록번호 대신 비식별 longitudinal ID만 남긴다. 그 ID는 앱이 만들지 않는다.
 
 JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기 설정에 적은 값). CSV 행마다 없고 비어 있을 수 있다.
+
+### export_version 17 변경 (2026-09-29)
+
+열과 파일 구성은 16과 같다. 값을 읽을 때 달라지는 점만 있다.
+
+- **CSV 자유기술**: `staff_note`, `patient_experience_comment`, `activation_failure_other_text`가 `=`·`+`·`-`·`@`로 시작하면 CSV에서만 앞에 `'`가 붙는다(Excel 수식 실행 방지). R/Python에서 원문이 필요하면 맨 앞 `'` 하나를 지우거나 JSON 값을 쓴다.
+- **알람 예약 이벤트**: JSON 알람 배열의 `scheduled`·`intended`·`dnd_pre_shift`·`dnd_pre_drop`은 같은 목표 알람(`intended_at`)의 예약 결정이 바뀔 때만 한 번 기록된다. 16 이하 파일에는 화면 복귀·재부팅마다 같은 행이 반복될 수 있으므로, 어느 버전이든 이 행 수를 알람 수로 세지 않는다. 알람 표시·억제 수는 `alarm_shown_count`·`alarm_suppressed_dnd_count`를 쓴다.
+- **provenance**: `room_schema_version`이 실제 DB 버전(19)으로, `configuration_version`이 `eprom-room19-feasibility-v1.1`로 나온다. 16 이하 JSON의 `room_schema_version: 17`은 실제 DB 18에서 나온 파일일 수 있다.
+- **T0 변경 기록**: JSON 최상위 `surgery_end_changes`는 활성화 뒤 연구진이 수술 종료 시각을 바꾼 기록이다(`previous_surgery_end`, `new_surgery_end`, `changed_at`). `patients`의 수술 종료는 최종 값이고 모든 수술후 `planned_at`은 새 T0 기준이다. 수정은 원래 T0의 첫 설문 창이 열리기 전에만 할 수 있어, 변경 전에 열린 창·제출·거부는 없다. 다만 T0를 앞당기면 새 창의 앞부분(또는 전체)이 `changed_at`보다 앞설 수 있다. 그 구간에는 알람이 없었으므로 민감도 분석에서 표시할 수 있다. 16 이하 파일에는 이 배열이 없고 변경 여부를 알 수 없다.
 
 ## 한 행의 단위
 
@@ -70,15 +79,18 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 - 기본 분모: `t0_activation_status=activated`인 대상자의 수술후 시점 중 `full_window_dnd_no_alert=1`이 아닌 시점.
 - `withdrawal_reason=discharge`이고 `withdrawn_at`가 있으면 `planned_at <= withdrawn_at`인 시점만 포함한다. **퇴원 사유로 중단을 확정한 시각**을 종료 기준으로 사용한다.
 - CSV는 `patients.withdrawn_at`, JSON은 환자 객체의 `discontinuation.withdrawn_at`이다. JSON의 사유는 `discontinuation.reason`이다.
+- 분석상 경계는 물리적 퇴원시각이 아니라 **병동 ePROM 추가 수집을 실제로 멈춘 시각**이다. 보통 `withdrawn_at`과 같지만, 확인 버튼이 늦게 눌렸으면 다를 수 있다. 이때 `withdrawn_at`(원시 버튼 시각)을 소급해 고치지 않는다. 동시대 운영기록으로 실제 중단 시각을 판정하고, 판정 근거와 조정한 시점을 분석 파일 밖 감사 기록에 남긴다. 앱은 이 예외를 자동으로 판단하지 않는다.
 - 다른 중단 사유이거나 시각이 없으면 이 기준으로 분모를 자르지 않는다. `status`, `is_withdrawn`, `missing_reason`만으로 분모를 바꾸지 않는다.
 - 분모에 속한 정규 창 내 완료가 분자다. DND 전체창 제외는 자발 제출 여부와 무관하다.
 - `discharge_datetime`은 **과거 실제 퇴원시각 보존용**이다. 신규로 채우지 않으며 v16 분모의 기준으로 사용하지 않는다. 과거 값도 중단 확정 시각으로 덮어쓰지 않는다.
 
 **all-scheduled** descriptive completion은 `status=completed` / `assessments` 행이다. Primary가 아닌 key secondary다.
 
+`withdrawal_reason=patient_request`에는 ePROM만 멈춘 경우와 전체 동의철회가 섞여 있다. 앱은 둘을 구분하지 않으며, 임상 악화로 인한 일시 중단·재개도 기록하지 않는다(2026-09-29 확정). 외래 설문 대상 여부는 앱 밖 운영 절차로 판단한다.
+
 `withdrawal_reason=discharge`는 administrative observation end로 ePROM discontinuation rate나 feasibility failure로 세지 않는다. 확정 시각 이전/같은 target가 미완료면 primary noncompletion이며, 이후 target만 제외한다. 다른 사유의 ePROM 중단은 이 퇴원 기준으로 분모를 줄이지 않는다.
 
-퇴원 중단 절차에서 확정일 달력에 예정된 QoR-15K가 미수집이면 선택적으로 구제 수집한다. `pre_discharge_qor_rescue=1`이며 정규 `completed`가 아니다. `qor_rescue_submitted_at`과 `withdrawn_at`은 같은 확정 버튼 시각이고, `qor_rescue_hours_since_t0`는 T0 이후 경과시간이다. 거부하면 미수집으로 남긴다. 준비와 확정 사이 날짜가 바뀌면 다시 대상을 확인한다. 초안 응답은 ANALYSIS에 넣지 않는다.
+퇴원 중단 절차에서 확정일 달력에 예정된 QoR-15K가 미수집이면 선택적으로 구제 수집한다. 그날 앞서 「이번만 거부」한 시점도 미수집으로 보아 구제 대상이며, 구제 후에도 그 행의 `missing_reason=refused`는 남는다. `pre_discharge_qor_rescue=1`이며 정규 `completed`가 아니다. `qor_rescue_submitted_at`과 `withdrawn_at`은 같은 확정 버튼 시각이고, `qor_rescue_hours_since_t0`는 T0 이후 경과시간이다. 거부하면 미수집으로 남긴다. 준비와 확정 사이 날짜가 바뀌면 다시 대상을 확인한다. 초안 응답은 ANALYSIS에 넣지 않는다.
 
 마지막 +72h 정규 제출 또는 마지막 입력창 종료는 정상 종료다. 연결만 해제하고 `is_withdrawn`, `withdrawal_reason`, `withdrawn_at`이나 follow_up 사건을 만들지 않는다. 마지막 설문이 목표시각보다 이르게 제출되어도 퇴원으로 간주하여 그 시점을 분모에서 제외하지 않는다.
 

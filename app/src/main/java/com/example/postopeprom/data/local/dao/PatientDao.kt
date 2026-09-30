@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import com.example.postopeprom.data.local.entity.PatientEntity
+import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -33,6 +34,21 @@ interface PatientDao {
 
     @Query("SELECT * FROM patients WHERE study_id = :studyId LIMIT 1")
     suspend fun getByStudyId(studyId: String): PatientEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertSurgeryEndChange(change: SurgeryEndHistoryEntity)
+
+    @Query("SELECT * FROM surgery_end_history WHERE study_id = :studyId ORDER BY changed_at_epoch_ms")
+    suspend fun listSurgeryEndChanges(studyId: String): List<SurgeryEndHistoryEntity>
+
+    @Query("SELECT * FROM surgery_end_history ORDER BY changed_at_epoch_ms")
+    suspend fun listAllSurgeryEndChanges(): List<SurgeryEndHistoryEntity>
+
+    @Query("DELETE FROM surgery_end_history WHERE study_id = :studyId")
+    suspend fun deleteSurgeryEndChanges(studyId: String)
+
+    @Query("DELETE FROM surgery_end_history")
+    suspend fun deleteAllSurgeryEndChanges()
 
     @Query("SELECT * FROM patients ORDER BY created_at_epoch_ms DESC")
     fun observeAll(): Flow<List<PatientEntity>>

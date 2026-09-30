@@ -26,4 +26,14 @@ object OnboardingAssistance {
         }
         return null
     }
+
+    /** 수술전 설문 제출 뒤 도움 수준을 저장하기 전에는 등록 화면을 떠나지 못하게 합니다(2026-09-29). */
+    fun mustRecordBeforeLeaving(submitted: Boolean, saved: Boolean, inspect: Boolean): Boolean =
+        submitted && !saved && !inspect
+
+    /** 전달 대기 목록 한 줄. 도움 수준이 빠지면 활성화가 막히므로 목록에서 먼저 보여 줍니다(WP-4). */
+    fun handoffCaption(preopSubmittedLabel: String, level: Int?): String {
+        val base = "수술전 설문 제출 $preopSubmittedLabel"
+        return if (level == null) "$base · 도움 수준 미기록" else base
+    }
 }

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.TimepointLane
 import com.example.postopeprom.ui.TimepointProgressUi
+import com.example.postopeprom.ui.theme.HospitalBrand
 import kotlinx.coroutines.delay
 
 @Composable
@@ -172,8 +173,9 @@ private fun laneColor(lane: TimepointLane) = when (lane) {
     TimepointLane.Completed -> MaterialTheme.colorScheme.primary
     TimepointLane.Current -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
     TimepointLane.Upcoming -> MaterialTheme.colorScheme.surfaceVariant
+    // 테두리 대비 개선과 별개로 미제출 칸 채움색은 예전 값을 유지합니다.
     TimepointLane.Missed, TimepointLane.Declined ->
-        MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
+        HospitalBrand.OutlineSoft.copy(alpha = 0.85f)
 }
 
 @Composable

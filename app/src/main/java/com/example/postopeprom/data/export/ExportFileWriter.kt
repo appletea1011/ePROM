@@ -46,8 +46,10 @@ object ExportFileWriter {
         )
     }
 
-    private fun mimeFor(name: String): String = when {
+    /** MediaStore는 MIME과 맞지 않는 확장자를 덧붙입니다(README가 `.md.json`으로 저장되던 원인). */
+    internal fun mimeFor(name: String): String = when {
         name.endsWith(".csv") -> "text/csv"
+        name.endsWith(".md") -> "text/markdown"
         else -> "application/json"
     }
 

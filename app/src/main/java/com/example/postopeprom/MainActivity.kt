@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -61,7 +63,10 @@ import com.example.postopeprom.ui.admin.AdminDeviceSetupTab
 import com.example.postopeprom.ui.admin.AdminHandoffTab
 import com.example.postopeprom.ui.admin.AdminLinkedPatientTab
 import com.example.postopeprom.ui.admin.AdminScreenInspectTab
-import com.example.postopeprom.ui.admin.SurgeryEndTenMinuteTimePicker
+import com.example.postopeprom.ui.admin.TenMinuteTimePicker
+import com.example.postopeprom.ui.components.LocalUnsavedChanges
+import com.example.postopeprom.ui.components.UnsavedChanges
+import com.example.postopeprom.ui.components.UnsavedChangesRegistry
 import com.example.postopeprom.ui.patient.PatientKioskScreen
 import com.example.postopeprom.ui.patient.PatientUiInspectHost
 import com.example.postopeprom.ui.patient.PatientUiInspectStep
@@ -210,15 +215,41 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
     var showSurgeryDatePicker by remember { mutableStateOf(false) }
     val tourController = remember { StaffTourController() }
 
-    fun goToHub() {
+    var pinFromPatient by remember { mutableStateOf(false) }
+    val unsavedChanges = remember { UnsavedChangesRegistry() }
+    var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    fun leaveToHub() {
         vm.clearMessage()
+        pinFromPatient = false
         page = AppPage.Hub
+    }
+
+    /** 저장하지 않은 입력이 있으면 먼저 저장할지 묻습니다. */
+    fun goToHub() {
+        if (unsavedChanges.isEmpty() || tourController.session != null) {
+            leaveToHub()
+        } else {
+            pendingLeave = ::leaveToHub
+        }
     }
 
     fun enterPatientPage() {
         vm.revokeAdminPinSession()
         vm.clearMessage()
+        pinFromPatient = false
         page = AppPage.Patient
+    }
+
+    /**
+     * 환자 화면에서 직원 화면으로는 연결 여부와 관계없이 PIN을 거칩니다.
+     * 72시간 자동 해제 직후처럼 연결이 풀린 환자 화면에서도 환자가 직원 홈에 들어가지 못하게 합니다.
+     */
+    fun requestStaffPinFromPatient() {
+        adminPin = ""
+        vm.clearMessage()
+        pinFromPatient = true
+        page = AppPage.Pin
     }
 
     fun exitStaffTour() {
@@ -343,14 +374,8 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
     val locked = uiState.lockedStudyId.isNotBlank()
     BackHandler(enabled = tourController.session == null && page != AppPage.Loading && page != AppPage.Hub) {
         when (page) {
-            AppPage.Patient -> if (locked) {
-                adminPin = ""
-                vm.clearMessage()
-                page = AppPage.Pin
-            } else {
-                goToHub()
-            }
-            AppPage.Pin -> if (locked) enterPatientPage()
+            AppPage.Patient -> requestStaffPinFromPatient()
+            AppPage.Pin -> if (locked || pinFromPatient) enterPatientPage()
             AppPage.Hub -> { }
             AppPage.Loading -> { }
             else -> goToHub()
@@ -384,8 +409,34 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
         }
     }
 
+    pendingLeave?.let { leave ->
+        AlertDialog(
+            onDismissRequest = { pendingLeave = null },
+            title = { Text("저장하지 않은 변경") },
+            text = { Text(UnsavedChanges.prompt(unsavedChanges.pendingLabels())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingLeave = null
+                    if (unsavedChanges.saveAll()) leave()
+                }) { Text("저장") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { pendingLeave = null }) { Text("취소") }
+                    TextButton(onClick = {
+                        pendingLeave = null
+                        leave()
+                    }) { Text("저장하지 않음") }
+                }
+            }
+        )
+    }
+
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-        CompositionLocalProvider(LocalStaffTour provides tourController) {
+        CompositionLocalProvider(
+            LocalStaffTour provides tourController,
+            LocalUnsavedChanges provides unsavedChanges
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -408,7 +459,7 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
                             goToHub()
                         }
                     },
-                    onCancel = if (locked) {
+                    onCancel = if (locked || pinFromPatient) {
                         { enterPatientPage() }
                     } else {
                         null
@@ -487,7 +538,7 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
                             }
                         },
                         surgeryTimeField = {
-                            SurgeryEndTenMinuteTimePicker(
+                            TenMinuteTimePicker(
                                 timeHhMm = surgeryTime,
                                 onTimeChange = { surgeryTime = it }
                             )
@@ -514,12 +565,8 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
                 AppPage.Patient -> PatientKioskScreen(
                     vm = vm,
                     uiState = uiState,
-                    onRequestStaffAccess = {
-                        adminPin = ""
-                        vm.clearMessage()
-                        page = AppPage.Pin
-                    },
-                    onBackToHub = ::goToHub
+                    onRequestStaffAccess = ::requestStaffPinFromPatient,
+                    onBackToHub = ::requestStaffPinFromPatient
                 )
 
                 AppPage.Data -> StaffScreenScaffold(

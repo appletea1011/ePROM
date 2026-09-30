@@ -22,6 +22,7 @@ import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.local.entity.PatientReminderSlotEntity
 import com.example.postopeprom.data.local.entity.PromResponseEntity
 import com.example.postopeprom.data.local.entity.RoutineVisitEntity
+import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
 import com.example.postopeprom.data.local.entity.TechnicalEventEntity
 import com.example.postopeprom.data.local.entity.UnscheduledSupportEntity
 
@@ -39,9 +40,10 @@ import com.example.postopeprom.data.local.entity.UnscheduledSupportEntity
         FollowUpEventEntity::class,
         RoutineVisitEntity::class,
         UnscheduledSupportEntity::class,
-        TechnicalEventEntity::class
+        TechnicalEventEntity::class,
+        SurgeryEndHistoryEntity::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -54,4 +56,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun patientReminderSlotDao(): PatientReminderSlotDao
     abstract fun outpatientQorVisitDao(): OutpatientQorVisitDao
     abstract fun feasibilityEventDao(): FeasibilityEventDao
+
+    companion object {
+        /** 보내기 provenance의 room_schema_version. 위 `version`과 같아야 합니다. */
+        const val SCHEMA_VERSION = 19
+    }
 }
