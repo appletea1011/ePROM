@@ -94,11 +94,6 @@ fun AdminHandoffTab(
             selectedStudyId = candidates.firstOrNull()?.studyId
         }
     }
-    LaunchedEffect(droppingStudyId, dropping?.onboardingAssistanceLevel) {
-        if (OnboardingAssistanceLevel.blocksActivation(dropping?.onboardingAssistanceLevel)) {
-            failureReason = ActivationFailureReason.UnableIndependentUse
-        }
-    }
 
     Column(
         modifier = Modifier.staffTourTarget(StaffTourTarget.HandoffBody),
@@ -167,7 +162,7 @@ fun AdminHandoffTab(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                ActivationFailureReason.entries.forEach { reason ->
+                ActivationFailureReason.dropMenu.forEach { reason ->
                     SelectableChoiceRow(
                         title = reason.labelKo,
                         selected = failureReason == reason,
@@ -228,10 +223,24 @@ fun AdminHandoffTab(
                         }
                     )
                 } else if (OnboardingAssistanceLevel.blocksActivation(selected.onboardingAssistanceLevel)) {
+                    // 새 기록은 수준 4 저장 때 자동으로 처리되고, 예전에 저장된 수준 4만 여기에 남습니다.
                     Text(
-                        "수술전 설문 뒤에 기록한 도움 수준이 4라서 활성화할 수 없습니다. 오른쪽 「드랍」에서 활성화하지 않음을 기록하세요.",
+                        "수술전 설문 뒤에 기록한 도움 수준이 4라서 활성화할 수 없습니다.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error
+                    )
+                    PrimaryBlueButton(
+                        text = "활성화하지 않음으로 기록 (온보딩 후 독립 사용 불가)",
+                        enabled = !touring,
+                        onClick = {
+                            vm.doNotActivateHandoff(
+                                selected.studyId,
+                                ActivationFailureReason.UnableIndependentUse,
+                                null
+                            )
+                            selectedStudyId = null
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 } else {
                     Text(

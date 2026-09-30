@@ -226,7 +226,7 @@ object ExportSchema {
         ),
         ExportColumnDoc("patients", "activation_failure_other_text", "병동", "문자열", "other일 때만 선택 입력."),
         ExportColumnDoc("patients", DigitalSelfEfficacy.COLUMN, "병동", "1–5", DigitalSelfEfficacy.QUESTION),
-        ExportColumnDoc("patients", "onboarding_assistance_level", "병동", "0–4", "연구자 온보딩 도움 수준. 4는 활성화 차단."),
+        ExportColumnDoc("patients", "onboarding_assistance_level", "병동", "0–4", "연구자 온보딩 도움 수준. 4이면 활성화하지 않음(unable_independent_use_after_onboarding)으로 자동 기록."),
         ExportColumnDoc("patients", "discharge_datetime", "병동", "시각", "과거 실제 퇴원 시각(보존용). 신규 수집하지 않으며 v16 종료 기준은 discharge 사유의 withdrawn_at."),
         ExportColumnDoc("patients", "dnd_initial_enabled", "병동", "0/1", "최초 DND 설정. 기존 불완전 이력은 빈 칸."),
         ExportColumnDoc(
