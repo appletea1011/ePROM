@@ -58,6 +58,7 @@ import com.example.postopeprom.domain.StudyIds
 import com.example.postopeprom.domain.StudyProtocol
 import com.example.postopeprom.domain.T0ActivationRules
 import com.example.postopeprom.domain.T0ActivationStatus
+import com.example.postopeprom.domain.OnboardingAssistanceLevel
 import java.util.UUID
 
 /** 현재 빌드의 시점 프로그램과 DB 일정을 맞춘 결과 */
@@ -399,11 +400,31 @@ class PostOpRepository(private val db: AppDatabase) {
         return db.withTransaction {
             val patient = db.patientDao().getByStudyId(studyId)
                 ?: return@withTransaction ActivationResult.Failed("환자를 찾을 수 없습니다.")
+            if (patient.t0ActivationStatus == T0ActivationStatus.NotActivated.code &&
+                patient.onboardingAssistanceLevel != null &&
+                patient.onboardingAssistanceLevel != level
+            ) {
+                return@withTransaction ActivationResult.Failed("활성화하지 않음이 확정된 환자는 도움 수준을 바꿀 수 없습니다.")
+            }
+            val recorded = patient.copy(
+                onboardingAssistanceLevel = level,
+                onboardingRecordedDatetimeEpochMs = patient.onboardingRecordedDatetimeEpochMs ?: nowMs
+            )
+            // 수준 4는 드랍을 거치지 않고 바로 「활성화하지 않음 · 온보딩 후 독립 사용 불가」로 기록합니다(2026-09-30).
+            val autoDrop = OnboardingAssistanceLevel.blocksActivation(level) &&
+                patient.t0ActivationStatus != T0ActivationStatus.Activated.code
             db.patientDao().upsert(
-                patient.copy(
-                    onboardingAssistanceLevel = level,
-                    onboardingRecordedDatetimeEpochMs = patient.onboardingRecordedDatetimeEpochMs ?: nowMs
-                )
+                if (autoDrop) {
+                    recorded.copy(
+                        t0ActivationStatus = T0ActivationStatus.NotActivated.code,
+                        t0ActivationDatetimeEpochMs = patient.t0ActivationDatetimeEpochMs ?: nowMs,
+                        activationScreenFailure = true,
+                        activationFailureReason = ActivationFailureReason.UnableIndependentUse.code,
+                        activationFailureOtherText = null
+                    )
+                } else {
+                    recorded
+                }
             )
             ActivationResult.Ok
         }

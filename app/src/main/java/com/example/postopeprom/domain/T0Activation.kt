@@ -19,8 +19,9 @@ enum class ActivationFailureReason(val code: String, val labelKo: String) {
     ),
     ImmediateClinicalInability(
         "immediate_postoperative_clinical_inability",
-        "직후 임상적으로 독립 사용 불가"
+        "수술 직후 임상적으로 독립 사용 불가"
     ),
+    /** 드랍 메뉴에는 없습니다. 수술전 설명 뒤 도움 수준 4를 저장하면 자동으로 기록합니다(2026-09-30). */
     UnableIndependentUse(
         "unable_independent_use_after_onboarding",
         "온보딩 후 독립 사용 불가"
@@ -31,6 +32,9 @@ enum class ActivationFailureReason(val code: String, val labelKo: String) {
     companion object {
         fun fromCode(code: String?): ActivationFailureReason? =
             entries.firstOrNull { it.code.equals(code?.trim(), ignoreCase = true) }
+
+        /** 전달 화면 「드랍」에서 고를 수 있는 사유. */
+        val dropMenu: List<ActivationFailureReason> = entries.filter { it != UnableIndependentUse }
     }
 }
 

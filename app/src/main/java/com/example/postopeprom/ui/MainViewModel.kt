@@ -46,6 +46,7 @@ import com.example.postopeprom.domain.PatientExperienceAdminContext
 import com.example.postopeprom.domain.PatientExperienceCompletionStatus
 import com.example.postopeprom.domain.QuestionnaireTelemetryState
 import com.example.postopeprom.domain.StudyDiscontinuationReason
+import com.example.postopeprom.domain.OnboardingAssistanceLevel
 import com.example.postopeprom.domain.StudyIds
 import com.example.postopeprom.domain.SupportInitiator
 import com.example.postopeprom.domain.SupportType
@@ -802,7 +803,7 @@ class MainViewModel(
                 ActivationResult.Ok -> {
                     refreshHandoffCandidatesInternal()
                     _uiState.value = _uiState.value.copy(message = "")
-                    showTransientToast("도움 수준을 저장했습니다.")
+                    showTransientToast(onboardingSavedMessage(level))
                 }
             }
         }
@@ -2468,12 +2469,20 @@ class MainViewModel(
                             onboardingAssistanceSaved = true
                         ),
                         message = "",
-                        snackbarMessage = "도움 수준을 저장했습니다."
+                        snackbarMessage = onboardingSavedMessage(level)
                     )
+                    if (OnboardingAssistanceLevel.blocksActivation(level)) refreshHandoffCandidatesInternal()
                 }
             }
         }
     }
+
+    private fun onboardingSavedMessage(level: Int): String =
+        if (OnboardingAssistanceLevel.blocksActivation(level)) {
+            "도움 수준 4를 저장하고 활성화하지 않음(온보딩 후 독립 사용 불가)으로 기록했습니다."
+        } else {
+            "도움 수준을 저장했습니다."
+        }
 
     suspend fun autoSavePreopProm(
         assessmentId: String,

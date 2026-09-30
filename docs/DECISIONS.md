@@ -9,7 +9,7 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 | 주제 | 결정 |
 |---|---|
 | 일정 | 술후 12시점 (4–72h). 창 ±1h(4–24h), ±2h(32–72h). T0 = 수술 종료. |
-| 활성화 | 술후 스케줄은 **활성화** 후에만. 활성화 안 함은 스케줄 없음. 온보딩 도움 4는 활성화 차단. v16 `t0_activation_status=null` + 기존 수술종료 경로는 스케줄 허용(legacy). |
+| 활성화 | 술후 스케줄은 **활성화** 후에만. 활성화 안 함은 스케줄 없음. 온보딩 도움 4를 저장하면 확인 뒤 바로 `not_activated` + `unable_independent_use_after_onboarding`로 기록하고 전달 목록에서 빠진다. 확정 뒤에는 도움 수준을 바꾸지 않는다. 「드랍」 사유는 ICU·수술 직후 임상적 불가·수술 취소·기타 4개(2026-09-30 확정). v16 `t0_activation_status=null` + 기존 수술종료 경로는 스케줄 허용(legacy). |
 | 제출 | 시점당 최종 제출 1회. 제출 후 환자 재수정 없음. `EDIT_WINDOW_MINUTES`는 평가기 호환용이지 재수정 창이 아님. |
 | 준수율 | **Primary** = alert-opportunity protocol-adherent completion. 분모는 활성화 대상자의 수술후 시점 중 `full_window_dnd_no_alert=1`이 아닌 시점이다. `withdrawal_reason=discharge`이며 `withdrawn_at`가 있으면 `planned_at <= withdrawn_at`만 포함한다. 종료 기준은 **퇴원 사유로 중단을 확정한 시각**이다. 단, 분석상 관찰 종료 경계는 물리적 퇴원시각이 아니라 **병동 ePROM 추가 수집을 실제로 멈춘 시각**이며 `withdrawn_at`과 항상 같지는 않다. 확인 버튼이 늦게 눌렸으면 `withdrawn_at`을 고치지 않고, 동시대 운영기록으로 실제 중단 시각을 판정해 근거를 분석 파일 밖에 남긴다(앱은 이 예외를 자동으로 처리하지 않음). 다른 중단 사유 또는 시각 누락이면 이 기준으로 자르지 않는다. `discharge_datetime`은 과거 실제 퇴원시각 보존용이며 v16 분모에는 사용하지 않는다. `status`·`is_withdrawn`·`missing_reason`만으로 분모를 뒤집지 않는다. **all-scheduled** descriptive completion은 key secondary다. |
 | QoR-15K | preop·24h·48h·72h. 문항 11–15는 **이미 역채점**(높을수록 좋음). 총점 `qor15_total`. 분석 시 다시 뒤집지 말 것. |
