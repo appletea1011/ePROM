@@ -329,8 +329,11 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
 
     LaunchedEffect(uiState.lockedStudyId, page) {
         val id = uiState.lockedStudyId
+        // 같은 환자의 Study ID만 바뀐 경우는 새 연결이 아니므로 직원 화면에 그대로 둡니다.
+        val renamedSamePatient = uiState.lastStudyIdRename == (lastLockedStudyId to id)
         if (id.isNotBlank() &&
             id != lastLockedStudyId &&
+            !renamedSamePatient &&
             tourController.session == null &&
             (page == AppPage.Handoff || page == AppPage.LinkedPatient)
         ) {

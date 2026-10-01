@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -24,6 +26,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +39,7 @@ import com.example.postopeprom.domain.KoreanRelativeDateTime
 import com.example.postopeprom.domain.T0ActivationRules
 import com.example.postopeprom.domain.StaffMemoCopy
 import com.example.postopeprom.domain.StaffTourTarget
+import com.example.postopeprom.domain.StudyIds
 import com.example.postopeprom.domain.SubmittedPromReview
 import com.example.postopeprom.domain.SurgeryEndDateTime
 import com.example.postopeprom.domain.TimepointLane
@@ -46,6 +50,7 @@ import com.example.postopeprom.ui.TimepointProgressUi
 import com.example.postopeprom.ui.UiState
 import com.example.postopeprom.ui.UtcDatePickerMillis
 import com.example.postopeprom.ui.staff.LocalStaffTour
+import com.example.postopeprom.ui.staff.StudyIdPicker
 import com.example.postopeprom.ui.staff.staffTourTarget
 import com.example.postopeprom.ui.components.HospitalElevatedCard
 import com.example.postopeprom.ui.components.PrimaryBlueButton
@@ -65,6 +70,10 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
     var editSurgeryTime by remember { mutableStateOf("") }
     var showEditSurgeryDatePicker by remember { mutableStateOf(false) }
     var pendingSurgeryEnd by remember { mutableStateOf<Long?>(null) }
+    var showStudyIdEditor by remember { mutableStateOf(false) }
+    var editStudyName by remember { mutableStateOf(StudyIds.STUDIES.first()) }
+    var editStudySerial by remember { mutableIntStateOf(StudyIds.SERIAL_MIN) }
+    var pendingStudyId by remember { mutableStateOf<String?>(null) }
     var staffNote by remember { mutableStateOf("") }
     var reviewAssessmentId by remember { mutableStateOf<String?>(null) }
     var reviewLoading by remember { mutableStateOf(false) }
@@ -186,6 +195,71 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
         )
     }
 
+    if (showStudyIdEditor && summary != null) {
+        AlertDialog(
+            onDismissRequest = { showStudyIdEditor = false },
+            title = { Text("Study ID 수정") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    StudyIdPicker(
+                        studyName = editStudyName,
+                        serial = editStudySerial,
+                        onStudyNameChange = { name ->
+                            editStudyName = name
+                            vm.suggestNextStudySerial(name) { next -> editStudySerial = next }
+                        },
+                        onSerialChange = { editStudySerial = it }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showStudyIdEditor = false
+                    val candidate = StudyIds.format(editStudyName, editStudySerial)
+                    if (candidate != summary.studyId) pendingStudyId = candidate
+                }) { Text("다음") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStudyIdEditor = false }) { Text("취소") }
+            }
+        )
+    }
+
+    val newStudyId = pendingStudyId
+    if (newStudyId != null && summary != null) {
+        val oldGroup = StudyIds.parse(summary.studyId)?.study ?: summary.groupName
+        val newGroup = StudyIds.parse(newStudyId)?.study.orEmpty()
+        AlertDialog(
+            onDismissRequest = { pendingStudyId = null },
+            title = { Text("Study ID를 바꿀까요?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("이전  ${summary.studyId}")
+                    Text("새 값  $newStudyId", fontWeight = FontWeight.SemiBold)
+                    if (oldGroup != newGroup) {
+                        Text(
+                            "연구가 $oldGroup 에서 $newGroup 로 바뀝니다. 분석 파일의 group_name도 바뀝니다.",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Text(
+                        "이 환자의 모든 기록이 새 ID로 옮겨지고 변경 기록이 남습니다. 옛 ID는 다른 환자에게 다시 쓸 수 없습니다.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingStudyId = null
+                    vm.changeStudyIdFromAdmin(newStudyId)
+                }) { Text("변경") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingStudyId = null }) { Text("취소") }
+            }
+        )
+    }
+
     if (reviewAssessmentId != null) {
         SubmittedTimepointReviewDialog(
             loading = reviewLoading,
@@ -266,14 +340,36 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
             }
         } else {
             StatusBadge(text = "연결됨", tone = StatusTone.Success)
+            // 2026-10-01: Study ID(연구 이름 포함)는 수술 종료 시각처럼 첫 설문 창이 열리기 전까지만 고칩니다.
+            val studyIdLock = if (touring) null else {
+                T0ActivationRules.changeLockedProblem(
+                    summary.surgeryEndEpochMs,
+                    System.currentTimeMillis(),
+                    "Study ID를"
+                )
+            }
             OutlinedTextField(
                 value = summary.studyId,
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Study ID") },
+                supportingText = studyIdLock?.let { { Text(it) } },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            if (studyIdLock == null && !touring) {
+                OutlinedButton(
+                    onClick = {
+                        val parts = StudyIds.parse(summary.studyId)
+                        editStudyName = parts?.study ?: StudyIds.STUDIES.first()
+                        editStudySerial = parts?.serial ?: StudyIds.SERIAL_MIN
+                        showStudyIdEditor = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Study ID 수정")
+                }
+            }
             OutlinedTextField(
                 value = summary.patientRegistrationNumber,
                 onValueChange = {},

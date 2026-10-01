@@ -3,7 +3,7 @@
 > **상태:** 2026-08-27 기준 앱 구현과 일치하는 **최종안**  
 > **연구 계약:** 식별자·DND·보내기·준수율은 [`DECISIONS.md`](DECISIONS.md)가 우선.  
 > **코드 기준:** `app/src/main/java/com/example/postopeprom/data/model/AppConstants.kt`  
-> **빌드:** Debug / Release 모두 동일 스케줄 (`USE_DEBUG_SHORT_TIMEPOINTS = false`, versionName 1.85, Room 19). 창을 놓친 뒤에도 window-expired 예약으로 N+1 초기 알람이 등록됩니다.
+> **빌드:** Debug / Release 모두 동일 스케줄 (`USE_DEBUG_SHORT_TIMEPOINTS = false`, versionName 1.85, Room 20). 창을 놓친 뒤에도 window-expired 예약으로 N+1 초기 알람이 등록됩니다.
 
 수술 **종료 시각**을 time zero(0)로 두고, 아래 시점에 PROM을 수집한다.
 

@@ -4,6 +4,7 @@ import com.example.postopeprom.data.local.entity.FollowUpEventEntity
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
+import com.example.postopeprom.data.local.entity.StudyIdHistoryEntity
 import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.DischargeDayQorRescue
@@ -145,6 +146,21 @@ class JsonExporter(
         }
         fieldArr("surgery_end_changes") {
             side.surgeryEndChanges.sortedBy { it.changedAtEpochMs }.forEach { writeSurgeryEndChange(it) }
+        }
+        fieldArr("study_id_changes") {
+            side.studyIdChanges.sortedBy { it.changedAtEpochMs }.forEach { writeStudyIdChange(it) }
+        }
+    }
+
+    private fun JsonBuf.writeStudyIdChange(c: StudyIdHistoryEntity) {
+        itemObj {
+            field("event_id", c.historyId)
+            field("study_id", c.studyId)
+            field("changed_at", at(c.changedAtEpochMs).ifEmpty { null })
+            field("previous_study_id", c.previousStudyId)
+            field("new_study_id", c.newStudyId)
+            field("previous_group_name", c.previousGroupName)
+            field("new_group_name", c.newGroupName)
         }
     }
 

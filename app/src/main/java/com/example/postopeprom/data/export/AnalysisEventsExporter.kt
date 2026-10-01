@@ -4,6 +4,7 @@ import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.FollowUpEventEntity
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
+import com.example.postopeprom.data.local.entity.StudyIdHistoryEntity
 import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
 import com.example.postopeprom.domain.StudyProtocol
 import java.time.ZoneId
@@ -24,7 +25,8 @@ data class AnalysisSideDatasets(
     val notificationJobs: List<NotificationJobEntity> = emptyList(),
     val dndHistory: List<NotificationPolicyHistoryEntity> = emptyList(),
     val followUps: List<FollowUpEventEntity> = emptyList(),
-    val surgeryEndChanges: List<SurgeryEndHistoryEntity> = emptyList()
+    val surgeryEndChanges: List<SurgeryEndHistoryEntity> = emptyList(),
+    val studyIdChanges: List<StudyIdHistoryEntity> = emptyList()
 )
 
 object AnalysisEventsExporter {

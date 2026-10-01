@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import com.example.postopeprom.data.local.entity.PatientEntity
+import com.example.postopeprom.data.local.entity.StudyIdHistoryEntity
 import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -49,6 +50,27 @@ interface PatientDao {
 
     @Query("DELETE FROM surgery_end_history")
     suspend fun deleteAllSurgeryEndChanges()
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertStudyIdChange(change: StudyIdHistoryEntity)
+
+    @Query("SELECT * FROM study_id_history WHERE study_id = :studyId ORDER BY changed_at_epoch_ms")
+    suspend fun listStudyIdChanges(studyId: String): List<StudyIdHistoryEntity>
+
+    @Query("SELECT * FROM study_id_history ORDER BY changed_at_epoch_ms")
+    suspend fun listAllStudyIdChanges(): List<StudyIdHistoryEntity>
+
+    @Query("SELECT COUNT(*) FROM study_id_history WHERE previous_study_id = :studyId")
+    suspend fun countRetiredStudyId(studyId: String): Int
+
+    @Query("SELECT previous_study_id FROM study_id_history")
+    suspend fun listRetiredStudyIds(): List<String>
+
+    @Query("DELETE FROM study_id_history WHERE study_id = :studyId")
+    suspend fun deleteStudyIdChanges(studyId: String)
+
+    @Query("DELETE FROM study_id_history")
+    suspend fun deleteAllStudyIdChanges()
 
     @Query("SELECT * FROM patients ORDER BY created_at_epoch_ms DESC")
     fun observeAll(): Flow<List<PatientEntity>>

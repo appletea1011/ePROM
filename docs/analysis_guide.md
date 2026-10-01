@@ -1,6 +1,6 @@
 # Analysis guide
 
-보내기 **export_version 17**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
+보내기 **export_version 18**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
 
 | 산출 | 역할 |
 |---|---|
@@ -37,6 +37,7 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 - **알람 예약 이벤트**: JSON 알람 배열의 `scheduled`·`intended`·`dnd_pre_shift`·`dnd_pre_drop`은 같은 목표 알람(`intended_at`)의 예약 결정이 바뀔 때만 한 번 기록된다. 16 이하 파일에는 화면 복귀·재부팅마다 같은 행이 반복될 수 있으므로, 어느 버전이든 이 행 수를 알람 수로 세지 않는다. 알람 표시·억제 수는 `alarm_shown_count`·`alarm_suppressed_dnd_count`를 쓴다.
 - **provenance**: `room_schema_version`이 실제 DB 버전(19)으로, `configuration_version`이 `eprom-room19-feasibility-v1.1`로 나온다. 16 이하 JSON의 `room_schema_version: 17`은 실제 DB 18에서 나온 파일일 수 있다.
 - **T0 변경 기록**: JSON 최상위 `surgery_end_changes`는 활성화 뒤 연구진이 수술 종료 시각을 바꾼 기록이다(`previous_surgery_end`, `new_surgery_end`, `changed_at`). `patients`의 수술 종료는 최종 값이고 모든 수술후 `planned_at`은 새 T0 기준이다. 수정은 원래 T0의 첫 설문 창이 열리기 전에만 할 수 있어, 변경 전에 열린 창·제출·거부는 없다. 다만 T0를 앞당기면 새 창의 앞부분(또는 전체)이 `changed_at`보다 앞설 수 있다. 그 구간에는 알람이 없었으므로 민감도 분석에서 표시할 수 있다. 16 이하 파일에는 이 배열이 없고 변경 여부를 알 수 없다.
+- **Study ID 변경 기록**: JSON 최상위 `study_id_changes`는 활성화 뒤 연구진이 Study ID(연구 이름 포함)를 바꾼 기록이다(`previous_study_id`, `new_study_id`, `previous_group_name`, `new_group_name`, `changed_at`). 이 파일의 모든 칸은 지금 ID(`study_id`) 기준이다. 예전에 보낸 파일에 옛 ID가 있으면 이 표로 지금 ID에 붙인다. 연구 이름이 바뀌었으면 `group_name`도 바뀌었으니 배정 분석에서 확인한다. 17 이하 파일에는 이 배열이 없다.
 
 ## 한 행의 단위
 

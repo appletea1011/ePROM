@@ -204,7 +204,9 @@ data class UiState(
     val sessionReady: Boolean = false,
     /** 이 기기의 마지막 보내기 성공 시각. 삭제 확인창 안내용(WP-8). */
     val lastAnalysisExportAtEpochMs: Long? = null,
-    val lastLinkageExportAtEpochMs: Long? = null
+    val lastLinkageExportAtEpochMs: Long? = null,
+    /** 방금 연결된 환자의 Study ID를 바꿈(이전 → 새). 새 연결로 오인해 환자 화면으로 넘기지 않게 합니다. */
+    val lastStudyIdRename: Pair<String, String>? = null
 )
 
 class MainViewModel(
@@ -1950,6 +1952,44 @@ class MainViewModel(
         }
     }
 
+    /** 연결된 환자의 Study ID를 바꿉니다(2026-10-01). 옛 ID 알람을 지우고 새 ID로 다시 예약합니다. */
+    fun changeStudyIdFromAdmin(newStudyId: String) {
+        viewModelScope.launch {
+            if (!_uiState.value.adminPinValid) {
+                _uiState.value = _uiState.value.copy(message = "관리자 PIN 인증이 필요합니다.")
+                return@launch
+            }
+            val oldId = _uiState.value.lockedStudyId
+            if (oldId.isBlank()) {
+                _uiState.value = _uiState.value.copy(message = "활성 환자가 없습니다.")
+                return@launch
+            }
+            val newId = newStudyId.trim()
+            try {
+                val result = repository.changeStudyId(oldId, newId, System.currentTimeMillis())
+                if (result is ActivationResult.Failed) {
+                    _uiState.value = _uiState.value.copy(message = result.message)
+                    return@launch
+                }
+                if (newId == oldId) return@launch
+                cancelRemindersForStudy(oldId)
+                _uiState.value = _uiState.value.copy(
+                    lockedStudyId = newId,
+                    lastStudyIdRename = oldId to newId,
+                    message = ""
+                )
+                syncPatientReminderAlarms(newId)
+                refreshAdminPatientSummary()
+                refreshAdminDataExportOverview()
+                showTransientToast("Study ID를 $newId 로 바꿨습니다.")
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    message = "Study ID 변경 실패: ${e.message ?: e.javaClass.simpleName}"
+                )
+            }
+        }
+    }
+
     fun updateSurgeryEndFromAdmin(dateYyyyMmDd: String, timeHhMm: String) {
         viewModelScope.launch {
             if (!_uiState.value.adminPinValid) {
@@ -2628,6 +2668,12 @@ class MainViewModel(
                 if (repository.getPatient(sid) != null) {
                     _uiState.value = _uiState.value.copy(
                         message = "이미 등록된 Study ID입니다. 다른 번호를 고르거나, 「이미 등록된 번호로 설명 시작」을 사용하세요."
+                    )
+                    return@launch
+                }
+                if (repository.isRetiredStudyId(sid)) {
+                    _uiState.value = _uiState.value.copy(
+                        message = "예전에 다른 환자에게 쓰였다가 바뀐 Study ID라 다시 쓸 수 없습니다. 다른 번호를 고르세요."
                     )
                     return@launch
                 }
