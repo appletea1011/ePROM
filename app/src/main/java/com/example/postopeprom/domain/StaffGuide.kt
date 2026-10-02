@@ -159,7 +159,7 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "제출 확인과 방해금지 설정을 변경할 수 있습니다",
-                    body = "제출된 칸을 누르면 답을 볼 수 있습니다. 방해금지 시간도 여기서 바꿉니다. 수술 종료 시각 변경(첫 설문 창이 열리기 전까지만),연구진 특이사항, 「활성 대상 해제」로 잠깐 연결만 풀 수 있습니다. 퇴원·추적 종료는 직원 홈의 「연구 중단」을 씁니다.",
+                    body = "제출된 칸을 누르면 답을 볼 수 있습니다. 방해금지 시간도 여기서 바꿉니다. 수술 종료 시각 변경과 Study ID 변경(첫 설문 창이 열리기 전까지만),연구진 특이사항, 「활성 대상 해제」로 잠깐 연결만 풀 수 있습니다. 퇴원·추적 종료는 직원 홈의 「연구 중단」을 씁니다.",
                     destination = StaffTourDestination.LinkedPatient,
                     target = StaffTourTarget.LinkedBody
                 ),

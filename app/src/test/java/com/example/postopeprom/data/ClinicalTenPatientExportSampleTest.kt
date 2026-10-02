@@ -213,7 +213,7 @@ class ClinicalTenPatientExportSampleTest {
         assertFalse(bundle.assessments.contains("window_closed"))
         assertFalse(bundle.assessments.contains("qor15_part2_stored_as"))
         assertFalse(bundle.assessments.contains("submitted_before_alarm"))
-        assertTrue(json.contains("\"export_version\": 17"))
+        assertTrue(json.contains("\"export_version\": 18"))
         assertFalse(json.contains("\"routine_visits\""))
         assertFalse(json.contains("\"unscheduled_support\""))
         assertFalse(json.contains("\"technical_events\""))

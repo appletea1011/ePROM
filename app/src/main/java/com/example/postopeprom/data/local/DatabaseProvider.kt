@@ -546,6 +546,19 @@ object DatabaseProvider {
         }
     }
 
+    /** 가산만: Study ID 변경 이력 표를 새로 만듭니다(2026-10-01). 기존 행은 건드리지 않습니다. */
+    val MIGRATION_19_20 = object : Migration(19, 20) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `study_id_history` (`history_id` TEXT NOT NULL, " +
+                    "`study_id` TEXT NOT NULL, `changed_at_epoch_ms` INTEGER NOT NULL, " +
+                    "`previous_study_id` TEXT NOT NULL, `new_study_id` TEXT NOT NULL, " +
+                    "`previous_group_name` TEXT NOT NULL, `new_group_name` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`history_id`))"
+            )
+        }
+    }
+
     @Volatile
     private var instance: AppDatabase? = null
 
@@ -574,7 +587,8 @@ object DatabaseProvider {
                     MIGRATION_15_16,
                     MIGRATION_16_17,
                     MIGRATION_17_18,
-                    MIGRATION_18_19
+                    MIGRATION_18_19,
+                    MIGRATION_19_20
                 )
                 .build().also { instance = it }
         }

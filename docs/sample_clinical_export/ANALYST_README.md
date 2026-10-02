@@ -1,4 +1,4 @@
-SNUBH ePROM ANALYSIS (export_version 17)
+SNUBH ePROM ANALYSIS (export_version 18)
 
 LLM에 넣을 때
 1) 이 README
@@ -65,3 +65,10 @@ export_version 17 변경
 - JSON surgery_end_changes 는 활성화 뒤 연구진이 수술 종료 시각(T0)을 바꾼 기록입니다(이전·새 값, 바꾼 시각).
   수정은 원래 T0의 첫 설문 창이 열리기 전에만 할 수 있어 모든 수술후 planned_at 이 새 T0 기준입니다.
   T0를 앞당겼으면 새 창의 앞부분이 changed_at 보다 앞설 수 있습니다(그 구간에는 알람이 없었음).
+
+export_version 18 변경
+- JSON study_id_changes 는 활성화 뒤 연구진이 Study ID(연구 이름 포함)를 바꾼 기록입니다(이전·새 ID와 그룹, 바꾼 시각).
+  모든 표와 시점 ID(<study_id>-<시점>)는 새 ID로 옮겨져 있고 study_id 칸은 지금 ID입니다.
+  예전에 보낸 파일의 previous_study_id 를 이 표로 지금 ID에 맞춰 붙이세요. 한 번 버린 ID는 다시 쓰지 않습니다.
+  수정은 첫 설문 창이 열리기 전에만 할 수 있습니다. 연구 이름을 바꾸면 group_name 도 바뀝니다.
+- provenance 의 room_schema_version 은 20, configuration_version 은 eprom-room20-feasibility-v1.2 입니다.

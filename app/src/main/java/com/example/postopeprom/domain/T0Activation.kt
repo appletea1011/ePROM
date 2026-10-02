@@ -92,11 +92,15 @@ object T0ActivationRules {
      * T0 수정은 저장된 T0의 첫 입력 창이 열리기 전까지만 받습니다(2026-09-29 연구자 결정).
      * 그 전에는 제출·거부가 있을 수 없으므로 모든 수술후 시점을 새 T0로 옮기면 됩니다.
      */
-    fun changeLockedProblem(currentSurgeryEndEpochMs: Long, nowEpochMs: Long): String? {
+    fun changeLockedProblem(
+        currentSurgeryEndEpochMs: Long,
+        nowEpochMs: Long,
+        subjectWithParticle: String = "수술 종료 시각을"
+    ): String? {
         if (currentSurgeryEndEpochMs <= 0L) return null
         if (nowEpochMs < firstWindowOpensAtEpochMs(currentSurgeryEndEpochMs)) return null
         val label = AppConstants.timepointLabel(AppConstants.TARGET_HOURS.min())
-        return "첫 설문($label) 입력 창이 열려 수술 종료 시각을 고칠 수 없습니다."
+        return "첫 설문($label) 입력 창이 열려 $subjectWithParticle 고칠 수 없습니다."
     }
 
     fun isStale(surgeryEndEpochMs: Long, nowEpochMs: Long): Boolean =

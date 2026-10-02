@@ -10,6 +10,7 @@ import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.local.entity.PatientReminderSlotEntity
+import com.example.postopeprom.data.local.entity.StudyIdHistoryEntity
 import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
 import com.example.postopeprom.data.local.entity.NotificationPreferencesEntity
 import com.example.postopeprom.data.export.AnalysisSideDatasets
@@ -213,8 +214,9 @@ class PostOpRepository(private val db: AppDatabase) {
     }
 
     suspend fun nextSerialForStudy(studyName: String): Int {
-        val used = db.patientDao().listAll()
-            .mapNotNull { StudyIds.parse(it.studyId) }
+        // 다른 ID로 바꿔 버린 옛 ID도 쓴 것으로 봅니다(2026-10-01).
+        val used = (db.patientDao().listAll().map { it.studyId } + db.patientDao().listRetiredStudyIds())
+            .mapNotNull { StudyIds.parse(it) }
             .filter { it.study.equals(studyName.trim(), ignoreCase = true) }
             .map { it.serial }
             .toSet()
@@ -387,6 +389,107 @@ class PostOpRepository(private val db: AppDatabase) {
             syncAssessmentScheduleForStudy(studyId, newSurgeryEndEpochMs)
         }
         ActivationResult.Ok
+    }
+
+    /** 한 번 다른 ID로 바꾼 옛 Study ID. 예전 보내기 파일과 섞이지 않게 다시 쓰지 않습니다. */
+    suspend fun isRetiredStudyId(studyId: String): Boolean =
+        db.patientDao().countRetiredStudyId(studyId.trim()) > 0
+
+    /**
+     * 활성화된 환자의 Study ID(연구 이름 포함)를 바꿉니다(2026-10-01 연구자 결정).
+     * T0 수정과 같이 첫 설문 창이 열리기 전까지만 받고, 중단 환자는 받지 않습니다.
+     * 시점 ID(`<study_id>-<hour>`)와 이 ID를 쓰는 모든 표를 한 트랜잭션으로 옮기고 이전·새 값을 기록합니다.
+     * 알람은 호출 측이 옛 ID로 취소하고 새 ID로 다시 예약합니다.
+     */
+    suspend fun changeStudyId(oldStudyId: String, newStudyId: String, nowMs: Long): ActivationResult {
+        val oldId = oldStudyId.trim()
+        val newId = newStudyId.trim()
+        val parts = StudyIds.parse(newId)
+            ?: return ActivationResult.Failed("Study ID 형식을 확인해 주세요.")
+        if (oldId == newId) return ActivationResult.Ok
+        return db.withTransaction {
+            val patient = db.patientDao().getByStudyId(oldId)
+                ?: return@withTransaction ActivationResult.Failed("환자를 찾을 수 없습니다.")
+            if (patient.isWithdrawn) {
+                return@withTransaction ActivationResult.Failed("연구 중단된 환자는 Study ID를 고칠 수 없습니다.")
+            }
+            if (T0ActivationRules.mayCreatePostoperativeSchedule(
+                    patient.t0ActivationStatus,
+                    patient.surgeryEndTimeEpochMs
+                )
+            ) {
+                T0ActivationRules.changeLockedProblem(patient.surgeryEndTimeEpochMs, nowMs, "Study ID를")?.let {
+                    return@withTransaction ActivationResult.Failed(it)
+                }
+            }
+            if (db.patientDao().getByStudyId(newId) != null) {
+                return@withTransaction ActivationResult.Failed("$newId 는 이미 다른 환자가 쓰고 있습니다.")
+            }
+            if (db.patientDao().countRetiredStudyId(newId) > 0) {
+                return@withTransaction ActivationResult.Failed(
+                    "$newId 는 예전에 다른 환자에게 쓰였던 ID라 다시 쓸 수 없습니다."
+                )
+            }
+            val newGroup = parts.study
+            val sql = db.openHelper.writableDatabase
+            // 부모(patients·assessments) 키를 바꾸는 동안 외래키 검사는 커밋 때 한 번만 합니다.
+            sql.execSQL("PRAGMA defer_foreign_keys = ON")
+            val prefixLen = oldId.length + 1
+            val oldPrefix = "$oldId-"
+            val ownAssessments = "SELECT assessment_id FROM assessments WHERE study_id = ?"
+            fun renamedId(column: String) =
+                "CASE WHEN substr($column, 1, $prefixLen) = ? THEN ? || substr($column, $prefixLen) ELSE $column END"
+            sql.execSQL(
+                "UPDATE prom_responses SET assessment_id = ${renamedId("assessment_id")} " +
+                    "WHERE assessment_id IN ($ownAssessments)",
+                arrayOf(oldPrefix, newId, oldId)
+            )
+            sql.execSQL(
+                "UPDATE notification_jobs SET study_id = ?, assessment_id = ${renamedId("assessment_id")} " +
+                    "WHERE study_id = ? OR assessment_id IN ($ownAssessments)",
+                arrayOf(newId, oldPrefix, newId, oldId, oldId)
+            )
+            for (table in listOf("follow_up_events", "unscheduled_support_events", "technical_events")) {
+                sql.execSQL(
+                    "UPDATE $table SET study_id = ?, " +
+                        "affected_assessment_id = ${renamedId("affected_assessment_id")} WHERE study_id = ?",
+                    arrayOf(newId, oldPrefix, newId, oldId)
+                )
+            }
+            sql.execSQL(
+                "UPDATE assessments SET study_id = ?, assessment_id = ${renamedId("assessment_id")} WHERE study_id = ?",
+                arrayOf(newId, oldPrefix, newId, oldId)
+            )
+            for (table in listOf(
+                "patient_reminder_slots",
+                "notification_policy_history",
+                "routine_visits",
+                "surgery_end_history",
+                "study_id_history"
+            )) {
+                sql.execSQL("UPDATE $table SET study_id = ? WHERE study_id = ?", arrayOf(newId, oldId))
+            }
+            sql.execSQL(
+                "UPDATE patients SET study_id = ?, group_name = ? WHERE study_id = ?",
+                arrayOf(newId, newGroup, oldId)
+            )
+            sql.execSQL(
+                "UPDATE app_session SET locked_study_id = ? WHERE locked_study_id = ?",
+                arrayOf(newId, oldId)
+            )
+            db.patientDao().insertStudyIdChange(
+                StudyIdHistoryEntity(
+                    historyId = UUID.randomUUID().toString(),
+                    studyId = newId,
+                    changedAtEpochMs = nowMs,
+                    previousStudyId = oldId,
+                    newStudyId = newId,
+                    previousGroupName = patient.groupName,
+                    newGroupName = newGroup
+                )
+            )
+            ActivationResult.Ok
+        }
     }
 
     suspend fun recordOnboarding(
@@ -1167,7 +1270,8 @@ class PostOpRepository(private val db: AppDatabase) {
         notificationJobs = db.notificationJobDao().listAll(),
         dndHistory = db.sessionDao().listAllPolicyHistory(),
         followUps = db.feasibilityEventDao().listAllFollowUp(),
-        surgeryEndChanges = db.patientDao().listAllSurgeryEndChanges()
+        surgeryEndChanges = db.patientDao().listAllSurgeryEndChanges(),
+        studyIdChanges = db.patientDao().listAllStudyIdChanges()
     )
 
     /** 알람 취소는 호출 측(스케줄러)에서 먼저 처리한 뒤 호출하세요. */
@@ -1179,6 +1283,7 @@ class PostOpRepository(private val db: AppDatabase) {
             db.sessionDao().deleteAllPolicyHistory()
             db.feasibilityEventDao().deleteAllTechnical()
             db.patientDao().deleteAllSurgeryEndChanges()
+            db.patientDao().deleteAllStudyIdChanges()
             db.patientDao().deleteAll()
             val cur = db.sessionDao().getAppSession() ?: AppSessionEntity()
             db.sessionDao().upsertAppSession(
@@ -1206,6 +1311,7 @@ class PostOpRepository(private val db: AppDatabase) {
             db.notificationJobDao().deleteByStudyId(sid)
             db.feasibilityEventDao().deleteTechnicalForStudy(sid)
             db.patientDao().deleteSurgeryEndChanges(sid)
+            db.patientDao().deleteStudyIdChanges(sid)
             db.assessmentDao().deleteByStudyId(sid)
             db.patientDao().deleteByStudyId(sid)
             val cur = db.sessionDao().getAppSession()

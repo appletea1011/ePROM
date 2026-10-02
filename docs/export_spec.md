@@ -13,7 +13,7 @@
 - manifest·SHA-256은 아직 미구현입니다. 구현 시 파일 생성 후 companion manifest에 기록할 예정입니다.
 - 컬럼 사전: 코드의 `AnalysisCatalog` / `ExportSchema.columns`와 동일. 생성 파일: `docs/sample_clinical_export/data_dictionary.csv`, `file_map.csv`.
 
-`export_version`: **17**. 분석 파일에는 `patient_registration_number`가 없습니다. 태블릿 ANALYSIS는 README + JSON + 표 3개만 씁니다. 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. `additional_instruction_count`·`onboarding_duration_sec`·`patient_experience_completion_status`·`patient_experience_admin_context`는 Room에만 남고 보내지 않습니다. `staff_note`는 `patient_experience_comment` 왼쪽 칸입니다. `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`는 `dnd_initial_enabled` 다음에 있습니다.
+`export_version`: **18**. 분석 파일에는 `patient_registration_number`가 없습니다. 태블릿 ANALYSIS는 README + JSON + 표 3개만 씁니다. 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. `additional_instruction_count`·`onboarding_duration_sec`·`patient_experience_completion_status`·`patient_experience_admin_context`는 Room에만 남고 보내지 않습니다. `staff_note`는 `patient_experience_comment` 왼쪽 칸입니다. `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`는 `dnd_initial_enabled` 다음에 있습니다.
 
 Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당시 effective DND로 덮이고 표시된 알람이 0**일 때만 참입니다. 이 값을 Primary 제외의 source로 씁니다. `dnd_change_count`는 QC용이며, 이력만으로 DND 구간을 완전히 재구성하지는 않습니다. `quiet_hours`(창의 50% 겹침)는 신규 부여하지 않고 내보내기에도 넣지 않습니다.
 
@@ -79,7 +79,7 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 ## JSON
 ```json
 {
-  "export_version": 17,
+  "export_version": 18,
   "app_version": "1.85",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-14T09:00:00+09:00",
@@ -137,3 +137,10 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 - 알람 예약 이벤트(`scheduled`·`intended`·`dnd_pre_shift`·`dnd_pre_drop`)는 `PatientReminderSynchronizer`가 같은 `intended_at`의 마지막 예약 결정(종류·OS 예약 시각)과 다를 때만 기록한다. OS 알람 재등록은 매번 한다. `dnd_pre_shift`는 뒤따르는 `scheduled` 행으로 판단한다.
 - provenance `room_schema_version` = `AppDatabase.SCHEMA_VERSION`(19), `configuration_version` = `eprom-room19-feasibility-v1.1`. 기술사건 `configuration_ref`도 새 값을 쓴다. 이전 행은 고치지 않는다.
 - JSON 최상위 배열 `surgery_end_changes`(Room 19 `surgery_end_history`): `event_id`, `study_id`, `changed_at`, `previous_surgery_end`, `new_surgery_end`. 누가 바꿨는지는 남기지 않는다(늘 연구진). 같은 값으로 저장하면 행을 만들지 않는다. CSV에는 없다. 수정은 원래 T0의 첫 설문 창이 열리기 전에만 받으므로 모든 수술후 `planned_at`이 새 T0 기준이다.
+
+## v18 (2026-10-01)
+
+열·CSV 파일 구성은 v17과 같다. JSON에 배열 하나가 늘어난다.
+
+- JSON 최상위 배열 `study_id_changes`(Room 20 `study_id_history`): `event_id`, `study_id`(지금 ID), `changed_at`, `previous_study_id`, `new_study_id`, `previous_group_name`, `new_group_name`. 활성화 뒤 연구진이 Study ID를 바꾼 기록이다. 수정은 첫 설문 창이 열리기 전에만 받는다. 모든 표와 시점 ID는 새 ID로 옮겨져 있고, 한 환자가 두 번 바뀌면 두 행 모두 `study_id`가 지금 ID다. 옛 ID는 다시 쓰지 않는다.
+- provenance `room_schema_version` = 20, `configuration_version` = `eprom-room20-feasibility-v1.2`.

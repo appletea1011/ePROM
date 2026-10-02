@@ -65,7 +65,7 @@ class RoomMigration17To18Test {
 
         // Opening production Room runs its complete schema validator after the migration.
         val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(DatabaseProvider.MIGRATION_17_18, DatabaseProvider.MIGRATION_18_19)
+            .addMigrations(DatabaseProvider.MIGRATION_17_18, DatabaseProvider.MIGRATION_18_19, DatabaseProvider.MIGRATION_19_20)
             .allowMainThreadQueries().build()
         try {
             assertEquals("99999999", room.patientDao().getByStudyId("ePROM-001")?.patientRegistrationNumber)
