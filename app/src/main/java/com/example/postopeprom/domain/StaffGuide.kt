@@ -219,7 +219,7 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "네 가지 권한을 모두 허용합니다",
-                    body = "알림 표시, 정확한 알람 예약, 전체 화면 알림, 배터리 최적화 제외입니다. 「설정하기」 후 「상태 다시 확인」을 누릅니다. 미디어 음량은 알람을 끄지 못합니다. 알람이 안 들리면 알람 음량과 방해금지를 확인하세요.",
+                    body = "알림 표시, 정확한 알람 예약, 전체 화면 알림, 배터리 최적화 제외, 화면 세로 고정입니다. 세로 고정을 허용하면 앱을 켤 때마다 기기 자동 회전이 꺼집니다. 「설정하기」 후 「상태 다시 확인」을 누릅니다. 미디어 음량은 알람을 끄지 못합니다. 알람이 안 들리면 알람 음량과 방해금지를 확인하세요.",
                     destination = StaffTourDestination.Device,
                     target = StaffTourTarget.DevicePermissions
                 ),

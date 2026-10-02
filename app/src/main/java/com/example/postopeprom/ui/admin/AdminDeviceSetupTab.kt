@@ -31,6 +31,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.postopeprom.domain.StaffTourTarget
 import com.example.postopeprom.notification.AlarmPermissionHelper
+import com.example.postopeprom.notification.ScreenRotationLock
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.UiState
 import com.example.postopeprom.ui.staff.staffTourTarget
@@ -92,6 +93,12 @@ fun AdminDeviceSetupTab(vm: MainViewModel, uiState: UiState) {
                     onRequest = {
                         openSettings { AlarmPermissionHelper.requestBatteryOptimizationExemption(context) }
                     }
+                ),
+                // 허용하면 앱을 켤 때마다 자동 회전을 끄고 세로로 고정합니다(2026-09-30).
+                PermissionItem(
+                    label = "화면 세로 고정 (시스템 설정 수정)",
+                    granted = ScreenRotationLock.canApply(context),
+                    onRequest = { openSettings { ScreenRotationLock.openPermissionSettings(context) } }
                 )
             )
         }.getOrDefault(emptyList())
