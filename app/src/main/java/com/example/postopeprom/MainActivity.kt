@@ -55,6 +55,7 @@ import com.example.postopeprom.domain.SurgeryEndDateTime
 import com.example.postopeprom.notification.AlarmPermissionHelper
 import com.example.postopeprom.notification.NotificationScheduler
 import com.example.postopeprom.notification.PatientReminderSynchronizer
+import com.example.postopeprom.notification.ScreenRotationLock
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.MainViewModelFactory
 import com.example.postopeprom.ui.UtcDatePickerMillis
@@ -85,6 +86,12 @@ import com.example.postopeprom.ui.staff.staffMessageLooksLikeError
 import com.example.postopeprom.ui.theme.PostOpTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // 앱을 켜거나 돌아올 때마다 기기 자동 회전을 끄고 세로로 고정합니다(권한이 없으면 건너뜀).
+        ScreenRotationLock.apply(this)
+    }
+
     override fun onDestroy() {
         try {
             stopLockTask()
