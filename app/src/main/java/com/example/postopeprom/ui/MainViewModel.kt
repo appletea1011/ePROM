@@ -131,7 +131,9 @@ data class AdminPatientSummary(
     val preopAssessmentId: String? = null,
     val preopSubmitted: Boolean = false,
     val dischargeDatetimeEpochMs: Long? = null,
-    val patientExperienceComment: String? = null
+    val patientExperienceComment: String? = null,
+    val activatedAtEpochMs: Long? = null,
+    val hasPostoperativePatientRecord: Boolean = false
 )
 
 data class HandoffCandidateUi(
@@ -1168,7 +1170,9 @@ class MainViewModel(
                     preopAssessmentId = preop?.assessmentId,
                     preopSubmitted = preop?.patientFinalized == true,
                     dischargeDatetimeEpochMs = patient.dischargeDatetimeEpochMs,
-                    patientExperienceComment = patient.patientExperienceComment
+                    patientExperienceComment = patient.patientExperienceComment,
+                    activatedAtEpochMs = patient.t0ActivationDatetimeEpochMs,
+                    hasPostoperativePatientRecord = repository.hasPostoperativePatientRecord(sid)
                 ),
                 adminTimepointProgress = if (patient.surgeryEndTimeEpochMs > 0L) {
                     timepointProgressUi(allRows, now, writableHour)

@@ -342,8 +342,9 @@ class PostOpRepository(private val db: AppDatabase) {
         db.assessmentDao().listAssessmentsForStudy(studyId).map { it.targetHour }.distinct()
 
     /**
-     * 활성화 뒤 T0 수정. 저장된 T0의 첫 입력 창이 열리기 전까지만 받고, 전달 때와 같은 범위 규칙을 씁니다
-     * (2026-09-29 연구자 결정). 이전·새 값을 [SurgeryEndHistoryEntity]에 남깁니다.
+     * 활성화 뒤 T0 수정. 저장된 T0의 첫 입력 창이 열리기 전까지(2026-09-29), 또는 활성화 후 30분 안이면서
+     * 환자 수술후 기록이 없을 때(2026-10-06) 받고, 전달 때와 같은 범위 규칙을 씁니다.
+     * 이전·새 값을 [SurgeryEndHistoryEntity]에 남깁니다.
      * 환자 행·이력·일정은 한 트랜잭션입니다.
      */
     suspend fun updateSurgeryEndForStudy(
@@ -364,7 +365,12 @@ class PostOpRepository(private val db: AppDatabase) {
                 patient.surgeryEndTimeEpochMs
             )
         ) {
-            T0ActivationRules.changeLockedProblem(patient.surgeryEndTimeEpochMs, nowMs)?.let {
+            T0ActivationRules.surgeryEndChangeLockedProblem(
+                patient.surgeryEndTimeEpochMs,
+                patient.t0ActivationDatetimeEpochMs,
+                hasPostoperativePatientRecord(studyId),
+                nowMs
+            )?.let {
                 return@withTransaction ActivationResult.Failed(it)
             }
         }
@@ -381,6 +387,20 @@ class PostOpRepository(private val db: AppDatabase) {
                 newSurgeryEndEpochMs = newSurgeryEndEpochMs
             )
         )
+        // 활성화 후 30분 유예 중에는 첫 창이 열려 알람이 이미 울렸을 수 있습니다.
+        // 응답 기록이 없으니 알람 시각 선택 잠금을 풀어 새 창 기준으로 다시 계산합니다.
+        // 화면이 뜨기만 한 빈 초안도 지워, 새 창에서 연 시각·작성 시간이 옛 창부터 세지지 않게 합니다.
+        for (hour in AppConstants.TARGET_HOURS) {
+            val slot = db.patientReminderSlotDao().get(studyId, hour)
+            if (slot != null && slot.selectionLocked) {
+                db.patientReminderSlotDao().upsert(slot.copy(selectionLocked = false))
+            }
+            val assessmentId = db.assessmentDao().getByStudyAndHour(studyId, hour)?.assessmentId ?: continue
+            val draft = db.promResponseDao().getByAssessmentId(assessmentId)
+            if (draft != null && !draft.hasAnyAnswer()) {
+                db.promResponseDao().deleteByAssessmentId(assessmentId)
+            }
+        }
         if (T0ActivationRules.mayCreatePostoperativeSchedule(
                 patient.t0ActivationStatus,
                 newSurgeryEndEpochMs
@@ -390,6 +410,33 @@ class PostOpRepository(private val db: AppDatabase) {
         }
         ActivationResult.Ok
     }
+
+    /**
+     * 환자가 수술후 시점에 남긴 기록(답이 하나라도 있는 초안, 제출, 거부·결측 사유)이 있는지. 수술전 baseline은 뺍니다.
+     * 설문 화면이 뜨기만 해도 생기는 빈 초안(열린 시각만)은 기록으로 보지 않습니다.
+     */
+    suspend fun hasPostoperativePatientRecord(studyId: String): Boolean =
+        db.assessmentDao().listAssessmentsForStudy(studyId).any { a ->
+            a.targetHour != AppConstants.PREOP_BASELINE_TARGET_HOUR && (
+                AssessmentSubmissionGuard.isProtected(a, hasPromResponse = false) ||
+                    !a.missingReason.isNullOrBlank() ||
+                    db.promResponseDao().getByAssessmentId(a.assessmentId)?.hasAnyAnswer() == true
+                )
+        }
+
+    /** satisfaction_score는 기본값이 0이라 답으로 세지 않습니다. */
+    private fun PromResponseEntity.hasAnyAnswer(): Boolean =
+        !isDraft ||
+            vomitingAnswered ||
+            bowelGasAnswered ||
+            !freeText.isNullOrBlank() ||
+            !deviceUseFrequency.isNullOrBlank() ||
+            listOf(
+                painRestNrs, painMovementNrs, nauseaScore, vomitingCount, dizzinessScore, sedationScore,
+                qor15Breathing, qor15Eating, qor15Resting, qor15Sleeping, qor15Hygiene,
+                qor15Communication, qor15Support, qor15Work, qor15EmotionControl, qor15Happiness,
+                qor15ModeratePain, qor15SeverePain, qor15NauseaVomiting, qor15Anxiety, qor15Sadness
+            ).any { it != null }
 
     /** 한 번 다른 ID로 바꾼 옛 Study ID. 예전 보내기 파일과 섞이지 않게 다시 쓰지 않습니다. */
     suspend fun isRetiredStudyId(studyId: String): Boolean =
