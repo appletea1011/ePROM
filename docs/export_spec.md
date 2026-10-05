@@ -136,7 +136,7 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 - CSV `staff_note`·`patient_experience_comment`·`activation_failure_other_text`는 `CsvCells.formulaSafe`로 `= + - @`(와 탭·CR) 시작 시 `'`를 앞에 붙인다. JSON은 원문.
 - 알람 예약 이벤트(`scheduled`·`intended`·`dnd_pre_shift`·`dnd_pre_drop`)는 `PatientReminderSynchronizer`가 같은 `intended_at`의 마지막 예약 결정(종류·OS 예약 시각)과 다를 때만 기록한다. OS 알람 재등록은 매번 한다. `dnd_pre_shift`는 뒤따르는 `scheduled` 행으로 판단한다.
 - provenance `room_schema_version` = `AppDatabase.SCHEMA_VERSION`(19), `configuration_version` = `eprom-room19-feasibility-v1.1`. 기술사건 `configuration_ref`도 새 값을 쓴다. 이전 행은 고치지 않는다.
-- JSON 최상위 배열 `surgery_end_changes`(Room 19 `surgery_end_history`): `event_id`, `study_id`, `changed_at`, `previous_surgery_end`, `new_surgery_end`. 누가 바꿨는지는 남기지 않는다(늘 연구진). 같은 값으로 저장하면 행을 만들지 않는다. CSV에는 없다. 수정은 원래 T0의 첫 설문 창이 열리기 전에만 받으므로 모든 수술후 `planned_at`이 새 T0 기준이다.
+- JSON 최상위 배열 `surgery_end_changes`(Room 19 `surgery_end_history`): `event_id`, `study_id`, `changed_at`, `previous_surgery_end`, `new_surgery_end`. 누가 바꿨는지는 남기지 않는다(늘 연구진). 같은 값으로 저장하면 행을 만들지 않는다. CSV에는 없다. 수정은 원래 T0의 첫 설문 창이 열리기 전, 또는 활성화 후 30분 안이면서 환자 수술후 기록이 없을 때만 받으므로 모든 수술후 `planned_at`이 새 T0 기준이다(30분 유예로 고친 경우 옛 창 기준 알람 행이 있을 수 있음).
 
 ## v18 (2026-10-01)
 

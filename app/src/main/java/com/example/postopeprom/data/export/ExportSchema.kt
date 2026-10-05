@@ -496,6 +496,9 @@ object ExportSchema {
           모든 표와 시점 ID(<study_id>-<시점>)는 새 ID로 옮겨져 있고 study_id 칸은 지금 ID입니다.
           예전에 보낸 파일의 previous_study_id 를 이 표로 지금 ID에 맞춰 붙이세요. 한 번 버린 ID는 다시 쓰지 않습니다.
           수정은 첫 설문 창이 열리기 전에만 할 수 있습니다. 연구 이름을 바꾸면 group_name 도 바뀝니다.
+        - surgery_end_changes 의 T0 수정은 첫 설문 창이 열린 뒤라도 활성화 후 30분 안이고 환자 수술후 기록(작성 중·제출·거부)이
+          없으면 받습니다. 그래서 옛 T0 기준 창이 잠깐 열려 알람이 울렸을 수 있지만 응답은 없고, 모든 수술후 planned_at 은 새 T0 기준입니다.
+          그 알람 행의 window_start_at / window_end_at 은 옛 T0 기준 값 그대로입니다.
         - provenance 의 room_schema_version 은 20, configuration_version 은 eprom-room20-feasibility-v1.2 입니다.
     """.trimIndent()
 }

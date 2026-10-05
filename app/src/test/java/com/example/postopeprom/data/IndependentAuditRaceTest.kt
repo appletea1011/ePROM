@@ -245,8 +245,8 @@ class IndependentAuditRaceTest {
     }
 
     /**
-     * T0 수정은 저장된 T0의 첫 설문 창이 열리기 전까지만 됩니다. 그 전에는 제출·거부가 있을 수 없으므로
-     * 모든 수술후 시점을 새 T0로 옮깁니다(2026-09-29 연구자 결정).
+     * T0 수정은 저장된 T0의 첫 설문 창이 열리기 전까지(2026-09-29), 응답이 없으면 활성화 후 30분까지(2026-10-06) 됩니다.
+     * 그 전에는 제출·거부가 없으므로 모든 수술후 시점을 새 T0로 옮깁니다.
      */
     @Test fun t0_change_moves_every_timepoint_and_locks_once_the_first_window_opens() = runBlocking {
         seedHandoffCandidate()
@@ -261,8 +261,8 @@ class IndependentAuditRaceTest {
             assertEquals(earlier + h * hour, db.assessmentDao().getByStudyAndHour(sid, h)!!.plannedTimeEpochMs)
         }
 
-        // 이제 저장된 T0의 첫 창이 열렸으므로 다시 고칠 수 없고 아무것도 쓰지 않습니다.
-        val locked = repo.updateSurgeryEndForStudy(sid, t0, now + 1)
+        // 저장된 T0의 첫 창이 열렸고 활성화 후 30분(2026-10-06 유예)도 지나 다시 고칠 수 없고 아무것도 쓰지 않습니다.
+        val locked = repo.updateSurgeryEndForStudy(sid, t0, now + 30 * 60_000L)
         assertTrue(locked is ActivationResult.Failed)
         assertEquals(earlier, repo.getPatient(sid)!!.surgeryEndTimeEpochMs)
         assertEquals(earlier + 4 * hour, db.assessmentDao().getByStudyAndHour(sid, 4)!!.plannedTimeEpochMs)

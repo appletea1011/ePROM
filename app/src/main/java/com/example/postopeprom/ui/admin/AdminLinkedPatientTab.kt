@@ -150,9 +150,18 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
     if (newT0 != null && summary != null) {
         // T0를 바꾸면 이후 창이 모두 옮겨지므로 이전·새 값을 보여 주고 한 번 더 확인합니다(WP-2).
         val now = System.currentTimeMillis()
-        val problem = T0ActivationRules.changeLockedProblem(summary.surgeryEndEpochMs, now)
-            ?: T0ActivationRules.timingProblem(newT0, now)
-        val locksAfterSave = T0ActivationRules.changeLockedProblem(newT0, now) != null
+        val problem = T0ActivationRules.surgeryEndChangeLockedProblem(
+            summary.surgeryEndEpochMs,
+            summary.activatedAtEpochMs,
+            summary.hasPostoperativePatientRecord,
+            now
+        ) ?: T0ActivationRules.timingProblem(newT0, now)
+        val locksAfterSave = T0ActivationRules.surgeryEndChangeLockedProblem(
+            newT0,
+            summary.activatedAtEpochMs,
+            summary.hasPostoperativePatientRecord,
+            now
+        ) != null
         AlertDialog(
             onDismissRequest = { pendingSurgeryEnd = null },
             title = { Text("수술 종료 시각을 바꿀까요?") },
@@ -402,7 +411,12 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
             Text("수술 종료", style = MaterialTheme.typography.titleMedium)
             val renderNow = System.currentTimeMillis()
             val surgeryEndLock = if (touring) null else {
-                T0ActivationRules.changeLockedProblem(summary.surgeryEndEpochMs, renderNow)
+                T0ActivationRules.surgeryEndChangeLockedProblem(
+                    summary.surgeryEndEpochMs,
+                    summary.activatedAtEpochMs,
+                    summary.hasPostoperativePatientRecord,
+                    renderNow
+                )
             }
             if (surgeryEndLock != null) {
                 OutlinedTextField(
@@ -450,11 +464,21 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                     }
                 )
                 if (summary.surgeryEndEpochMs > 0L) {
+                    val firstWindowAt = T0ActivationRules.firstWindowOpensAtEpochMs(summary.surgeryEndEpochMs)
+                    val editableUntil = T0ActivationRules.surgeryEndEditableUntilEpochMs(
+                        summary.surgeryEndEpochMs,
+                        summary.activatedAtEpochMs
+                    )
                     Text(
-                        "첫 설문 입력 창이 열리는 " + KoreanRelativeDateTime.formatDateTime(
-                            T0ActivationRules.firstWindowOpensAtEpochMs(summary.surgeryEndEpochMs),
-                            renderNow
-                        ) + " 전까지만 고칠 수 있습니다.",
+                        if (editableUntil > firstWindowAt) {
+                            "입력 실수를 고칠 수 있게 활성화 후 30분인 " +
+                                KoreanRelativeDateTime.formatDateTime(editableUntil, renderNow) +
+                                " 전까지 고칠 수 있습니다. 환자가 설문에 응답하면 바로 잠깁니다."
+                        } else {
+                            "첫 설문 입력 창이 열리는 " +
+                                KoreanRelativeDateTime.formatDateTime(firstWindowAt, renderNow) +
+                                " 전까지만 고칠 수 있습니다."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

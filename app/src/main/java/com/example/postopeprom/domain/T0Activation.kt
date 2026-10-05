@@ -103,6 +103,39 @@ object T0ActivationRules {
         return "첫 설문($label) 입력 창이 열려 $subjectWithParticle 고칠 수 없습니다."
     }
 
+    /** 수술 종료 시각 입력 실수를 고칠 수 있게 활성화(최초 입력) 뒤 이만큼은 첫 창이 열려도 받습니다(2026-10-06). */
+    const val CORRECTION_GRACE_MS: Long = 30L * 60 * 1000
+
+    /**
+     * 수술 종료 시각 수정 잠금. 첫 설문 창이 열리기 전이면 받고, 열린 뒤라도 활성화 후 30분 안이면서
+     * 환자가 수술후 설문에 아무 기록(작성 중·제출·거부)도 남기지 않았으면 받습니다(2026-10-06 연구자 결정).
+     * 기록이 없으므로 모든 수술후 시점을 새 T0로 옮기면 됩니다. Study ID 수정은 [changeLockedProblem]을 그대로 씁니다.
+     */
+    fun surgeryEndChangeLockedProblem(
+        currentSurgeryEndEpochMs: Long,
+        activatedAtEpochMs: Long?,
+        hasPostoperativePatientRecord: Boolean,
+        nowEpochMs: Long
+    ): String? {
+        val firstWindowLock = changeLockedProblem(currentSurgeryEndEpochMs, nowEpochMs) ?: return null
+        if (activatedAtEpochMs == null) return firstWindowLock
+        if (nowEpochMs >= activatedAtEpochMs + CORRECTION_GRACE_MS) {
+            val label = AppConstants.timepointLabel(AppConstants.TARGET_HOURS.min())
+            return "첫 설문($label) 입력 창이 열렸고 활성화 후 30분이 지나 수술 종료 시각을 고칠 수 없습니다."
+        }
+        if (hasPostoperativePatientRecord) {
+            return "환자가 수술후 설문에 이미 응답해 수술 종료 시각을 고칠 수 없습니다."
+        }
+        return null
+    }
+
+    /** 응답 기록이 없을 때 수술 종료 시각을 고칠 수 있는 마지막 시각(이 시각부터 잠김). */
+    fun surgeryEndEditableUntilEpochMs(currentSurgeryEndEpochMs: Long, activatedAtEpochMs: Long?): Long {
+        val firstWindow = firstWindowOpensAtEpochMs(currentSurgeryEndEpochMs)
+        val grace = activatedAtEpochMs?.plus(CORRECTION_GRACE_MS) ?: return firstWindow
+        return maxOf(firstWindow, grace)
+    }
+
     fun isStale(surgeryEndEpochMs: Long, nowEpochMs: Long): Boolean =
         nowEpochMs - surgeryEndEpochMs > STALE_WARNING_MS
 
