@@ -47,6 +47,7 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 - `refused` — 환자가 「이번 설문만 거부」
 - `discharged` — 연구진 사후 입력, 또는 퇴원 중단의 잔여 시점
 - `other` — 검사·시술·상태 등, 또는 퇴원 이외 연구 중단의 잔여 시점
+- `other_device` — 수술전 시점만. 설명·설문을 다른 태블릿에서 마쳐 이 파일에 답이 없음(2026-10-06). `status=missed`
 
 예전 `quiet_hours` / `asleep` 는 빈 칸으로 내보냅니다.
 
@@ -62,8 +63,8 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 수술후 시점에만 채웁니다. 수술전·외래는 빈 칸입니다.
 
 - `selected_alarm_at` — 환자가 고른 첫 알림 시각
-- `alarm_shown_count` — 실제로 울린 횟수
-- `alarm_suppressed_dnd_count` — 방해금지로 억제한 횟수
+- `alarm_shown_count` — 지금 입력 창에서 실제로 울린 횟수(수술 종료 시각을 고치기 전 옛 창 알람은 JSON에만 남고 세지 않음)
+- `alarm_suppressed_dnd_count` — 지금 입력 창에서 방해금지로 억제한 횟수(옛 창은 세지 않음)
 
 `planned_at`은 수술후 목표 시각(창의 중앙)입니다. 수술전은 빈 칸입니다.
 
@@ -142,5 +143,5 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 
 열·CSV 파일 구성은 v17과 같다. JSON에 배열 하나가 늘어난다.
 
-- JSON 최상위 배열 `study_id_changes`(Room 20 `study_id_history`): `event_id`, `study_id`(지금 ID), `changed_at`, `previous_study_id`, `new_study_id`, `previous_group_name`, `new_group_name`. 활성화 뒤 연구진이 Study ID를 바꾼 기록이다. 수정은 첫 설문 창이 열리기 전에만 받는다. 모든 표와 시점 ID는 새 ID로 옮겨져 있고, 한 환자가 두 번 바뀌면 두 행 모두 `study_id`가 지금 ID다. 옛 ID는 다시 쓰지 않는다.
+- JSON 최상위 배열 `study_id_changes`(Room 20 `study_id_history`): `event_id`, `study_id`(지금 ID), `changed_at`, `previous_study_id`, `new_study_id`, `previous_group_name`, `new_group_name`. 활성화 뒤 연구진이 Study ID를 바꾼 기록이다. 수정은 첫 설문 창이 열리기 전에만 받는다. 모든 표와 시점 ID는 새 ID로 옮겨져 있고, 한 환자가 두 번 바뀌면 두 행 모두 `study_id`가 지금 ID다. 옛 ID는 새 환자에게 다시 쓰일 수 있으므로(2026-10-06) `previous_study_id`가 같은 파일의 다른 환자 `study_id`와 같을 수 있다.
 - provenance `room_schema_version` = 20, `configuration_version` = `eprom-room20-feasibility-v1.2`.

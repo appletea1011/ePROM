@@ -34,10 +34,10 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 열과 파일 구성은 16과 같다. 값을 읽을 때 달라지는 점만 있다.
 
 - **CSV 자유기술**: `staff_note`, `patient_experience_comment`, `activation_failure_other_text`가 `=`·`+`·`-`·`@`로 시작하면 CSV에서만 앞에 `'`가 붙는다(Excel 수식 실행 방지). R/Python에서 원문이 필요하면 맨 앞 `'` 하나를 지우거나 JSON 값을 쓴다.
-- **알람 예약 이벤트**: JSON 알람 배열의 `scheduled`·`intended`·`dnd_pre_shift`·`dnd_pre_drop`은 같은 목표 알람(`intended_at`)의 예약 결정이 바뀔 때만 한 번 기록된다. 16 이하 파일에는 화면 복귀·재부팅마다 같은 행이 반복될 수 있으므로, 어느 버전이든 이 행 수를 알람 수로 세지 않는다. 알람 표시·억제 수는 `alarm_shown_count`·`alarm_suppressed_dnd_count`를 쓴다.
+- **알람 예약 이벤트**: JSON 알람 배열의 `scheduled`·`intended`·`dnd_pre_shift`·`dnd_pre_drop`은 같은 목표 알람(`intended_at`)의 예약 결정이 바뀔 때만 한 번 기록된다. 16 이하 파일에는 화면 복귀·재부팅마다 같은 행이 반복될 수 있으므로, 어느 버전이든 이 행 수를 알람 수로 세지 않는다. 알람 표시·억제 수는 `alarm_shown_count`·`alarm_suppressed_dnd_count`를 쓴다. 이 두 칸은 지금 입력 창 기준이다. 활성화 후 30분 안에 T0를 고친 환자(`surgery_end_changes`)는 옛 창에서 울린 알람이 JSON 알람 기록에만 남고(`window_start_at`이 옛 창), 칸에는 세지 않으므로 칸 값과 JSON 행 수가 다를 수 있다.
 - **provenance**: `room_schema_version`이 실제 DB 버전(19)으로, `configuration_version`이 `eprom-room19-feasibility-v1.1`로 나온다. 16 이하 JSON의 `room_schema_version: 17`은 실제 DB 18에서 나온 파일일 수 있다.
 - **T0 변경 기록**: JSON 최상위 `surgery_end_changes`는 활성화 뒤 연구진이 수술 종료 시각을 바꾼 기록이다(`previous_surgery_end`, `new_surgery_end`, `changed_at`). `patients`의 수술 종료는 최종 값이고 모든 수술후 `planned_at`은 새 T0 기준이다. 수정은 원래 T0의 첫 설문 창이 열리기 전, 또는 활성화 후 30분 안이면서 환자 수술후 기록이 없을 때만 할 수 있어(2026-10-06), 변경 전 제출·거부·작성 중 답은 없다. 30분 유예로 고친 경우에는 옛 T0 기준 첫 창이 잠깐 열려 알람이 울렸을 수 있고, 그 알람 행의 `window_start_at`/`window_end_at`은 옛 T0 기준이다. 다만 T0를 앞당기면 새 창의 앞부분(또는 전체)이 `changed_at`보다 앞설 수 있다. 그 구간에는 알람이 없었으므로 민감도 분석에서 표시할 수 있다. 16 이하 파일에는 이 배열이 없고 변경 여부를 알 수 없다.
-- **Study ID 변경 기록**: JSON 최상위 `study_id_changes`는 활성화 뒤 연구진이 Study ID(연구 이름 포함)를 바꾼 기록이다(`previous_study_id`, `new_study_id`, `previous_group_name`, `new_group_name`, `changed_at`). 이 파일의 모든 칸은 지금 ID(`study_id`) 기준이다. 예전에 보낸 파일에 옛 ID가 있으면 이 표로 지금 ID에 붙인다. 연구 이름이 바뀌었으면 `group_name`도 바뀌었으니 배정 분석에서 확인한다. 17 이하 파일에는 이 배열이 없다.
+- **Study ID 변경 기록**: JSON 최상위 `study_id_changes`는 활성화 뒤 연구진이 Study ID(연구 이름 포함)를 바꾼 기록이다(`previous_study_id`, `new_study_id`, `previous_group_name`, `new_group_name`, `changed_at`). 이 파일의 모든 칸은 지금 ID(`study_id`) 기준이다. 예전에 보낸 파일에 옛 ID가 있으면 이 표로 지금 ID에 붙인다. 단 옛 ID는 새 환자에게 다시 쓰일 수 있으므로(2026-10-06), 그 파일의 `exported_at`이 `changed_at`보다 앞설 때만 바꾸고 이후 파일의 같은 ID는 새 환자로 본다. 연구 이름이 바뀌었으면 `group_name`도 바뀌었으니 배정 분석에서 확인한다. 17 이하 파일에는 이 배열이 없다.
 
 ## 한 행의 단위
 
@@ -73,6 +73,14 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 - 병동 태블릿이 둘이면 `study_id`가 기기 간에 겹치지 않게 운영하거나, 합칠 때 `device_label`/`export_id`를 붙인다
 - `docs/sample_clinical_export/`는 한 DB에 병동+외래를 같이 넣은 예시이지 3대 합본이 아니다
 
+한 환자를 두 태블릿에서 나눠 진행한 경우(2026-10-06, export_version 18):
+
+- 수술전 설명·설문을 한 태블릿(A)에서 하고 수술 후 전달을 다른 태블릿(B)에서 하면 같은 `study_id`가 두 파일에 모두 나온다.
+- A 파일: `t0_activation_status=other_device`, 수술전(`target_hour=0`) 답과 도움 수준이 있고 수술후 시점은 없다. 활성화 실패(`not_activated`)가 아니므로 screen failure로 세지 않는다.
+- B 파일: 수술전 시점은 `status=missed` + `missing_reason=other_device`(답 없음), 도움 수준은 빈 칸, 수술후 12시점과 활성화 정보가 있다.
+- 합칠 때: 수술전 답·도움 수준은 A에서, 활성화·수술후는 B에서 가져와 한 환자로 만든다. B의 `other_device` 수술전 행은 결측으로 세지 않는다. `device_label`로 어느 파일인지 구분한다.
+- 짝이 없는 경우(A에 `other_device`만 있고 B 파일에 그 `study_id`가 없음, 또는 반대)는 운영 로그로 확인한다.
+
 ## 준수율
 
 **Primary**는 alert-opportunity protocol-adherent completion이다.
@@ -103,7 +111,7 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 - `missed`: 어떤 이유로든 제출하지 않음. 창이 지남, 이번 설문만 거부, 연구 중단 후 남은 시점을 포함한다
 - `pending` / `active`: 아직 등록이 이어지고, 창이 열리기 전 / 지금 창 안. 등록이 끝나면 쓰지 않는다
 
-`missing_reason`: `refused` | `discharged` | `other`
+`missing_reason`: `refused` | `discharged` | `other` | `other_device`(수술전 시점만. 아래 「두 태블릿」 참고)
 
 - 창이 지났고 이유가 없으면 빈 칸 + `status=missed`
 - `quiet_hours` / `asleep`는 신규 부여 없고 내보내면 빈 칸

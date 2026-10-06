@@ -44,6 +44,8 @@ object ExportStatus {
         if (isWithdrawn) return MISSED
         val reason = MissingReason.canonicalCode(missingReason) ?: missingReason
         if (reason == MissingReason.REFUSED.code) return MISSED
+        // 수술전 설명·설문을 다른 태블릿에서 마친 환자. 답은 그 태블릿 파일에 있습니다(2026-10-06).
+        if (reason == MissingReason.OTHER_DEVICE.code) return MISSED
         if (targetHour == AppConstants.PREOP_BASELINE_TARGET_HOUR) return PENDING
         return when (
             evaluator.evaluate(
@@ -215,7 +217,7 @@ object ExportSchema {
         ExportColumnDoc("patients", "study_id", "병동", "문자열", "연구 ID. 예: Welpass-001."),
         ExportColumnDoc("patients", "group_name", "병동", "문자열", "연구명(Welpass, Maxigesic, ePROM 등)."),
         ExportColumnDoc("patients", "surgery_end_at", "병동", "시각", "수술 종료(T0). 수술전 대기 행은 빈 칸."),
-        ExportColumnDoc("patients", "t0_activation_status", "병동", "코드", "activated | not_activated. 기존 v16 행은 빈 칸."),
+        ExportColumnDoc("patients", "t0_activation_status", "병동", "코드", "activated | not_activated | other_device. other_device=수술전 설명·설문만 이 태블릿에서 하고 수술 후는 다른 태블릿에서 진행(활성화 실패 아님, 2026-10-06). 기존 v16 행은 빈 칸."),
         ExportColumnDoc("patients", "t0_activation_datetime", "병동", "시각", "활성화 결정 시각."),
         ExportColumnDoc(
             "patients",
@@ -298,7 +300,7 @@ object ExportSchema {
             "missing_reason",
             "병동",
             "코드",
-            "refused=이번 설문만 거부. discharged=연구진 사후 입력 또는 퇴원 중단의 잔여 시점. other=검사·상태 등 또는 퇴원 이외 연구 중단의 잔여 시점. 예전 quiet_hours는 비움."
+            "refused=이번 설문만 거부. discharged=연구진 사후 입력 또는 퇴원 중단의 잔여 시점. other=검사·상태 등 또는 퇴원 이외 연구 중단의 잔여 시점. other_device=수술전 시점만, 설명·설문을 다른 태블릿에서 마침(답은 그 태블릿 파일). 예전 quiet_hours는 비움."
         ),
         ExportColumnDoc("assessments", "planned_at", "병동", "시각", "수술후 목표 시각(입력 창의 중앙). 수술전은 빈 칸."),
         ExportColumnDoc(
@@ -325,13 +327,13 @@ object ExportSchema {
             "시각",
             "환자가 대기 화면에서 고른 첫 알림 시각. 고르지 않았고 알람도 안 울렸으면 빈 칸. 수술전은 빈 칸."
         ),
-        ExportColumnDoc("assessments", "alarm_shown_count", "병동", "정수", "해당 시점에 알람이 실제로 울린 횟수. 수술전은 빈 칸."),
+        ExportColumnDoc("assessments", "alarm_shown_count", "병동", "정수", "해당 시점의 지금 입력 창에서 알람이 실제로 울린 횟수. 수술 종료 시각을 고치기 전 옛 창의 알람은 세지 않음(JSON 알람 기록에는 남음). 수술전은 빈 칸."),
         ExportColumnDoc(
             "assessments",
             "alarm_suppressed_dnd_count",
             "병동",
             "정수",
-            "방해금지라서 알람을 억제한 횟수. 수술전은 빈 칸."
+            "지금 입력 창에서 방해금지라서 알람을 억제한 횟수. 옛 창 기록은 세지 않음. 수술전은 빈 칸."
         ),
         ExportColumnDoc(
             "assessments",
@@ -480,7 +482,7 @@ object ExportSchema {
         - 총점은 qor15_total. QoR 시점: preop, 24h, 48h, 72h.
 
         missing_reason
-        - refused | discharged | other
+        - refused | discharged | other | other_device(수술전만. 다른 태블릿에서 설명·설문을 마침)
         - 창이 지났는데 이유가 없으면 빈 칸 + status=missed
 
         export_version 17 변경
@@ -494,11 +496,16 @@ object ExportSchema {
         export_version 18 변경
         - JSON study_id_changes 는 활성화 뒤 연구진이 Study ID(연구 이름 포함)를 바꾼 기록입니다(이전·새 ID와 그룹, 바꾼 시각).
           모든 표와 시점 ID(<study_id>-<시점>)는 새 ID로 옮겨져 있고 study_id 칸은 지금 ID입니다.
-          예전에 보낸 파일의 previous_study_id 를 이 표로 지금 ID에 맞춰 붙이세요. 한 번 버린 ID는 다시 쓰지 않습니다.
+          예전에 보낸 파일의 previous_study_id 를 이 표로 지금 ID에 맞춰 붙이되, 옛 ID는 새 환자에게 다시 쓰일 수 있으니
+          그 파일의 exported_at 이 changed_at 보다 앞설 때만 바꾸세요(2026-10-06).
           수정은 첫 설문 창이 열리기 전에만 할 수 있습니다. 연구 이름을 바꾸면 group_name 도 바뀝니다.
         - surgery_end_changes 의 T0 수정은 첫 설문 창이 열린 뒤라도 활성화 후 30분 안이고 환자 수술후 기록(작성 중·제출·거부)이
           없으면 받습니다. 그래서 옛 T0 기준 창이 잠깐 열려 알람이 울렸을 수 있지만 응답은 없고, 모든 수술후 planned_at 은 새 T0 기준입니다.
-          그 알람 행의 window_start_at / window_end_at 은 옛 T0 기준 값 그대로입니다.
+          그 알람 행의 window_start_at / window_end_at 은 옛 T0 기준 값 그대로이고, assessments 의 alarm_shown_count /
+          alarm_suppressed_dnd_count 는 지금 창 기준이라 그 행을 세지 않습니다.
+        - 한 환자를 두 태블릿에서 나눠 진행할 수 있습니다. 수술전 설명·설문을 한 태블릿에서 하면 그 파일은
+          t0_activation_status=other_device(활성화 실패 아님)이고, 전달한 태블릿 파일은 수술전 행이 missing_reason=other_device 입니다.
+          같은 study_id 로 수술전 답·도움 수준은 앞 파일에서, 수술후는 뒤 파일에서 가져와 합치세요.
         - provenance 의 room_schema_version 은 20, configuration_version 은 eprom-room20-feasibility-v1.2 입니다.
     """.trimIndent()
 }

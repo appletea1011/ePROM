@@ -283,6 +283,18 @@ fun EnrollPreopFlowScreen(
                     },
                     modifier = Modifier.staffTourTarget(StaffTourTarget.EnrollTeachStart)
                 )
+                // 설명·수술전 설문을 외래 등 다른 태블릿에서 마친 환자를 이 태블릿에서 전달할 때(2026-10-06).
+                // 다른 태블릿의 Study ID는 여기서 확인할 수 없어 확인창 없이 바로 기록합니다.
+                SecondaryOutlineButton(
+                    text = "다른 태블릿에서 설명·설문 완료",
+                    enabled = tourPhase == null,
+                    onClick = {
+                        focusManager.clearFocus(force = true)
+                        vm.markPreopDoneOnOtherDevice(
+                            patientReg.ifBlank { preop.patientRegistrationNumber }
+                        ) { startAnotherPatient() }
+                    }
+                )
                 SecondaryOutlineButton(
                     text = "등록 정보 다시 보기",
                     enabled = tourPhase == null,
@@ -370,6 +382,7 @@ fun EnrollPreopFlowScreen(
             }
         )
     }
+
     if (showAbandonConfirm) {
         AlertDialog(
             onDismissRequest = { showAbandonConfirm = false },

@@ -252,7 +252,7 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                         )
                     }
                     Text(
-                        "이 환자의 모든 기록이 새 ID로 옮겨지고 변경 기록이 남습니다. 옛 ID는 다른 환자에게 다시 쓸 수 없습니다.",
+                        "이 환자의 모든 기록이 새 ID로 옮겨지고 변경 기록이 남습니다. 옛 ID는 새 환자 등록에 다시 쓸 수 있습니다.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

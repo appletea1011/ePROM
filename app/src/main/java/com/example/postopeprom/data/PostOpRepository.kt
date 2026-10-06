@@ -84,7 +84,9 @@ data class HandoffCandidate(
     val studyId: String,
     val patientRegistrationNumber: String,
     val preopSubmittedAtEpochMs: Long,
-    val onboardingAssistanceLevel: Int? = null
+    val onboardingAssistanceLevel: Int? = null,
+    /** 수술전 설명·설문을 다른 태블릿에서 마침. 도움 수준도 그 태블릿에 있습니다(2026-10-06). */
+    val preopOnOtherDevice: Boolean = false
 )
 
 sealed class EnsurePreopResult {
@@ -214,8 +216,8 @@ class PostOpRepository(private val db: AppDatabase) {
     }
 
     suspend fun nextSerialForStudy(studyName: String): Int {
-        // 다른 ID로 바꿔 버린 옛 ID도 쓴 것으로 봅니다(2026-10-01).
-        val used = (db.patientDao().listAll().map { it.studyId } + db.patientDao().listRetiredStudyIds())
+        // 다른 ID로 바꾼 옛 ID는 다시 쓸 수 있습니다(2026-10-06).
+        val used = db.patientDao().listAll().map { it.studyId }
             .mapNotNull { StudyIds.parse(it) }
             .filter { it.study.equals(studyName.trim(), ignoreCase = true) }
             .map { it.serial }
@@ -438,10 +440,6 @@ class PostOpRepository(private val db: AppDatabase) {
                 qor15ModeratePain, qor15SeverePain, qor15NauseaVomiting, qor15Anxiety, qor15Sadness
             ).any { it != null }
 
-    /** 한 번 다른 ID로 바꾼 옛 Study ID. 예전 보내기 파일과 섞이지 않게 다시 쓰지 않습니다. */
-    suspend fun isRetiredStudyId(studyId: String): Boolean =
-        db.patientDao().countRetiredStudyId(studyId.trim()) > 0
-
     /**
      * 활성화된 환자의 Study ID(연구 이름 포함)를 바꿉니다(2026-10-01 연구자 결정).
      * T0 수정과 같이 첫 설문 창이 열리기 전까지만 받고, 중단 환자는 받지 않습니다.
@@ -471,11 +469,6 @@ class PostOpRepository(private val db: AppDatabase) {
             }
             if (db.patientDao().getByStudyId(newId) != null) {
                 return@withTransaction ActivationResult.Failed("$newId 는 이미 다른 환자가 쓰고 있습니다.")
-            }
-            if (db.patientDao().countRetiredStudyId(newId) > 0) {
-                return@withTransaction ActivationResult.Failed(
-                    "$newId 는 예전에 다른 환자에게 쓰였던 ID라 다시 쓸 수 없습니다."
-                )
             }
             val newGroup = parts.study
             val sql = db.openHelper.writableDatabase
@@ -638,6 +631,9 @@ class PostOpRepository(private val db: AppDatabase) {
         if (patient.t0ActivationStatus == T0ActivationStatus.NotActivated.code) {
             return ActivationResult.Failed("활성화하지 않기로 확정된 대상입니다.")
         }
+        if (patient.t0ActivationStatus == T0ActivationStatus.OtherDevice.code) {
+            return ActivationResult.Failed("다른 태블릿에서 진행하기로 기록한 환자입니다.")
+        }
         T0ActivationRules.validateActivate(
             surgeryEndEpochMs,
             patient.onboardingAssistanceLevel,
@@ -645,7 +641,8 @@ class PostOpRepository(private val db: AppDatabase) {
         )?.let {
             return ActivationResult.Failed(it)
         }
-        if (patient.onboardingAssistanceLevel == null) {
+        // 다른 태블릿에서 설명한 환자는 도움 수준도 그 태블릿에 있어 여기서는 받지 않습니다(2026-10-06).
+        if (patient.onboardingAssistanceLevel == null && !isPreopOnOtherDevice(studyId)) {
             return ActivationResult.Failed("활성화 전에 온보딩을 입력해 주세요.")
         }
         // 일정 생성이 실패하면 활성화도 남기지 않아야 대기 목록에서 사라지지 않습니다.
@@ -694,6 +691,63 @@ class PostOpRepository(private val db: AppDatabase) {
         )
         return ActivationResult.Ok
     }
+
+    private suspend fun isPreopOnOtherDevice(studyId: String): Boolean =
+        db.assessmentDao().getByStudyAndHour(studyId, AppConstants.PREOP_BASELINE_TARGET_HOUR)
+            ?.missingReason == MissingReason.OTHER_DEVICE.code
+
+    /**
+     * 병동 태블릿(B): 수술전 설명·설문을 다른 태블릿에서 마친 환자를 이 태블릿에 등록한 뒤 부릅니다(2026-10-06).
+     * 수술전 시점은 제출로 꾸미지 않고 결측 사유 `other_device`로 남기며, 도움 수준 없이 전달 목록에 올립니다.
+     */
+    suspend fun markPreopDoneOnOtherDevice(
+        patientRegistrationNumber: String,
+        nowMs: Long
+    ): ActivationResult = db.withTransaction {
+        val reg = patientRegistrationNumber.trim()
+        val patient = db.patientDao().findPostopByRegistrationNumber(reg)
+            ?: return@withTransaction ActivationResult.Failed("먼저 이 태블릿에 환자를 등록해 주세요.")
+        if (patient.isWithdrawn) {
+            return@withTransaction ActivationResult.Failed("연구 중단된 환자입니다.")
+        }
+        if (patient.t0ActivationStatus != null || patient.surgeryEndTimeEpochMs > 0L) {
+            return@withTransaction ActivationResult.Failed("이미 전달 단계를 지난 환자입니다.")
+        }
+        ensurePreopBaselineAssessment(patient.studyId, nowMs)
+        val preop = db.assessmentDao().getByStudyAndHour(patient.studyId, AppConstants.PREOP_BASELINE_TARGET_HOUR)
+            ?: return@withTransaction ActivationResult.Failed("수술전 시점을 준비하지 못했습니다.")
+        if (preop.patientFinalized || db.promResponseDao().getByAssessmentId(preop.assessmentId)?.hasAnyAnswer() == true) {
+            return@withTransaction ActivationResult.Failed(
+                "이 태블릿에서 수술전 설문을 이미 시작했거나 제출했습니다. 그대로 이어서 진행하세요."
+            )
+        }
+        db.promResponseDao().deleteByAssessmentId(preop.assessmentId)
+        db.assessmentDao().update(preop.copy(missingReason = MissingReason.OTHER_DEVICE.code))
+        ActivationResult.Ok
+    }
+
+    /**
+     * 외래 태블릿(A): 전달 목록의 「드랍 · 다른 태블릿에서 진행」(2026-10-06).
+     * 등록·설명·수술전 설문 자료는 그대로 두고 목록에서만 뺍니다. 활성화 실패(`not_activated`)로 세지 않습니다.
+     */
+    suspend fun markContinuedOnOtherDevice(studyId: String, decisionEpochMs: Long): ActivationResult =
+        db.withTransaction {
+            val patient = db.patientDao().getByStudyId(studyId)
+                ?: return@withTransaction ActivationResult.Failed("환자를 찾을 수 없습니다.")
+            if (patient.t0ActivationStatus != null || patient.surgeryEndTimeEpochMs > 0L) {
+                return@withTransaction ActivationResult.Failed("이미 활성화 여부가 정해진 환자입니다.")
+            }
+            db.patientDao().upsert(
+                patient.copy(
+                    t0ActivationStatus = T0ActivationStatus.OtherDevice.code,
+                    t0ActivationDatetimeEpochMs = decisionEpochMs,
+                    activationScreenFailure = false,
+                    activationFailureReason = null,
+                    activationFailureOtherText = null
+                )
+            )
+            ActivationResult.Ok
+        }
 
     /** 행 전체를 다시 쓰므로 읽기와 쓰기를 묶어 최종 제출 표시를 덮지 않습니다. */
     suspend fun saveQuestionnaireTelemetry(
@@ -1238,14 +1292,21 @@ class PostOpRepository(private val db: AppDatabase) {
                 } else {
                     null
                 }
-                val events = db.notificationJobDao().getByAssessmentId(a.assessmentId)
+                val allEvents = db.notificationJobDao().getByAssessmentId(a.assessmentId)
+                // 활성화 후 30분 안에 T0를 고치면 옛 창에서 울린 알람 행이 남습니다(2026-10-06).
+                // 표의 알람 횟수는 지금 창 기준으로만 셉니다. 창 기록이 없는 옛 행은 그대로 셉니다.
+                val currentWindowStart = AppConstants.windowStartEpochMs(a.plannedTimeEpochMs, a.targetHour)
+                val events = allEvents.filter {
+                    it.windowStartEpochMs == null || it.windowStartEpochMs == currentWindowStart
+                }
                 val shownTimes = events
                     .filter {
                         it.status == NotificationJobEntity.STATUS_SHOWN ||
                             NotificationLifecycleType.isPostedOrShown(it.eventType)
                     }
                     .mapNotNull { it.actualPostedTimestampEpochMs ?: it.firedAtEpochMs }
-                val patientChoseOrLockedSlot = events.any {
+                // 환자가 고른 알람 순서는 T0를 고쳐도 이어지므로 선택 기록은 창과 상관없이 봅니다.
+                val patientChoseOrLockedSlot = allEvents.any {
                     it.status == NotificationJobEntity.STATUS_SLOT_SELECTED
                 } || slot?.selectionLocked == true
                 val selectedAlarm = when {
@@ -1655,8 +1716,11 @@ class PostOpRepository(private val db: AppDatabase) {
         val patient = db.patientDao().getByStudyId(sid) ?: return false
         if (patient.surgeryEndTimeEpochMs > 0L) return false
         if (patient.t0ActivationStatus == T0ActivationStatus.Activated.code) return false
+        if (patient.t0ActivationStatus == T0ActivationStatus.OtherDevice.code) return false
         val assessments = db.assessmentDao().listAssessmentsForStudy(sid)
         if (assessments.any { it.patientFinalized }) return false
+        // 다른 태블릿에서 설명·설문을 마쳤다고 기록한 등록은 전달 대상이라 지우지 않습니다.
+        if (assessments.any { it.missingReason == MissingReason.OTHER_DEVICE.code }) return false
         db.sessionDao().deletePolicyHistoryForStudy(sid)
         return deleteStudyPayloadAndClearSessionLockIfNeeded(sid)
     }
@@ -1758,23 +1822,30 @@ class PostOpRepository(private val db: AppDatabase) {
                 !patient.isPreopOnly &&
                     !patient.isWithdrawn &&
                     patient.surgeryEndTimeEpochMs <= 0L &&
-                    patient.t0ActivationStatus != T0ActivationStatus.NotActivated.code
+                    patient.t0ActivationStatus != T0ActivationStatus.NotActivated.code &&
+                    patient.t0ActivationStatus != T0ActivationStatus.OtherDevice.code
             }
             .mapNotNull { patient ->
                 val preop = db.assessmentDao().getByStudyAndHour(
                     patient.studyId,
                     AppConstants.PREOP_BASELINE_TARGET_HOUR
                 ) ?: return@mapNotNull null
-                if (!preop.patientFinalized) return@mapNotNull null
+                val onOtherDevice = preop.missingReason == MissingReason.OTHER_DEVICE.code
+                if (!preop.patientFinalized && !onOtherDevice) return@mapNotNull null
                 if (preop.missingReason == refused) return@mapNotNull null
                 HandoffCandidate(
                     studyId = patient.studyId,
                     patientRegistrationNumber = patient.patientRegistrationNumber,
                     preopSubmittedAtEpochMs = preop.firstSubmittedAtEpochMs ?: 0L,
-                    onboardingAssistanceLevel = patient.onboardingAssistanceLevel
+                    onboardingAssistanceLevel = patient.onboardingAssistanceLevel,
+                    preopOnOtherDevice = onOtherDevice
                 )
             }
-            .sortedByDescending { it.preopSubmittedAtEpochMs }
+            // 다른 태블릿에서 설명한 환자는 제출 시각이 없고, 전달하려고 막 등록한 경우라 맨 위에 둡니다.
+            .sortedWith(
+                compareByDescending<HandoffCandidate> { it.preopOnOtherDevice }
+                    .thenByDescending { it.preopSubmittedAtEpochMs }
+            )
     }
 
     private suspend fun ensurePreopBaselineAssessment(studyId: String, nowMs: Long) {
@@ -1819,6 +1890,11 @@ class PostOpRepository(private val db: AppDatabase) {
             patient.studyId,
             AppConstants.PREOP_BASELINE_TARGET_HOUR
         ) ?: return EnsurePreopResult.Failed("수술전 설문을 준비하지 못했습니다.")
+        if (assessment.missingReason == MissingReason.OTHER_DEVICE.code) {
+            return EnsurePreopResult.Failed(
+                "${patient.studyId}는 다른 태블릿에서 설명·설문을 마친 환자입니다. 「수술 종료 · 전달」에서 전달하세요."
+            )
+        }
         return EnsurePreopResult.Ok(
             PreopSurveySession(
                 studyId = patient.studyId,

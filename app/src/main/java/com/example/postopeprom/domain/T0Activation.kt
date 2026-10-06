@@ -4,7 +4,10 @@ import com.example.postopeprom.data.model.AppConstants
 
 enum class T0ActivationStatus(val code: String) {
     Activated("activated"),
-    NotActivated("not_activated");
+    NotActivated("not_activated"),
+
+    /** 수술전 설명·설문은 이 태블릿, 수술 후는 다른 태블릿에서 진행(2026-10-06). 활성화 실패가 아닙니다. */
+    OtherDevice("other_device");
 
     companion object {
         fun fromCode(code: String?): T0ActivationStatus? =
@@ -181,6 +184,7 @@ object T0ActivationRules {
         if (surgeryEndEpochMs <= 0L) return false
         return when (T0ActivationStatus.fromCode(activationStatus)) {
             T0ActivationStatus.NotActivated -> false
+            T0ActivationStatus.OtherDevice -> false
             T0ActivationStatus.Activated -> true
             null -> true
         }

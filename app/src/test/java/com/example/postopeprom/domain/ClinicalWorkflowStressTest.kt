@@ -160,7 +160,8 @@ class ClinicalWorkflowStressTest {
     @Test
     fun missing_reason_codes_are_stable_for_paper_arm_join() {
         val codes = MissingReason.entries.map { it.code }
-        assertEquals(listOf("refused", "quiet_hours", "discharged", "other"), codes)
+        // other_device는 2026-10-06 두 태블릿 진행으로 끝에 덧붙였습니다. 기존 코드는 그대로입니다.
+        assertEquals(listOf("refused", "quiet_hours", "discharged", "other", "other_device"), codes)
         assertEquals(MissingReason.QUIET_HOURS, MissingReason.fromCode("asleep"))
         assertEquals(MissingReason.OTHER, MissingReason.fromCode("procedure"))
         assertEquals(MissingReason.OTHER, MissingReason.fromCode("too_unwell"))
