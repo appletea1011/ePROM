@@ -1238,14 +1238,21 @@ class PostOpRepository(private val db: AppDatabase) {
                 } else {
                     null
                 }
-                val events = db.notificationJobDao().getByAssessmentId(a.assessmentId)
+                val allEvents = db.notificationJobDao().getByAssessmentId(a.assessmentId)
+                // 활성화 후 30분 안에 T0를 고치면 옛 창에서 울린 알람 행이 남습니다(2026-10-06).
+                // 표의 알람 횟수는 지금 창 기준으로만 셉니다. 창 기록이 없는 옛 행은 그대로 셉니다.
+                val currentWindowStart = AppConstants.windowStartEpochMs(a.plannedTimeEpochMs, a.targetHour)
+                val events = allEvents.filter {
+                    it.windowStartEpochMs == null || it.windowStartEpochMs == currentWindowStart
+                }
                 val shownTimes = events
                     .filter {
                         it.status == NotificationJobEntity.STATUS_SHOWN ||
                             NotificationLifecycleType.isPostedOrShown(it.eventType)
                     }
                     .mapNotNull { it.actualPostedTimestampEpochMs ?: it.firedAtEpochMs }
-                val patientChoseOrLockedSlot = events.any {
+                // 환자가 고른 알람 순서는 T0를 고쳐도 이어지므로 선택 기록은 창과 상관없이 봅니다.
+                val patientChoseOrLockedSlot = allEvents.any {
                     it.status == NotificationJobEntity.STATUS_SLOT_SELECTED
                 } || slot?.selectionLocked == true
                 val selectedAlarm = when {

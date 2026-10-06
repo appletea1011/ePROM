@@ -325,13 +325,13 @@ object ExportSchema {
             "시각",
             "환자가 대기 화면에서 고른 첫 알림 시각. 고르지 않았고 알람도 안 울렸으면 빈 칸. 수술전은 빈 칸."
         ),
-        ExportColumnDoc("assessments", "alarm_shown_count", "병동", "정수", "해당 시점에 알람이 실제로 울린 횟수. 수술전은 빈 칸."),
+        ExportColumnDoc("assessments", "alarm_shown_count", "병동", "정수", "해당 시점의 지금 입력 창에서 알람이 실제로 울린 횟수. 수술 종료 시각을 고치기 전 옛 창의 알람은 세지 않음(JSON 알람 기록에는 남음). 수술전은 빈 칸."),
         ExportColumnDoc(
             "assessments",
             "alarm_suppressed_dnd_count",
             "병동",
             "정수",
-            "방해금지라서 알람을 억제한 횟수. 수술전은 빈 칸."
+            "지금 입력 창에서 방해금지라서 알람을 억제한 횟수. 옛 창 기록은 세지 않음. 수술전은 빈 칸."
         ),
         ExportColumnDoc(
             "assessments",
@@ -498,7 +498,8 @@ object ExportSchema {
           수정은 첫 설문 창이 열리기 전에만 할 수 있습니다. 연구 이름을 바꾸면 group_name 도 바뀝니다.
         - surgery_end_changes 의 T0 수정은 첫 설문 창이 열린 뒤라도 활성화 후 30분 안이고 환자 수술후 기록(작성 중·제출·거부)이
           없으면 받습니다. 그래서 옛 T0 기준 창이 잠깐 열려 알람이 울렸을 수 있지만 응답은 없고, 모든 수술후 planned_at 은 새 T0 기준입니다.
-          그 알람 행의 window_start_at / window_end_at 은 옛 T0 기준 값 그대로입니다.
+          그 알람 행의 window_start_at / window_end_at 은 옛 T0 기준 값 그대로이고, assessments 의 alarm_shown_count /
+          alarm_suppressed_dnd_count 는 지금 창 기준이라 그 행을 세지 않습니다.
         - provenance 의 room_schema_version 은 20, configuration_version 은 eprom-room20-feasibility-v1.2 입니다.
     """.trimIndent()
 }

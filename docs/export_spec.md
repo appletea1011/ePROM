@@ -62,8 +62,8 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 수술후 시점에만 채웁니다. 수술전·외래는 빈 칸입니다.
 
 - `selected_alarm_at` — 환자가 고른 첫 알림 시각
-- `alarm_shown_count` — 실제로 울린 횟수
-- `alarm_suppressed_dnd_count` — 방해금지로 억제한 횟수
+- `alarm_shown_count` — 지금 입력 창에서 실제로 울린 횟수(수술 종료 시각을 고치기 전 옛 창 알람은 JSON에만 남고 세지 않음)
+- `alarm_suppressed_dnd_count` — 지금 입력 창에서 방해금지로 억제한 횟수(옛 창은 세지 않음)
 
 `planned_at`은 수술후 목표 시각(창의 중앙)입니다. 수술전은 빈 칸입니다.
 
