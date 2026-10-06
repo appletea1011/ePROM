@@ -2,6 +2,7 @@ package com.example.postopeprom.data
 
 import androidx.room.Room
 import com.example.postopeprom.data.local.AppDatabase
+import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.PromResponseEntity
 import com.example.postopeprom.data.model.AppConstants
 import kotlinx.coroutines.runBlocking
@@ -85,6 +86,23 @@ class SurgeryEndCorrectionGraceTest {
         assertEquals(ActivationResult.Ok, repo.updateSurgeryEndForStudy(sid, activatedAt - 2 * hour, activatedAt + 5 * minute))
         // 새 창에서 다시 열 때 옛 창의 열린 시각이 작성 시간에 섞이지 않게 빈 초안은 지웁니다.
         assertNull(db.promResponseDao().getByAssessmentId(first.assessmentId))
+    }
+
+    /** 옛 창에서 울린 알람은 기록에 남지만, 표의 알람 횟수는 지금 창 기준으로만 셉니다. */
+    @Test fun alarm_counts_follow_the_current_window_while_old_alarm_rows_stay() = runBlocking {
+        val first = firstPostop()
+        repo.logNotificationEvent(first.assessmentId, activatedAt, activatedAt + minute, NotificationJobEntity.STATUS_SHOWN)
+
+        assertEquals(ActivationResult.Ok, repo.updateSurgeryEndForStudy(sid, activatedAt - 2 * hour, activatedAt + 5 * minute))
+        val moved = firstPostop()
+        val newWindowStart = AppConstants.windowStartEpochMs(moved.plannedTimeEpochMs, moved.targetHour)
+        repo.logNotificationEvent(first.assessmentId, newWindowStart, newWindowStart, NotificationJobEntity.STATUS_SHOWN)
+
+        val shownRows = db.notificationJobDao().getByAssessmentId(first.assessmentId)
+            .filter { it.status == NotificationJobEntity.STATUS_SHOWN }
+        assertEquals(2, shownRows.size)
+        val row = repo.buildExportRows("test").single { it.assessment.assessmentId == first.assessmentId }
+        assertEquals(1, row.alarmShownCount)
     }
 
     @Test fun locked_after_thirty_minutes() = runBlocking {
