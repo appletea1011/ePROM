@@ -25,6 +25,11 @@ class OnboardingAssistanceTest {
             OnboardingAssistance.handoffCaption("9/29 10:00", null)
         )
         assertEquals("수술전 설문 제출 9/29 10:00", OnboardingAssistance.handoffCaption("9/29 10:00", 2))
+        // 다른 태블릿에서 설명한 환자는 도움 수준도 그 태블릿에 있어 미기록으로 표시하지 않습니다(2026-10-06).
+        assertEquals(
+            "수술전 설명·설문: 다른 태블릿",
+            OnboardingAssistance.handoffCaption("제출됨", null, preopOnOtherDevice = true)
+        )
     }
 
     /** 수술전 설문을 제출하고 도움 수준을 저장하기 전에는 등록 화면을 떠날 수 없습니다(2026-09-29). */

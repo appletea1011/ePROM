@@ -60,12 +60,6 @@ interface PatientDao {
     @Query("SELECT * FROM study_id_history ORDER BY changed_at_epoch_ms")
     suspend fun listAllStudyIdChanges(): List<StudyIdHistoryEntity>
 
-    @Query("SELECT COUNT(*) FROM study_id_history WHERE previous_study_id = :studyId")
-    suspend fun countRetiredStudyId(studyId: String): Int
-
-    @Query("SELECT previous_study_id FROM study_id_history")
-    suspend fun listRetiredStudyIds(): List<String>
-
     @Query("DELETE FROM study_id_history WHERE study_id = :studyId")
     suspend fun deleteStudyIdChanges(studyId: String)
 

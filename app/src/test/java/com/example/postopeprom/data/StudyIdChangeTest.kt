@@ -100,7 +100,7 @@ class StudyIdChangeTest {
         assertEquals(listOf(old, new), chain.map { it.previousStudyId })
     }
 
-    @Test fun refused_after_first_window_opens_for_taken_or_retired_ids_and_bad_format() = runBlocking {
+    @Test fun refused_after_first_window_opens_for_taken_ids_and_bad_format() = runBlocking {
         seedActivated()
         seedActivated(sid = "Welpass-013", reg = "99999998")
 
@@ -111,10 +111,23 @@ class StudyIdChangeTest {
         assertNotNull(repo.getPatient(old))
         assertTrue(db.patientDao().listAllStudyIdChanges().isEmpty())
 
-        // 한 번 버린 ID는 다른 환자에게 다시 쓰지 않습니다(예전 보내기 파일과 섞이지 않게).
-        assertEquals(ActivationResult.Ok, repo.changeStudyId(old, new, now))
-        assertTrue(repo.isRetiredStudyId(old))
-        assertTrue(repo.changeStudyId("Welpass-013", old, now) is ActivationResult.Failed)
-        assertFalse(repo.nextSerialForStudy("Welpass") == 12)
+    }
+
+    /** 2026-10-06 연구자 결정: 다른 ID로 바꾼 옛 ID는 새 환자 등록이나 다른 환자의 ID 수정에 다시 쓸 수 있습니다. */
+    @Test fun the_old_id_is_free_again_after_a_rename() = runBlocking {
+        seedActivated(sid = "Welpass-001")
+        assertEquals(ActivationResult.Ok, repo.changeStudyId("Welpass-001", "Welpass-005", now))
+        assertEquals(1, repo.nextSerialForStudy("Welpass"))
+
+        seedActivated(sid = "Welpass-001", reg = "99999998")
+        assertEquals("99999998", repo.getPatient("Welpass-001")!!.patientRegistrationNumber)
+        // 새 환자는 바뀐 환자의 변경 기록을 물려받지 않고, 바뀐 환자의 기록도 그대로입니다.
+        assertTrue(db.patientDao().listStudyIdChanges("Welpass-001").isEmpty())
+        assertEquals("Welpass-001", db.patientDao().listStudyIdChanges("Welpass-005").single().previousStudyId)
+
+        assertEquals(ActivationResult.Ok, repo.changeStudyId("Welpass-005", "Welpass-007", now + 1))
+        assertEquals(ActivationResult.Ok, repo.changeStudyId("Welpass-001", "Welpass-005", now + 2))
+        assertEquals(listOf("Welpass-001", "Welpass-005"), db.patientDao().listStudyIdChanges("Welpass-007").map { it.previousStudyId })
+        assertEquals(listOf("Welpass-001"), db.patientDao().listStudyIdChanges("Welpass-005").map { it.previousStudyId })
     }
 }

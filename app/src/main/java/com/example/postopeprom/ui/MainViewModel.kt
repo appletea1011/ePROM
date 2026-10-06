@@ -141,7 +141,8 @@ data class HandoffCandidateUi(
     val patientRegistrationNumber: String,
     val preopSubmittedAtEpochMs: Long,
     val preopSubmittedLabel: String,
-    val onboardingAssistanceLevel: Int? = null
+    val onboardingAssistanceLevel: Int? = null,
+    val preopOnOtherDevice: Boolean = false
 )
 
 data class RelinkCandidateUi(
@@ -2256,6 +2257,46 @@ class MainViewModel(
         confirmPreopRegistrationNumber()
     }
 
+    /** 병동 태블릿: 다른 태블릿에서 설명·수술전 설문을 마친 환자를 전달 목록에 올립니다(2026-10-06). */
+    fun markPreopDoneOnOtherDevice(registrationNumber: String, onOk: () -> Unit) {
+        val reg = registrationNumber.trim()
+        if (reg.isBlank()) {
+            _uiState.value = _uiState.value.copy(message = "환자등록번호를 입력해 주세요.")
+            return
+        }
+        if (inspectSessionActive()) return
+        viewModelScope.launch {
+            when (val result = repository.markPreopDoneOnOtherDevice(reg, System.currentTimeMillis())) {
+                is ActivationResult.Failed ->
+                    _uiState.value = _uiState.value.copy(message = result.message)
+                ActivationResult.Ok -> {
+                    refreshHandoffCandidatesInternal()
+                    showTransientToast("다른 태블릿 완료로 기록했습니다. 「수술 종료 · 전달」 목록에서 전달하세요.")
+                    _uiState.value = _uiState.value.copy(message = "")
+                    onOk()
+                }
+            }
+        }
+    }
+
+    /** 외래 태블릿: 전달 목록의 「드랍 · 다른 태블릿에서 진행」. 자료는 남기고 목록에서만 뺍니다(2026-10-06). */
+    fun markContinuedOnOtherDevice(studyId: String) {
+        viewModelScope.launch {
+            if (!_uiState.value.adminPinValid) {
+                _uiState.value = _uiState.value.copy(message = "관리자 PIN 인증이 필요합니다.")
+                return@launch
+            }
+            when (val result = repository.markContinuedOnOtherDevice(studyId, System.currentTimeMillis())) {
+                is ActivationResult.Failed ->
+                    _uiState.value = _uiState.value.copy(message = result.message)
+                ActivationResult.Ok -> {
+                    refreshHandoffCandidatesInternal()
+                    showTransientToast("다른 태블릿에서 진행으로 기록했습니다. 이 태블릿의 자료는 유지됩니다.")
+                }
+            }
+        }
+    }
+
     fun verifyEnrolledForTeach(registrationNumber: String, onOk: (studyId: String) -> Unit) {
         val reg = registrationNumber.trim()
         if (reg.isBlank()) {
@@ -2675,12 +2716,6 @@ class MainViewModel(
                     )
                     return@launch
                 }
-                if (repository.isRetiredStudyId(sid)) {
-                    _uiState.value = _uiState.value.copy(
-                        message = "예전에 다른 환자에게 쓰였다가 바뀐 Study ID라 다시 쓸 수 없습니다. 다른 번호를 고르세요."
-                    )
-                    return@launch
-                }
                 val dndS = DndTimeFormat.parseCompactToMinuteOfDay(dndStartHhMm.trim())
                 val dndE = DndTimeFormat.parseCompactToMinuteOfDay(dndEndHhMm.trim())
                 if (dndS == null || dndE == null) {
@@ -2728,7 +2763,8 @@ class MainViewModel(
                 } else {
                     "제출됨"
                 },
-                onboardingAssistanceLevel = c.onboardingAssistanceLevel
+                onboardingAssistanceLevel = c.onboardingAssistanceLevel,
+                preopOnOtherDevice = c.preopOnOtherDevice
             )
         }
         _uiState.value = _uiState.value.copy(handoffCandidates = items)

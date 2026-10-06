@@ -4,7 +4,7 @@ Room **20**. v16에서 올라온 기존 행의 활성화·온보딩·DND 최초�
 
 - 18: `assessments.pre_discharge_qor_rescue` INTEGER(기본 0), `assessments.qor_rescue_submitted_at_epoch_ms` INTEGER nullable
 - 19: `surgery_end_history` — `history_id` TEXT PK, `study_id` TEXT, `changed_at_epoch_ms`, `previous_surgery_end_epoch_ms`, `new_surgery_end_epoch_ms` INTEGER. 활성화 뒤 T0 수정 기록(append-only). 수정자는 남기지 않음(늘 연구진). 환자 삭제 때 함께 삭제
-- 20: `study_id_history` — `history_id` TEXT PK, `study_id`(지금 ID), `changed_at_epoch_ms`, `previous_study_id`, `new_study_id`, `previous_group_name`, `new_group_name`. 활성화 뒤 Study ID 수정 기록(append-only). 다시 바꾸면 앞선 행의 `study_id`도 새 ID로 옮김. 수정자는 남기지 않음. 환자 삭제 때 함께 삭제. `previous_study_id`는 새 등록·수정에 다시 쓰지 않음
+- 20: `study_id_history` — `history_id` TEXT PK, `study_id`(지금 ID), `changed_at_epoch_ms`, `previous_study_id`, `new_study_id`, `previous_group_name`, `new_group_name`. 활성화 뒤 Study ID 수정 기록(append-only). 다시 바꾸면 앞선 행의 `study_id`도 새 ID로 옮김. 수정자는 남기지 않음. 환자 삭제 때 함께 삭제. `previous_study_id`는 새 등록·수정에 다시 쓸 수 있음(2026-10-06). 그래서 `previous_study_id`가 지금 다른 환자의 ID와 같을 수 있음
 
 ## Tables
 - `patients`
