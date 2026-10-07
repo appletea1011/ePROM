@@ -1,5 +1,9 @@
 package com.example.postopeprom.ui.patient
 
+import com.example.postopeprom.ui.components.StaffHomeTextButton
+import com.example.postopeprom.ui.theme.HospitalBrand
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -93,12 +97,16 @@ fun PatientKioskScreen(
                                 )
                                 Text(
                                     text = copy.title,
-                                    style = MaterialTheme.typography.titleMedium
+                                    fontSize = 30.sp,
+                                    lineHeight = 38.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = HospitalBrand.TextStrong
                                 )
                                 Text(
                                     text = copy.body,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = 20.sp,
+                                    lineHeight = 30.sp,
+                                    color = HospitalBrand.TextBody
                                 )
                             }
                         }
@@ -118,11 +126,7 @@ fun PatientKioskScreen(
                         )
                     }
                     if (!locked) {
-                        SecondaryOutlineButton(
-                            text = "직원 홈",
-                            onClick = onBackToHub,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        StaffHomeTextButton(onClick = onBackToHub)
                     }
                 }
             }

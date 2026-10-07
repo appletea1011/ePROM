@@ -1,20 +1,20 @@
 package com.example.postopeprom.ui.patient
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -32,12 +33,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.TimepointLane
 import com.example.postopeprom.ui.TimepointProgressUi
 import com.example.postopeprom.ui.theme.HospitalBrand
 import kotlinx.coroutines.delay
 
+private val SegmentShape = RoundedCornerShape(100.dp)
+private val ChipShape = RoundedCornerShape(8.dp)
+
+/** 미제출 칸의 빗금 색. */
+private val HatchLine = Color(0xFFB9C0CF)
+
+/**
+ * 12시점 진행 막대(2026-10-06 디자인). 제출됨 남색, 지금 파랑, 대기 회색, 미제출 빗금.
+ * 지금 시점 아래에는 「지금」, 누를 수 있는 제출 시점 아래에는 「보기」 알약을 둡니다.
+ */
 @Composable
 fun TimepointProgressStrip(
     items: List<TimepointProgressUi>,
@@ -45,16 +57,16 @@ fun TimepointProgressStrip(
     onCompletedClick: ((TimepointProgressUi) -> Unit)? = null
 ) {
     if (items.isEmpty()) return
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Top
         ) {
             items.forEach { item ->
                 val current = item.lane == TimepointLane.Current
-                val completedClickable =
-                    onCompletedClick != null && item.lane == TimepointLane.Completed
+                val completed = item.lane == TimepointLane.Completed
+                val completedClickable = onCompletedClick != null && completed
                 val statusWord = when (item.lane) {
                     TimepointLane.Completed -> "제출됨"
                     TimepointLane.Current -> "지금"
@@ -66,10 +78,7 @@ fun TimepointProgressStrip(
                         .weight(1f)
                         .then(
                             if (completedClickable) {
-                                Modifier.clickable(
-                                    role = Role.Button,
-                                    onClick = { onCompletedClick?.invoke(item) }
-                                )
+                                Modifier.clickable(role = Role.Button, onClick = { onCompletedClick?.invoke(item) })
                             } else {
                                 Modifier
                             }
@@ -81,103 +90,93 @@ fun TimepointProgressStrip(
                         },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 1.dp)
-                            .height(if (current) 12.dp else 8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .then(
-                                if (current) {
-                                    Modifier.border(
-                                        width = 2.dp,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        shape = RoundedCornerShape(4.dp)
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .background(laneColor(item.lane))
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    LaneSegment(item.lane, Modifier.fillMaxWidth().height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = AppConstants.timepointShortLabel(item.targetHour).removeSuffix("h"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium,
+                        fontSize = 20.sp,
+                        fontWeight = if (current || completed) FontWeight.Bold else FontWeight.Medium,
+                        color = when {
+                            current -> HospitalBrand.Sky
+                            completed -> HospitalBrand.Blue
+                            else -> HospitalBrand.TextMuted
+                        },
                         textAlign = TextAlign.Center,
                         maxLines = 1
                     )
                     if (current) {
-                        Text(
-                            text = "지금",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
+                        Spacer(Modifier.height(6.dp))
+                        LaneChip("지금", HospitalBrand.Sky, Color.White)
                     } else if (completedClickable) {
-                        Text(
-                            text = "보기",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1
-                        )
+                        Spacer(Modifier.height(6.dp))
+                        LaneChip("보기", HospitalBrand.ChipBg, HospitalBrand.Blue)
                     }
                 }
             }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LegendSwatch(color = laneColor(TimepointLane.Completed), label = "제출됨")
-            LegendSwatch(color = laneColor(TimepointLane.Current), label = "지금")
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            LegendSwatch(color = laneColor(TimepointLane.Upcoming), label = "대기")
-            LegendSwatch(color = laneColor(TimepointLane.Missed), label = "미제출")
+            LegendSwatch(TimepointLane.Completed, "제출됨")
+            LegendSwatch(TimepointLane.Current, "지금")
+            LegendSwatch(TimepointLane.Upcoming, "대기")
+            LegendSwatch(TimepointLane.Missed, "미제출")
         }
     }
 }
 
 @Composable
-private fun LegendSwatch(color: Color, label: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+private fun LaneChip(text: String, bg: Color, fg: Color) {
+    Box(
+        modifier = Modifier.clip(ChipShape).background(bg).padding(horizontal = 9.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(color)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
     }
 }
 
 @Composable
-private fun laneColor(lane: TimepointLane) = when (lane) {
-    TimepointLane.Completed -> MaterialTheme.colorScheme.primary
-    TimepointLane.Current -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
-    TimepointLane.Upcoming -> MaterialTheme.colorScheme.surfaceVariant
-    // 테두리 대비 개선과 별개로 미제출 칸 채움색은 예전 값을 유지합니다.
-    TimepointLane.Missed, TimepointLane.Declined ->
-        HospitalBrand.OutlineSoft.copy(alpha = 0.85f)
+private fun LaneSegment(lane: TimepointLane, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = SegmentShape) {
+    when (lane) {
+        TimepointLane.Missed, TimepointLane.Declined -> Box(
+            modifier = modifier.clip(shape).background(HospitalBrand.Track)
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val step = 6.dp.toPx()
+                var x = -size.height
+                while (x < size.width) {
+                    drawLine(
+                        HatchLine,
+                        Offset(x, size.height),
+                        Offset(x + size.height, 0f),
+                        strokeWidth = 2.dp.toPx()
+                    )
+                    x += step
+                }
+            }
+        }
+        else -> Box(modifier = modifier.clip(shape).background(laneColor(lane)))
+    }
 }
 
+@Composable
+private fun LegendSwatch(lane: TimepointLane, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LaneSegment(lane, Modifier.size(18.dp), RoundedCornerShape(4.dp))
+        Text(text = label, fontSize = 18.sp, color = HospitalBrand.TextBody)
+    }
+}
+
+private fun laneColor(lane: TimepointLane) = when (lane) {
+    TimepointLane.Completed -> HospitalBrand.Blue
+    TimepointLane.Current -> HospitalBrand.Sky
+    TimepointLane.Upcoming -> HospitalBrand.Track
+    TimepointLane.Missed, TimepointLane.Declined -> HospitalBrand.Track
+}
+
+/** 설문 오른쪽 위 「남은 시간」: 큰 숫자와 남은 비율 막대. */
 @Composable
 fun WindowRemainingChip(
     windowEndInclusiveEpochMs: Long,
@@ -200,32 +199,30 @@ fun WindowRemainingChip(
     } else {
         0f
     }
-    Column(modifier = modifier, horizontalAlignment = Alignment.End) {
-        Text(
-            text = "남은 시간",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium
-        )
+    Column(modifier = modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text = "남은 시간", fontSize = 17.sp, color = HospitalBrand.TextMuted)
         Text(
             text = formatRemaining(remainingMs),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
+            fontSize = 30.sp,
+            lineHeight = 36.sp,
+            fontWeight = FontWeight.Bold,
+            color = HospitalBrand.Blue
         )
         if (windowStartEpochMs != null) {
+            Spacer(Modifier.height(6.dp))
             Box(
                 modifier = Modifier
-                    .width(88.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .width(156.dp)
+                    .height(6.dp)
+                    .clip(SegmentShape)
+                    .background(HospitalBrand.Track)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(fraction)
-                        .height(4.dp)
-                        .background(MaterialTheme.colorScheme.primary)
+                        .height(6.dp)
+                        .clip(SegmentShape)
+                        .background(HospitalBrand.Blue)
                 )
             }
         }

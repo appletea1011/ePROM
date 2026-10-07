@@ -1,5 +1,19 @@
 package com.example.postopeprom.ui.admin
 
+import com.example.postopeprom.ui.components.SecondaryOutlineButton
+import com.example.postopeprom.ui.components.ReadOnlyField
+import com.example.postopeprom.ui.components.MemoCard
+import com.example.postopeprom.ui.components.FieldNote
+import com.example.postopeprom.ui.components.FieldLabel
+import com.example.postopeprom.ui.components.EmptyStateCard
+import com.example.postopeprom.ui.components.CardTitle
+import com.example.postopeprom.ui.components.CardLinkRow
+import com.example.postopeprom.ui.components.AppButtonKind
+import com.example.postopeprom.ui.components.AppButton
+import com.example.postopeprom.ui.theme.HospitalBrand
+import com.example.postopeprom.R
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -320,24 +334,22 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
             )
         }
         if (summary == null) {
-            Text(
-                "연결된 환자가 없습니다.",
-                style = MaterialTheme.typography.bodyMedium
+            EmptyStateCard(
+                title = "연결된 환자가 없습니다",
+                body = "「수술 종료 · 전달」에서 활성화하면 이곳에 표시됩니다.",
+                icon = R.drawable.ic_lucide_users
             )
             if (uiState.relinkCandidates.isNotEmpty()) {
-                HorizontalDivider()
-                Text("이미 전달한 환자 다시 연결", style = MaterialTheme.typography.titleMedium)
+                CardTitle("이미 전달한 환자 다시 연결", modifier = Modifier.padding(top = 8.dp))
                 uiState.relinkCandidates.forEach { candidate ->
                     HospitalElevatedCard {
                         Text(
                             "Study ID ${candidate.studyId} · ${candidate.patientRegistrationNumber}",
-                            style = MaterialTheme.typography.bodyLarge
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = HospitalBrand.TextStrong
                         )
-                        Text(
-                            "수술 종료 ${candidate.surgeryEndLabel}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        FieldNote("수술 종료 ${candidate.surgeryEndLabel}")
                         PrimaryBlueButton(
                             text = "이 환자에게 다시 연결",
                             enabled = !touring,
@@ -348,7 +360,6 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                 }
             }
         } else {
-            StatusBadge(text = "연결됨", tone = StatusTone.Success)
             // 2026-10-01: Study ID(연구 이름 포함)는 수술 종료 시각처럼 첫 설문 창이 열리기 전까지만 고칩니다.
             val studyIdLock = if (touring) null else {
                 T0ActivationRules.changeLockedProblem(
@@ -357,58 +368,48 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                     "Study ID를"
                 )
             }
-            OutlinedTextField(
-                value = summary.studyId,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Study ID") },
-                supportingText = studyIdLock?.let { { Text(it) } },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-            if (studyIdLock == null && !touring) {
-                OutlinedButton(
-                    onClick = {
-                        val parts = StudyIds.parse(summary.studyId)
-                        editStudyName = parts?.study ?: StudyIds.STUDIES.first()
-                        editStudySerial = parts?.serial ?: StudyIds.SERIAL_MIN
-                        showStudyIdEditor = true
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Study ID 수정")
-                }
-            }
-            OutlinedTextField(
-                value = summary.patientRegistrationNumber,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("환자등록번호") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-            if (progress.isNotEmpty() || summary.preopSubmitted) {
-                Text("진행 요약", style = MaterialTheme.typography.titleMedium)
-                if (progress.isNotEmpty()) {
-                    TimepointProgressStrip(
-                        items = progress,
-                        onCompletedClick = if (touring) {
-                            null
-                        } else {
-                            { item -> openSubmittedReview(item.assessmentId) }
+            HospitalElevatedCard {
+                StatusBadge(text = "연결됨", tone = StatusTone.Success)
+                FieldLabel("Study ID")
+                ReadOnlyField(value = summary.studyId, locked = studyIdLock != null)
+                if (studyIdLock != null) FieldNote(studyIdLock)
+                if (studyIdLock == null && !touring) {
+                    SecondaryOutlineButton(
+                        text = "Study ID 수정",
+                        onClick = {
+                            val parts = StudyIds.parse(summary.studyId)
+                            editStudyName = parts?.study ?: StudyIds.STUDIES.first()
+                            editStudySerial = parts?.serial ?: StudyIds.SERIAL_MIN
+                            showStudyIdEditor = true
                         }
                     )
                 }
-                if (summary.preopSubmitted) {
-                    TextButton(
-                        onClick = { if (!touring) openSubmittedReview(summary.preopAssessmentId) }
-                    ) {
-                        Text("수술 전 baseline 제출 내용 보기")
+                FieldLabel("환자등록번호")
+                ReadOnlyField(value = summary.patientRegistrationNumber)
+            }
+            if (progress.isNotEmpty() || summary.preopSubmitted) {
+                HospitalElevatedCard {
+                    CardTitle("진행 요약")
+                    if (progress.isNotEmpty()) {
+                        TimepointProgressStrip(
+                            items = progress,
+                            onCompletedClick = if (touring) {
+                                null
+                            } else {
+                                { item -> openSubmittedReview(item.assessmentId) }
+                            }
+                        )
+                    }
+                    if (summary.preopSubmitted) {
+                        HorizontalDivider(color = HospitalBrand.OutlineSoft)
+                        CardLinkRow(
+                            text = "수술 전 baseline 제출 내용 보기",
+                            icon = R.drawable.ic_lucide_file_text,
+                            onClick = { if (!touring) openSubmittedReview(summary.preopAssessmentId) }
+                        )
                     }
                 }
             }
-            HorizontalDivider()
-            Text("수술 종료", style = MaterialTheme.typography.titleMedium)
             val renderNow = System.currentTimeMillis()
             val surgeryEndLock = if (touring) null else {
                 T0ActivationRules.surgeryEndChangeLockedProblem(
@@ -418,70 +419,63 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                     renderNow
                 )
             }
-            if (surgeryEndLock != null) {
-                OutlinedTextField(
-                    value = KoreanRelativeDateTime.formatDateTime(summary.surgeryEndEpochMs, renderNow),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("수술 종료 시각") },
-                    supportingText = { Text(surgeryEndLock) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-            } else {
-                Box {
-                    OutlinedTextField(
-                        value = editSurgeryDate,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("수술 종료 날짜") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+            HospitalElevatedCard {
+                CardTitle("수술 종료")
+                if (surgeryEndLock != null) {
+                    FieldLabel("수술 종료 시각")
+                    ReadOnlyField(
+                        value = KoreanRelativeDateTime.formatDateTime(summary.surgeryEndEpochMs, renderNow),
+                        locked = true
                     )
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .then(
-                                if (touring) Modifier else Modifier.clickable {
-                                    showEditSurgeryDatePicker = true
-                                }
-                            )
-                    )
-                }
-                TenMinuteTimePicker(
-                    timeHhMm = editSurgeryTime,
-                    onTimeChange = { editSurgeryTime = it }
-                )
-                PrimaryBlueButton(
-                    text = "수술 종료 시각 저장",
-                    enabled = !touring,
-                    onClick = {
-                        val parsed = SurgeryEndDateTime.parseEpochMillis(editSurgeryDate, editSurgeryTime)
-                        when {
-                            parsed == null -> vm.updateSurgeryEndFromAdmin(editSurgeryDate, editSurgeryTime)
-                            parsed != summary.surgeryEndEpochMs -> pendingSurgeryEnd = parsed
-                        }
+                    FieldNote(surgeryEndLock)
+                } else {
+                    FieldLabel("수술 종료 날짜")
+                    Box {
+                        ReadOnlyField(value = editSurgeryDate)
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .then(
+                                    if (touring) Modifier else Modifier.clickable {
+                                        showEditSurgeryDatePicker = true
+                                    }
+                                )
+                        )
                     }
-                )
-                if (summary.surgeryEndEpochMs > 0L) {
-                    val firstWindowAt = T0ActivationRules.firstWindowOpensAtEpochMs(summary.surgeryEndEpochMs)
-                    val editableUntil = T0ActivationRules.surgeryEndEditableUntilEpochMs(
-                        summary.surgeryEndEpochMs,
-                        summary.activatedAtEpochMs
+                    TenMinuteTimePicker(
+                        timeHhMm = editSurgeryTime,
+                        onTimeChange = { editSurgeryTime = it },
+                        label = "수술 종료 시각"
                     )
-                    Text(
-                        if (editableUntil > firstWindowAt) {
-                            "입력 실수를 고칠 수 있게 활성화 후 30분인 " +
-                                KoreanRelativeDateTime.formatDateTime(editableUntil, renderNow) +
-                                " 전까지 고칠 수 있습니다. 환자가 설문에 응답하면 바로 잠깁니다."
-                        } else {
-                            "첫 설문 입력 창이 열리는 " +
-                                KoreanRelativeDateTime.formatDateTime(firstWindowAt, renderNow) +
-                                " 전까지만 고칠 수 있습니다."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    PrimaryBlueButton(
+                        text = "수술 종료 시각 저장",
+                        enabled = !touring,
+                        onClick = {
+                            val parsed = SurgeryEndDateTime.parseEpochMillis(editSurgeryDate, editSurgeryTime)
+                            when {
+                                parsed == null -> vm.updateSurgeryEndFromAdmin(editSurgeryDate, editSurgeryTime)
+                                parsed != summary.surgeryEndEpochMs -> pendingSurgeryEnd = parsed
+                            }
+                        }
                     )
+                    if (summary.surgeryEndEpochMs > 0L) {
+                        val firstWindowAt = T0ActivationRules.firstWindowOpensAtEpochMs(summary.surgeryEndEpochMs)
+                        val editableUntil = T0ActivationRules.surgeryEndEditableUntilEpochMs(
+                            summary.surgeryEndEpochMs,
+                            summary.activatedAtEpochMs
+                        )
+                        FieldNote(
+                            if (editableUntil > firstWindowAt) {
+                                "입력 실수를 고칠 수 있게 활성화 후 30분인 " +
+                                    KoreanRelativeDateTime.formatDateTime(editableUntil, renderNow) +
+                                    " 전까지 고칠 수 있습니다. 환자가 설문에 응답하면 바로 잠깁니다."
+                            } else {
+                                "첫 설문 입력 창이 열리는 " +
+                                    KoreanRelativeDateTime.formatDateTime(firstWindowAt, renderNow) +
+                                    " 전까지만 고칠 수 있습니다."
+                            }
+                        )
+                    }
                 }
             }
             if (!touring) {
@@ -518,20 +512,15 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                     true
                 }
             }
-            Text(StaffMemoCopy.STAFF_NOTE_TITLE, style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
+            MemoCard(
+                title = StaffMemoCopy.STAFF_NOTE_TITLE,
                 value = staffNote,
                 onValueChange = { staffNote = it },
-                label = { Text(StaffMemoCopy.STAFF_NOTE_FIELD) },
-                supportingText = { Text(StaffMemoCopy.STAFF_NOTE_HINT) },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 3,
+                placeholder = StaffMemoCopy.STAFF_NOTE_FIELD,
+                hint = StaffMemoCopy.STAFF_NOTE_HINT,
+                saveText = "특이사항 저장",
+                onSave = { vm.saveStaffNote(staffNote) },
                 enabled = !touring
-            )
-            PrimaryBlueButton(
-                text = "특이사항 저장",
-                enabled = !touring,
-                onClick = { vm.saveStaffNote(staffNote) }
             )
             AdminFeasibilityLogSection(
                 studyId = summary.studyId,
@@ -539,58 +528,60 @@ fun AdminLinkedPatientTab(vm: MainViewModel, uiState: UiState) {
                 initialPxComment = summary.patientExperienceComment,
                 vm = vm
             )
-            Text("방해금지 시간", style = MaterialTheme.typography.titleMedium)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("방해금지 사용", style = MaterialTheme.typography.bodyLarge)
-                Switch(
-                    checked = linkedDndEnabled,
-                    onCheckedChange = { linkedDndEnabled = it },
-                    enabled = !touring
-                )
-            }
-            Text("방해금지 시작", style = MaterialTheme.typography.titleSmall)
-            TenMinuteTimePicker(
-                timeHhMm = linkedDndStart,
-                onTimeChange = { linkedDndStart = it }
-            )
-            Text("방해금지 종료", style = MaterialTheme.typography.titleSmall)
-            TenMinuteTimePicker(
-                timeHhMm = linkedDndEnd,
-                onTimeChange = { linkedDndEnd = it }
-            )
-            PrimaryBlueButton(
-                text = "방해금지 시간 저장",
-                enabled = !touring,
-                onClick = {
-                    val sid = summary.studyId
-                    vm.updateDndFromCompactHhMm(
-                        studyId = sid,
-                        startHhMm = linkedDndStart,
-                        endHhMm = linkedDndEnd,
-                        enabled = linkedDndEnabled
+            HospitalElevatedCard {
+                CardTitle("방해금지 시간")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("방해금지 사용", fontSize = 19.sp, color = HospitalBrand.TextBody)
+                    Switch(
+                        checked = linkedDndEnabled,
+                        onCheckedChange = { linkedDndEnabled = it },
+                        enabled = !touring
                     )
                 }
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            OutlinedButton(
-                onClick = { showDeactivateConfirm = true },
-                enabled = !touring,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error
+                HorizontalDivider(color = HospitalBrand.OutlineSoft)
+                TenMinuteTimePicker(
+                    timeHhMm = linkedDndStart,
+                    onTimeChange = { linkedDndStart = it },
+                    label = "방해금지 시작"
                 )
-            ) {
-                Text("활성 대상 해제")
+                HorizontalDivider(color = HospitalBrand.OutlineSoft)
+                TenMinuteTimePicker(
+                    timeHhMm = linkedDndEnd,
+                    onTimeChange = { linkedDndEnd = it },
+                    label = "방해금지 종료"
+                )
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    AppButton(
+                        text = "방해금지 시간 저장",
+                        kind = AppButtonKind.Primary,
+                        enabled = !touring,
+                        minHeight = 56.dp,
+                        fontSize = 18,
+                        onClick = {
+                            vm.updateDndFromCompactHhMm(
+                                studyId = summary.studyId,
+                                startHhMm = linkedDndStart,
+                                endHhMm = linkedDndEnd,
+                                enabled = linkedDndEnabled
+                            )
+                        }
+                    )
+                }
             }
-            Text(
-                "이 버튼은 연결만 풀고, 같은 환자를 다시 연결할 수 있습니다. 연구를 끝내려면 직원 홈의 「연구 중단」을 쓰세요.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            HospitalElevatedCard {
+                AppButton(
+                    text = "활성 대상 해제",
+                    onClick = { showDeactivateConfirm = true },
+                    kind = AppButtonKind.Danger,
+                    enabled = !touring,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FieldNote("이 버튼은 연결만 풀고, 같은 환자를 다시 연결할 수 있습니다. 연구를 끝내려면 직원 홈의 「연구 중단」을 쓰세요.")
+            }
         }
     }
 }

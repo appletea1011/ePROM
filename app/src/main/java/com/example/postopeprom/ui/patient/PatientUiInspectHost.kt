@@ -1,5 +1,8 @@
 package com.example.postopeprom.ui.patient
 
+import com.example.postopeprom.ui.theme.HospitalBrand
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -111,39 +114,50 @@ private fun PatientUiInspectBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // 2026-10-06 디자인: 어두운 막대, 노란 「점검 n/6」 알약, 흰 「다음」 알약.
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.94f),
+        color = HospitalBrand.InspectBar,
         shadowElevation = 4.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 2.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "점검 ${step.ordinal + 1}/${PatientUiInspectStep.entries.size}  ${step.title}",
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.inverseOnSurface,
-                fontWeight = FontWeight.SemiBold
-            )
-            TextButton(
-                onClick = onPrevious,
-                enabled = step.previous() != null
-            ) {
-                Text("이전", color = MaterialTheme.colorScheme.inverseOnSurface)
+            Surface(shape = RoundedCornerShape(10.dp), color = HospitalBrand.InspectChip) {
+                Text(
+                    text = "점검 ${step.ordinal + 1}/${PatientUiInspectStep.entries.size}",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = HospitalBrand.InspectBar
+                )
             }
-            TextButton(
-                onClick = onNext,
-                enabled = step.next() != null
+            Text(
+                text = step.title,
+                modifier = Modifier.weight(1f).padding(start = 14.dp),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1
+            )
+            TextButton(onClick = onPrevious, enabled = step.previous() != null) {
+                Text("‹ 이전", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = if (step.previous() != null) 1f else 0.4f))
+            }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (step.next() != null) Color.White else Color.White.copy(alpha = 0.3f),
+                modifier = Modifier.padding(horizontal = 8.dp)
             ) {
-                Text("다음", color = MaterialTheme.colorScheme.inverseOnSurface)
+                TextButton(onClick = onNext, enabled = step.next() != null) {
+                    Text("다음 ›", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = HospitalBrand.InspectBar)
+                }
             }
             TextButton(onClick = onClose) {
-                Text("종료", color = MaterialTheme.colorScheme.inverseOnSurface)
+                Text("종료", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             }
         }
     }
@@ -166,35 +180,13 @@ private fun PatientAlarmFullScreen(
             playing = false
         }
     }
-    Column(
+    PromAlarmContent(
+        targetHour = targetHour,
+        confirmEnabled = playing,
+        onConfirm = {
+            player.stop()
+            playing = false
+        },
         modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(48.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = "PROM 입력 알림",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            fontSize = 30.sp,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = "${AppConstants.timepointLabel(targetHour)} 설문 입력이 필요합니다.",
-            modifier = Modifier.padding(vertical = 28.dp),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
-        )
-        EmphasizedSubmitButton(
-            text = "확인",
-            onClick = {
-                player.stop()
-                playing = false
-            },
-            enabled = playing,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
+    )
 }

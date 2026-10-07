@@ -17,31 +17,39 @@ private val LightHospitalScheme = lightColorScheme(
     primaryContainer = HospitalBrand.SkyPale,
     onPrimaryContainer = HospitalBrand.Blue,
     secondary = HospitalBrand.Sky,
-    onSecondary = HospitalBrand.Blue,
-    secondaryContainer = Color(0xFFD6EBFA),
-    onSecondaryContainer = HospitalBrand.Blue,
+    onSecondary = Color.White,
+    secondaryContainer = HospitalBrand.ChipBg,
+    onSecondaryContainer = HospitalBrand.ChipText,
     tertiary = HospitalBrand.Sky,
-    onTertiary = HospitalBrand.Blue,
+    onTertiary = Color.White,
     background = HospitalBrand.SurfaceCanvas,
-    onBackground = HospitalBrand.Blue,
+    onBackground = HospitalBrand.TextStrong,
     surface = HospitalBrand.SurfaceCard,
-    onSurface = Color(0xFF101B33),
-    surfaceVariant = Color(0xFFDCEAF6),
+    onSurface = HospitalBrand.TextStrong,
+    surfaceVariant = HospitalBrand.SurfaceCanvas,
     onSurfaceVariant = HospitalBrand.TextMuted,
     outline = HospitalBrand.OutlineControl,
-    outlineVariant = Color(0xFFC5DDF0),
-    error = Color(0xFFB3261E),
+    outlineVariant = HospitalBrand.OutlineSoft,
+    error = HospitalBrand.Danger,
     onError = Color.White,
-    errorContainer = Color(0xFFF9DEDC),
-    onErrorContainer = Color(0xFF410E0B)
+    errorContainer = HospitalBrand.DangerBg,
+    onErrorContainer = HospitalBrand.Danger,
+    // 확인창·메뉴·날짜 선택의 기본 보라 기운을 없애고 흰 바탕으로(2026-10-07).
+    surfaceTint = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = HospitalBrand.SurfaceCanvas
 )
 
+/** 2026-10-06 디자인: 작은 칩 10, 버튼·선택지 14, 카드 20, 확인창 28. */
 private val PostOpShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(10.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(16.dp)
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable

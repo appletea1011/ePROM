@@ -1,5 +1,7 @@
 package com.example.postopeprom
 
+import androidx.compose.ui.unit.dp
+import com.example.postopeprom.ui.components.AppToast
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
@@ -44,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.delay
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -74,6 +78,7 @@ import com.example.postopeprom.ui.patient.PatientUiInspectStep
 import com.example.postopeprom.ui.staff.EnrollPreopFlowScreen
 import com.example.postopeprom.ui.staff.EnrollTourPhase
 import com.example.postopeprom.ui.staff.LocalStaffTour
+import com.example.postopeprom.ui.staff.StaffHubBackground
 import com.example.postopeprom.ui.staff.OutpatientQorFlowScreen
 import com.example.postopeprom.ui.staff.StaffGuideScreen
 import com.example.postopeprom.ui.staff.StaffHubScreen
@@ -102,6 +107,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 모든 화면의 상태 표시줄 뒤가 밝은 색이라 시계·배터리 아이콘을 어둡게 그립니다(2026-10-06).
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         val db = DatabaseProvider.get(this)
         val repository = PostOpRepository(db)
         val scheduler = NotificationScheduler(this)
@@ -166,11 +176,6 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
-    LaunchedEffect(uiState.snackbarMessage) {
-        if (uiState.snackbarMessage.isNotBlank()) {
-            Toast.makeText(context, uiState.snackbarMessage, Toast.LENGTH_SHORT).show()
-        }
-    }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = runCatching {
@@ -442,7 +447,9 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
         )
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    Scaffold(
+        containerColor = if (page == AppPage.Hub) StaffHubBackground else MaterialTheme.colorScheme.background
+    ) { padding ->
         CompositionLocalProvider(
             LocalStaffTour provides tourController,
             LocalUnsavedChanges provides unsavedChanges
@@ -639,6 +646,28 @@ private fun MainEntryScreen(viewModelFactory: MainViewModelFactory) {
                 onExit = { exitStaffTour() },
                 onPrepareStep = { applyStaffTourDestination(it.destination) }
             )
+            // 2026-10-06 디자인: 가벼운 확인은 화면 아래 가운데 검은 띠로 잠깐 보여 줍니다(시스템 Toast 대신).
+            // 일부 메시지는 상태에서 지워지지 않으므로, 예전 Toast처럼 새 메시지마다 2.8초만 보여 줍니다.
+            var toastText by remember { mutableStateOf("") }
+            LaunchedEffect(uiState.snackbarMessage) {
+                if (uiState.snackbarMessage.isNotBlank()) toastText = uiState.snackbarMessage
+            }
+            // 숨기는 타이머는 보이는 글자에 묶습니다. 메시지에 묶으면 ViewModel이 2.8초 뒤 메시지를 지울 때
+            // 타이머가 함께 취소되어 알림이 남습니다.
+            LaunchedEffect(toastText) {
+                if (toastText.isNotBlank()) {
+                    delay(2800)
+                    toastText = ""
+                }
+            }
+            if (toastText.isNotBlank()) {
+                AppToast(
+                    message = toastText,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 40.dp, end = 40.dp, bottom = 40.dp)
+                )
+            }
         }
         }
     }

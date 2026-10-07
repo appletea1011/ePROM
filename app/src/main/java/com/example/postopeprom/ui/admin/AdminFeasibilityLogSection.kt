@@ -1,5 +1,6 @@
 package com.example.postopeprom.ui.admin
 
+import com.example.postopeprom.ui.components.MemoCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,22 +42,14 @@ fun AdminFeasibilityLogSection(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(StaffMemoCopy.PATIENT_COMMENT_TITLE, style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = pxComment,
-            onValueChange = { pxComment = it },
-            label = { Text(StaffMemoCopy.PATIENT_COMMENT_FIELD) },
-            supportingText = { Text(StaffMemoCopy.PATIENT_COMMENT_HINT) },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            enabled = !touring
-        )
-        PrimaryBlueButton(
-            text = StaffMemoCopy.PATIENT_COMMENT_SAVE,
-            enabled = !touring,
-            onClick = { vm.recordPatientExperienceFromAdmin(studyId, pxComment, completed = true) },
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
+    MemoCard(
+        title = StaffMemoCopy.PATIENT_COMMENT_TITLE,
+        value = pxComment,
+        onValueChange = { pxComment = it },
+        placeholder = StaffMemoCopy.PATIENT_COMMENT_FIELD,
+        hint = StaffMemoCopy.PATIENT_COMMENT_HINT,
+        saveText = StaffMemoCopy.PATIENT_COMMENT_SAVE,
+        onSave = { vm.recordPatientExperienceFromAdmin(studyId, pxComment, completed = true) },
+        enabled = !touring
+    )
 }
