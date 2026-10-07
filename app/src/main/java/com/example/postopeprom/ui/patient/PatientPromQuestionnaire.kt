@@ -1,6 +1,19 @@
 @file:OptIn(ExperimentalFoundationApi::class, kotlinx.coroutines.FlowPreview::class)
 package com.example.postopeprom.ui.patient
 
+import com.example.postopeprom.R
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -14,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -79,6 +93,7 @@ import com.example.postopeprom.ui.components.IntegerScaleAndSlider
 import com.example.postopeprom.ui.components.LoadingState
 import com.example.postopeprom.ui.components.PatientAppHeader
 import com.example.postopeprom.ui.components.QuestionnairePageProgress
+import com.example.postopeprom.ui.components.QuestionTitleRow
 import com.example.postopeprom.ui.components.SecondaryOutlineButton
 import com.example.postopeprom.ui.components.StaffAbortOutlineButton
 import com.example.postopeprom.ui.components.StatusBadge
@@ -214,7 +229,9 @@ fun PatientPromQuestionnaireSection(
                     ) {
                         Text(
                             text = questionnaireTitle,
-                            style = MaterialTheme.typography.titleLarge,
+                            fontSize = 30.sp,
+                            lineHeight = 38.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurface
@@ -222,7 +239,7 @@ fun PatientPromQuestionnaireSection(
                         if (!windowCaption.isNullOrBlank() && cur.canEnterData) {
                             Text(
                                 text = windowCaption,
-                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 18.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -239,8 +256,10 @@ fun PatientPromQuestionnaireSection(
             }
         }
         if (!cur.canEnterData && uiState.timepointProgress.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(4.dp))
-            TimepointProgressStrip(items = uiState.timepointProgress)
+            // 2026-10-06 디자인: 진행 막대를 흰 카드에 담습니다.
+            HospitalElevatedCard {
+                TimepointProgressStrip(items = uiState.timepointProgress)
+            }
         }
 
         val showBlockLoading = uiState.patientAssessmentRefreshing &&
@@ -280,10 +299,20 @@ fun PatientPromQuestionnaireSection(
             }
             cur.waitForNextSurvey != null -> {
                 val wait = cur.waitForNextSurvey
+                // 32시간부터는 창이 ±2시간이라 알람 선택지가 8개까지 늘어 화면을 넘을 수 있습니다.
+                // 설문이 아닌 대기 화면만 남는 높이 안에서 스크롤합니다(2026-10-07).
+                // 환자 로그인 중에는 바깥 스크롤이 잠겨 있으므로(PatientKioskScreen) 이때만 안쪽에서 스크롤합니다.
                 PatientWaitSurveyCard(
                     wait = wait,
                     onReminderSlotSelected = { optionIndex ->
                         vm.setPatientReminderSlot(wait.targetHour, optionIndex)
+                    },
+                    modifier = if (uiState.patientLoggedIn) {
+                        Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                    } else {
+                        Modifier
                     }
                 )
             }
@@ -327,39 +356,53 @@ private fun LargeChoiceButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.heightIn(min = 56.dp),
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) HospitalBrand.Sky else MaterialTheme.colorScheme.outline
-        ),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (selected) {
-                HospitalBrand.Sky
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
-            contentColor = if (selected) {
-                HospitalBrand.Blue
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-        )
+    // 2026-10-06 디자인: 고르면 남색 바탕 + 흰 글자 + 체크, 고르지 않으면 흰 바탕 테두리.
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = modifier
+            .heightIn(min = 58.dp)
+            .then(if (selected) Modifier.shadow(4.dp, shape) else Modifier)
+            .clip(shape)
+            .background(
+                when {
+                    selected -> HospitalBrand.Blue
+                    !enabled -> HospitalBrand.SurfaceCanvas
+                    else -> HospitalBrand.SurfaceCard
+                }
+            )
+            .then(if (selected) Modifier else Modifier.border(1.dp, HospitalBrand.OutlineControl, shape))
+            .semantics { this.selected = selected }
+            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        if (selected) {
+            Icon(
+                painterResource(R.drawable.ic_lucide_check),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.padding(end = 10.dp).size(24.dp)
+            )
+        }
+        Text(
+            text,
+            fontSize = 21.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            color = when {
+                selected -> Color.White
+                !enabled -> HospitalBrand.TextFaint
+                else -> HospitalBrand.TextStrong
+            }
+        )
     }
 }
 
 @Composable
 private fun QuestionDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(vertical = 6.dp),
-        thickness = 2.dp,
+        modifier = Modifier.padding(vertical = 8.dp),
+        thickness = 1.dp,
         color = HospitalBrand.QuestionDivider
     )
 }
@@ -381,15 +424,19 @@ private fun NrsQuestion(
                 .padding(vertical = if (incomplete) 0.dp else 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            QuestionTitleRow {
+                Text(
+                    text = title,
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
             Text(
                 text = description,
-                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 19.sp,
+                lineHeight = 26.sp,
                 color = MaterialTheme.colorScheme.onSurface
             )
             IntegerScaleAndSlider(
@@ -424,10 +471,11 @@ private fun VomitBlock(
                 countRequester.bringIntoView()
             }
         }
-        Text("구토", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        QuestionTitleRow { Text("구토", fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold) }
         Text(
             "지난 설문 이후 토한 적이 있었는지 선택해 주세요.",
-            style = MaterialTheme.typography.bodyLarge
+            fontSize = 19.sp,
+            lineHeight = 26.sp
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -500,11 +548,14 @@ private fun SelfEfficacyBlock(
     modifier: Modifier = Modifier
 ) {
     IncompleteQuestionFrame(incomplete = incomplete, modifier = modifier) {
-        Text(
-            text = DigitalSelfEfficacy.QUESTION,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold
-        )
+        QuestionTitleRow {
+            Text(
+                text = DigitalSelfEfficacy.QUESTION,
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -534,11 +585,14 @@ private fun DeviceUseBlock(
     modifier: Modifier = Modifier
 ) {
     IncompleteQuestionFrame(incomplete = incomplete, modifier = modifier) {
-        Text(
-            text = DeviceUseFrequency.QUESTION,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold
-        )
+        QuestionTitleRow {
+            Text(
+                text = DeviceUseFrequency.QUESTION,
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -567,10 +621,11 @@ private fun BowelGasBlock(
     modifier: Modifier = Modifier
 ) {
     IncompleteQuestionFrame(incomplete = incomplete, modifier = modifier) {
-        Text("장내 가스 배출", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        QuestionTitleRow { Text("장내 가스 배출", fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold) }
         Text(
             "수술 후 장내 가스 배출(방귀)이 되었나요?",
-            style = MaterialTheme.typography.bodyLarge
+            fontSize = 19.sp,
+            lineHeight = 26.sp
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -604,16 +659,28 @@ private fun Qor15QuestionRow(
     modifier: Modifier = Modifier
 ) {
     IncompleteQuestionFrame(incomplete = incomplete, modifier = modifier) {
-        Text(
-            text = "${question.number}번",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = question.text,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        // 한 쪽 세 문항이 스크롤 없이 들어가도록 번호 칩을 문항 글과 같은 줄에 둡니다(2026-10-07).
+        QuestionTitleRow {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = RoundedCornerShape(10.dp), color = HospitalBrand.NeutralChip) {
+                    Text(
+                        text = "${question.number}번",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HospitalBrand.TextLabel
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = question.text,
+                    fontSize = 22.sp,
+                    lineHeight = 29.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = HospitalBrand.TextStrong
+                )
+            }
+        }
         IntegerScaleAndSlider(
             value = score,
             onValueChange = onScoreChange,
@@ -642,7 +709,7 @@ private fun Qor15PartBox(
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(title, fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = HospitalBrand.TextStrong)
         questions.forEachIndexed { localIndex, question ->
             val itemIndex = scoreOffset + localIndex
             Qor15QuestionRow(
@@ -662,37 +729,40 @@ private fun Qor15PartBox(
 
 @Composable
 private fun Qor15Part2Instruction() {
-    Column(
+    // 2026-10-06 디자인: 파란 안내 상자 + 정보 아이콘. 문구는 바꾸지 않습니다.
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(
-                width = 2.dp,
-                color = MaterialTheme.colorScheme.secondary,
-                shape = RoundedCornerShape(16.dp)
-            )
-            .background(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(16.dp)
-            )
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .border(width = 1.dp, color = HospitalBrand.InfoBorder, shape = RoundedCornerShape(18.dp))
+            .background(color = HospitalBrand.InfoBg, shape = RoundedCornerShape(18.dp))
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = "이 장은 증상에 대한 질문입니다. 그런 증상이 전혀 없었으면 왼쪽 「전혀 그렇지 않았다」를 고르세요.",
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSecondaryContainer
-        )
-        Text(
-            text = "예: 통증이 전혀 없었으면 → 왼쪽 「전혀 그렇지 않았다」",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSecondaryContainer
-        )
-        Text(
-            text = "예: 통증이 계속 있었으면 → 오른쪽 「항상 그랬다」",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSecondaryContainer
-        )
+        Box(
+            modifier = Modifier.size(28.dp).background(HospitalBrand.Blue, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("i", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "이 장은 증상에 대한 질문입니다. 그런 증상이 전혀 없었으면 왼쪽 「전혀 그렇지 않았다」를 고르세요.",
+                fontSize = 19.sp,
+                lineHeight = 27.sp,
+                fontWeight = FontWeight.Bold,
+                color = HospitalBrand.Blue
+            )
+            Text(
+                text = "예: 통증이 전혀 없었으면 → 왼쪽 「전혀 그렇지 않았다」",
+                fontSize = 17.sp,
+                color = HospitalBrand.ChipText
+            )
+            Text(
+                text = "예: 통증이 계속 있었으면 → 오른쪽 「항상 그랬다」",
+                fontSize = 17.sp,
+                color = HospitalBrand.ChipText
+            )
+        }
     }
 }
 
@@ -1300,6 +1370,7 @@ private fun ActivePromForm(
             if (formPage > 0) {
                 SecondaryOutlineButton(
                     text = "이전",
+                    leadingIcon = R.drawable.ic_lucide_arrow_left,
                     onClick = {
                         formPage -= 1
                     },
@@ -1309,6 +1380,7 @@ private fun ActivePromForm(
             if (formPage < totalPages - 1) {
                 EmphasizedSubmitButton(
                     text = "다음",
+                    trailingIcon = R.drawable.ic_lucide_arrow_right,
                     onClick = {
                         val missing = PromFormIncomplete.onPage(formPage, incompleteItems())
                         if (missing.isNotEmpty()) {
@@ -1319,7 +1391,7 @@ private fun ActivePromForm(
                             formPage += 1
                         }
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1.6f)
                 )
             } else {
                 EmphasizedSubmitButton(
@@ -1344,7 +1416,7 @@ private fun ActivePromForm(
                             showSubmitConfirm = true
                         }
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1.6f)
                 )
             }
         }
@@ -1830,6 +1902,7 @@ fun Qor15PreviewScreen(
                         if (formPage > 0) {
                             SecondaryOutlineButton(
                                 text = "이전",
+                                leadingIcon = R.drawable.ic_lucide_arrow_left,
                                 onClick = { goToPage(formPage - 1) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -1837,6 +1910,7 @@ fun Qor15PreviewScreen(
                         if (formPage < totalPages - 1) {
                             EmphasizedSubmitButton(
                                 text = "다음",
+                                trailingIcon = R.drawable.ic_lucide_arrow_right,
                                 onClick = {
                                     val missing = PromFormIncomplete.onPage(formPage, incompleteItems())
                                     if (missing.isNotEmpty()) {
@@ -1847,7 +1921,7 @@ fun Qor15PreviewScreen(
                                         goToPage(formPage + 1)
                                     }
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1.6f)
                             )
                         } else {
                             EmphasizedSubmitButton(
@@ -1862,7 +1936,7 @@ fun Qor15PreviewScreen(
                                         showPreviewNotice = true
                                     }
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1.6f)
                             )
                         }
                     }

@@ -1,5 +1,35 @@
 package com.example.postopeprom.ui.admin
 
+import com.example.postopeprom.ui.components.dialogBodyWithWarning
+import com.example.postopeprom.ui.components.IconTile
+import com.example.postopeprom.ui.components.EmptyStateCard
+import com.example.postopeprom.ui.components.DialogInfoRow
+import com.example.postopeprom.ui.components.AppConfirmDialog
+import com.example.postopeprom.ui.components.AppButtonKind
+import com.example.postopeprom.ui.components.AppButton
+import com.example.postopeprom.ui.theme.HospitalBrand
+import com.example.postopeprom.R
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +88,8 @@ fun AdminHandoffTab(
     LaunchedEffect(Unit) { vm.refreshHandoffCandidates() }
     var selectedStudyId by remember { mutableStateOf<String?>(null) }
     var droppingStudyId by remember { mutableStateOf<String?>(null) }
-    var failureReason by remember { mutableStateOf(ActivationFailureReason.IcuAdmission) }
+    // 2026-10-07 상태 정의: 사유를 고르기 전에는 확정 버튼을 흐리게 둡니다.
+    var failureReason by remember { mutableStateOf<ActivationFailureReason?>(null) }
     // 「다른 태블릿에서 진행」은 활성화 실패 사유가 아니라 따로 고릅니다(2026-10-06).
     var otherDeviceChosen by remember { mutableStateOf(false) }
     var showDropConfirm by remember { mutableStateOf(false) }
@@ -111,135 +142,136 @@ fun AdminHandoffTab(
             )
         }
         if (candidates.isEmpty()) {
-            Text(
-                text = "전달할 환자가 없습니다.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            EmptyStateCard(
+                title = "전달할 환자가 없습니다",
+                body = "수술전 설문을 마친 환자가 이곳에 표시됩니다."
             )
         } else {
-            candidates.forEach { candidate ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SelectableChoiceRow(
-                        title = "Study ID ${candidate.studyId} · ${candidate.patientRegistrationNumber}",
-                        caption = OnboardingAssistance.handoffCaption(
-                            candidate.preopSubmittedLabel,
-                            candidate.onboardingAssistanceLevel,
-                            candidate.preopOnOtherDevice
-                        ),
-                        selected = selectedStudyId == candidate.studyId,
-                        onClick = {
-                            selectedStudyId = candidate.studyId
-                            droppingStudyId = null
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (!touring) {
-                        TextButton(
-                            onClick = {
-                                droppingStudyId = if (droppingStudyId == candidate.studyId) {
-                                    null
-                                } else {
-                                    candidate.studyId
-                                }
+            // 2026-10-06 디자인: 대기 환자를 한 카드에 줄로 두고, 드랍을 누른 줄 바로 아래에 사유를 펼칩니다.
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = HospitalBrand.SurfaceCard,
+                border = BorderStroke(1.dp, HospitalBrand.OutlineSoft)
+            ) {
+                Column {
+                    candidates.forEachIndexed { index, candidate ->
+                        if (index > 0) HorizontalDivider(color = HospitalBrand.OutlineSoft)
+                        HandoffCandidateRow(
+                            candidate = candidate,
+                            selected = selectedStudyId == candidate.studyId,
+                            dropping = droppingStudyId == candidate.studyId,
+                            showDropToggle = !touring,
+                            onSelect = {
+                                selectedStudyId = candidate.studyId
+                                droppingStudyId = null
+                            },
+                            onToggleDrop = {
+                                droppingStudyId = if (droppingStudyId == candidate.studyId) null else candidate.studyId
                                 if (droppingStudyId == candidate.studyId) {
                                     selectedStudyId = null
+                                    failureReason = null
+                                    otherDeviceChosen = false
                                 }
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text(if (droppingStudyId == candidate.studyId) "닫기" else "드랍")
-                        }
-                    }
-                }
-            }
-        }
-        if (dropping != null) {
-            HospitalElevatedCard {
-                Text(
-                    text = "드랍 · ${dropping.studyId}",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    "이 태블릿에서 수술후 설문을 시작하지 않습니다. 사유를 고르세요.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                ActivationFailureReason.dropMenu.forEach { reason ->
-                    if (reason == ActivationFailureReason.Other) {
-                        SelectableChoiceRow(
-                            title = "다른 태블릿에서 진행",
-                            caption = "자료는 이 태블릿에 남습니다.",
-                            selected = otherDeviceChosen,
-                            onClick = { otherDeviceChosen = true }
-                        )
-                    }
-                    SelectableChoiceRow(
-                        title = reason.labelKo,
-                        selected = !otherDeviceChosen && failureReason == reason,
-                        onClick = {
-                            failureReason = reason
-                            otherDeviceChosen = false
-                        }
-                    )
-                }
-                if (!otherDeviceChosen && failureReason == ActivationFailureReason.Other) {
-                    OutlinedTextField(
-                        value = otherText,
-                        onValueChange = { otherText = it },
-                        label = { Text("기타 사유 (선택)") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                PrimaryBlueButton(
-                    text = if (otherDeviceChosen) "다른 태블릿에서 진행으로 확정" else "활성화하지 않음으로 확정",
-                    enabled = !touring,
-                    onClick = { showDropConfirm = true },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-        if (showDropConfirm && dropping != null) {
-            // 드랍은 되돌릴 수 없으므로 사유를 보여 주고 한 번 더 묻습니다(2026-10-06).
-            AlertDialog(
-                onDismissRequest = { showDropConfirm = false },
-                title = {
-                    Text(
-                        if (otherDeviceChosen) "다른 태블릿에서 진행으로 기록할까요?" else "활성화하지 않음으로 확정할까요?"
-                    )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Study ID ${dropping.studyId} · ${dropping.patientRegistrationNumber}")
-                        if (otherDeviceChosen) {
-                            Text(
-                                "이 태블릿의 등록·설명·수술전 설문 자료는 그대로 남고 전달 목록에서만 빠집니다. " +
-                                    "수술 후 설문은 다른 태블릿에서 진행합니다. 되돌릴 수 없습니다."
-                            )
-                        } else {
-                            Text("사유  ${failureReason.labelKo}")
-                            Text("수술후 설문을 시작하지 않으며 되돌릴 수 없습니다. 수술전 자료는 유지됩니다.")
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showDropConfirm = false
-                            if (otherDeviceChosen) {
-                                vm.markContinuedOnOtherDevice(dropping.studyId)
-                            } else {
-                                vm.doNotActivateHandoff(dropping.studyId, failureReason, otherText)
                             }
-                            droppingStudyId = null
-                            otherDeviceChosen = false
+                        )
+                        if (dropping != null && dropping.studyId == candidate.studyId) {
+                            HorizontalDivider(color = HospitalBrand.OutlineSoft)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0xFFFBFCFE))
+                                    .padding(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconTile(
+                                        icon = R.drawable.ic_lucide_ban,
+                                        tile = HospitalBrand.DangerBg,
+                                        tint = HospitalBrand.Danger
+                                    )
+                                    Spacer(Modifier.width(16.dp))
+                                    Text(
+                                        text = "드랍 · ${dropping.studyId}",
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = HospitalBrand.TextStrong
+                                    )
+                                }
+                                Text(
+                                    "이 태블릿에서 수술후 설문을 시작하지 않습니다. 사유를 고르세요.",
+                                    fontSize = 18.sp,
+                                    color = HospitalBrand.TextBody
+                                )
+                                ActivationFailureReason.dropMenu.forEach { reason ->
+                                    if (reason == ActivationFailureReason.Other) {
+                                        SelectableChoiceRow(
+                                            title = "다른 태블릿에서 진행",
+                                            caption = "자료는 이 태블릿에 남습니다.",
+                                            selected = otherDeviceChosen,
+                                            onClick = { otherDeviceChosen = true }
+                                        )
+                                    }
+                                    SelectableChoiceRow(
+                                        title = reason.labelKo,
+                                        selected = !otherDeviceChosen && failureReason == reason,
+                                        onClick = {
+                                            failureReason = reason
+                                            otherDeviceChosen = false
+                                        }
+                                    )
+                                }
+                                if (!otherDeviceChosen && failureReason == ActivationFailureReason.Other) {
+                                    OutlinedTextField(
+                                        value = otherText,
+                                        onValueChange = { otherText = it },
+                                        label = { Text("기타 사유 (선택)") },
+                                        shape = MaterialTheme.shapes.medium,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                PrimaryBlueButton(
+                                    text = if (otherDeviceChosen) "다른 태블릿에서 진행으로 확정" else "활성화하지 않음으로 확정",
+                                    enabled = !touring && (otherDeviceChosen || failureReason != null),
+                                    onClick = { showDropConfirm = true },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
-                    ) { Text("확정") }
+                    }
+                }
+            }
+        }
+        val dropReason = failureReason
+        if (showDropConfirm && dropping != null && (otherDeviceChosen || dropReason != null)) {
+            // 드랍은 되돌릴 수 없으므로 사유를 보여 주고 한 번 더 묻습니다(2026-10-06).
+            AppConfirmDialog(
+                title = if (otherDeviceChosen) "다른 태블릿에서 진행으로 기록할까요?" else "활성화하지 않음으로 확정할까요?",
+                confirmText = "확정",
+                danger = true,
+                infoRows = listOf(
+                    DialogInfoRow("Study ID", "${dropping.studyId} · ${dropping.patientRegistrationNumber}"),
+                    DialogInfoRow("사유", if (otherDeviceChosen) "다른 태블릿에서 진행" else dropReason?.labelKo.orEmpty())
+                ),
+                body = if (otherDeviceChosen) {
+                    dialogBodyWithWarning(
+                        "이 태블릿의 등록·설명·수술전 설문 자료는 그대로 남고 전달 목록에서만 빠집니다. 수술 후 설문은 다른 태블릿에서 진행하며 ",
+                        "되돌릴 수 없습니다."
+                    )
+                } else {
+                    dialogBodyWithWarning("수술후 설문을 시작하지 않으며 ", "되돌릴 수 없습니다.", " 수술전 자료는 유지됩니다.")
                 },
-                dismissButton = {
-                    TextButton(onClick = { showDropConfirm = false }) { Text("취소") }
+                onDismiss = { showDropConfirm = false },
+                onConfirm = {
+                    showDropConfirm = false
+                    if (otherDeviceChosen) {
+                        vm.markContinuedOnOtherDevice(dropping.studyId)
+                    } else if (dropReason != null) {
+                        vm.doNotActivateHandoff(dropping.studyId, dropReason, otherText)
+                    }
+                    droppingStudyId = null
+                    otherDeviceChosen = false
+                    failureReason = null
                 }
             )
         }
@@ -357,6 +389,71 @@ fun AdminHandoffTab(
                     )
                 },
                 onDismiss = { showPreflight = false }
+            )
+        }
+    }
+}
+
+/** 전달 대기 한 줄: 동그라미, 「Study ID」 이름표 + ID · 등록번호, 아래 설명, 오른쪽 드랍/닫기. */
+@Composable
+private fun HandoffCandidateRow(
+    candidate: HandoffCandidateUi,
+    selected: Boolean,
+    dropping: Boolean,
+    showDropToggle: Boolean,
+    onSelect: () -> Unit,
+    onToggleDrop: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (selected) HospitalBrand.SkyPale else Color.Transparent)
+            .semantics { this.selected = selected }
+            .clickable(role = Role.RadioButton, onClick = onSelect)
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .border(2.dp, if (selected) HospitalBrand.Blue else Color(0xFF8F96A6), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) Box(Modifier.size(13.dp).background(HospitalBrand.Blue, CircleShape))
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontSize = 17.sp, color = HospitalBrand.TextMuted, fontWeight = FontWeight.SemiBold)) {
+                        append("Study ID  ")
+                    }
+                    withStyle(SpanStyle(fontSize = 23.sp, color = HospitalBrand.TextStrong, fontWeight = FontWeight.Bold)) {
+                        append(candidate.studyId)
+                    }
+                    withStyle(SpanStyle(fontSize = 21.sp, color = HospitalBrand.TextMuted)) {
+                        append("  · ${candidate.patientRegistrationNumber}")
+                    }
+                }
+            )
+            Text(
+                OnboardingAssistance.handoffCaption(
+                    candidate.preopSubmittedLabel,
+                    candidate.onboardingAssistanceLevel,
+                    candidate.preopOnOtherDevice
+                ),
+                fontSize = 17.sp,
+                color = HospitalBrand.TextMuted
+            )
+        }
+        if (showDropToggle) {
+            AppButton(
+                text = if (dropping) "닫기" else "드랍",
+                onClick = onToggleDrop,
+                kind = if (dropping) AppButtonKind.Text else AppButtonKind.Danger,
+                leadingIcon = if (dropping) R.drawable.ic_lucide_x else null,
+                minHeight = 48.dp,
+                fontSize = 18
             )
         }
     }

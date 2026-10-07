@@ -1,5 +1,24 @@
 package com.example.postopeprom.ui.staff
 
+import com.example.postopeprom.ui.theme.HospitalBrand
+import com.example.postopeprom.R
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -190,42 +209,53 @@ fun EnrollPreopFlowScreen(
                         .staffTourTarget(StaffTourTarget.EnrollRegisterForm),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    StudyIdPicker(
-                        studyName = studyName,
-                        serial = studySerial,
-                        onStudyNameChange = { studyName = it },
-                        onSerialChange = { studySerial = it }
-                    )
-                    OutlinedTextField(
-                        value = patientReg,
-                        onValueChange = { patientReg = it },
-                        label = { Text("환자등록번호") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
-                    )
-                    Text("방해금지 시간", style = MaterialTheme.typography.titleMedium)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("방해금지 사용", style = MaterialTheme.typography.bodyLarge)
-                        Switch(checked = dndEnabled, onCheckedChange = { dndEnabled = it })
+                    HospitalElevatedCard {
+                        StudyIdPicker(
+                            studyName = studyName,
+                            serial = studySerial,
+                            onStudyNameChange = { studyName = it },
+                            onSerialChange = { studySerial = it }
+                        )
+                        Text("환자등록번호", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = HospitalBrand.TextLabel)
+                        OutlinedTextField(
+                            value = patientReg,
+                            onValueChange = { patientReg = it },
+                            placeholder = { Text("등록번호 입력", fontSize = 24.sp, color = HospitalBrand.TextFaint) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            textStyle = TextStyle(fontSize = 26.sp, color = HospitalBrand.TextStrong),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true
+                        )
                     }
-                    Text("방해금지 시작", style = MaterialTheme.typography.titleSmall)
-                    TenMinuteTimePicker(
-                        timeHhMm = dndStart,
-                        onTimeChange = { dndStart = it }
-                    )
-                    Text("방해금지 종료", style = MaterialTheme.typography.titleSmall)
-                    TenMinuteTimePicker(
-                        timeHhMm = dndEnd,
-                        onTimeChange = { dndEnd = it }
-                    )
+                    HospitalElevatedCard {
+                        Text("방해금지 시간", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = HospitalBrand.TextStrong)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("방해금지 사용", fontSize = 19.sp, color = HospitalBrand.TextBody)
+                            Switch(checked = dndEnabled, onCheckedChange = { dndEnabled = it })
+                        }
+                        HorizontalDivider(color = HospitalBrand.OutlineSoft)
+                        TenMinuteTimePicker(
+                            timeHhMm = dndStart,
+                            onTimeChange = { dndStart = it },
+                            label = "방해금지 시작"
+                        )
+                        HorizontalDivider(color = HospitalBrand.OutlineSoft)
+                        TenMinuteTimePicker(
+                            timeHhMm = dndEnd,
+                            onTimeChange = { dndEnd = it },
+                            label = "방해금지 종료"
+                        )
+                    }
+                    // 2026-10-07 상태 정의: 등록번호를 넣기 전에는 누를 수 없게 흐리게 둡니다.
                     PrimaryBlueButton(
                         text = "등록하고 설명으로",
-                        enabled = tourPhase == null,
+                        trailingIcon = R.drawable.ic_lucide_arrow_right,
+                        enabled = tourPhase == null && patientReg.isNotBlank(),
                         onClick = {
                             focusManager.clearFocus(force = true)
                             vm.runAdminSetup(
@@ -242,7 +272,7 @@ fun EnrollPreopFlowScreen(
                     )
                     SecondaryOutlineButton(
                         text = "이미 등록된 번호로 설명 시작",
-                        enabled = tourPhase == null,
+                        enabled = tourPhase == null && patientReg.isNotBlank(),
                         onClick = {
                             vm.verifyEnrolledForTeach(patientReg) { studyId ->
                                 enrolledStudyId = studyId.takeIf { it.isNotBlank() }
@@ -407,19 +437,67 @@ fun EnrollPreopFlowScreen(
 
 @Composable
 private fun EnrollStepLabel(step: EnrollStep) {
-    HospitalElevatedCard {
-        StatusBadge(
-            text = when (step) {
-                EnrollStep.Register -> "1 / 3 등록"
-                EnrollStep.Teach -> "2 / 3 설명"
-                EnrollStep.Survey -> "3 / 3 수술전 설문"
+    // 2026-10-06 디자인: 1·2·3 원과 이음선. 지난 단계는 체크, 지금 단계는 남색.
+    val steps = listOf("등록", "설명", "수술전 설문")
+    val current = when (step) {
+        EnrollStep.Register -> 0
+        EnrollStep.Teach -> 1
+        EnrollStep.Survey -> 2
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${current + 1} / 3 ${steps[current]}"
             },
-            tone = StatusTone.Info
-        )
-        Text(
-            text = "등록 → 설명 → 수술전 설문",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        steps.forEachIndexed { index, name ->
+            val done = index < current
+            val active = index == current
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (done || active) HospitalBrand.Blue else HospitalBrand.SurfaceCanvas)
+                    .then(
+                        if (done || active) Modifier
+                        else Modifier.border(1.5.dp, HospitalBrand.TextFaint, CircleShape)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (done) {
+                    Icon(
+                        painterResource(R.drawable.ic_lucide_check),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else {
+                    Text(
+                        "${index + 1}",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (active) Color.White else HospitalBrand.TextLabel
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                name,
+                fontSize = 19.sp,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                color = if (active) HospitalBrand.Blue else HospitalBrand.TextLabel
+            )
+            if (index < steps.lastIndex) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 16.dp)
+                        .height(2.dp)
+                        .background(if (done) HospitalBrand.Blue else Color(0xFFD6DBE6))
+                )
+            }
+        }
     }
 }

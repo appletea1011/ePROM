@@ -53,6 +53,7 @@ import com.example.postopeprom.ui.components.EmphasizedSubmitButton
 import com.example.postopeprom.ui.components.HospitalElevatedCard
 import com.example.postopeprom.ui.components.IncompleteAnswersDialog
 import com.example.postopeprom.ui.components.IncompleteQuestionFrame
+import com.example.postopeprom.ui.components.QuestionTitleRow
 import com.example.postopeprom.ui.components.IntegerScaleAndSlider
 import com.example.postopeprom.ui.components.PrimaryBlueButton
 import com.example.postopeprom.ui.components.QuestionnairePageProgress
@@ -551,7 +552,9 @@ private fun PainControlSatisfactionPage(
     incomplete: Boolean
 ) {
     IncompleteQuestionFrame(incomplete = incomplete) {
-        Text("통증 조절 만족도", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        QuestionTitleRow {
+            Text("통증 조절 만족도", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        }
         Text(
             text = PainControlSatisfaction.QUESTION,
             style = MaterialTheme.typography.bodyLarge,
@@ -580,7 +583,9 @@ internal fun GlobalBurdenPage(
     incomplete: Boolean
 ) {
     IncompleteQuestionFrame(incomplete = incomplete) {
-        Text("A. 전반적 부담", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        QuestionTitleRow {
+            Text("A. 전반적 부담", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        }
         Text(
             text = OutpatientUsability.QUESTION_BURDEN,
             style = MaterialTheme.typography.bodyLarge,
@@ -615,11 +620,13 @@ internal fun UsabilityLikertPage(
         items.forEachIndexed { offset, item ->
             val index = start + offset
             IncompleteQuestionFrame(incomplete = OutpatientUsability.likertId(index) in incompleteIds) {
-                Text(
-                    text = if (numberItems) "${index + 1}. ${item.text}" else item.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
+                QuestionTitleRow {
+                    Text(
+                        text = if (numberItems) "${index + 1}. ${item.text}" else item.text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 IntegerScaleAndSlider(
                     value = scores.getOrNull(index),
                     onValueChange = { onScoreChange(index, it) },
