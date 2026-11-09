@@ -34,6 +34,8 @@ data class AdminWardExportRow(
 data class AdminOutpatientExportRow(
     val visitId: String,
     val patientRegistrationNumber: String,
+    /** 외래 방문 정보에서 고른 병동 Study ID. 없으면 「-」. */
+    val studyIdLabel: String = "-",
     val ageLabel: String,
     val sexLabel: String,
     val administeredOnLabel: String,
@@ -117,6 +119,7 @@ object AdminDataExportOverview {
         val sex = SexCode.fromCode(visit.sexCode)
         return AdminOutpatientExportRow(
             visitId = visit.visitId,
+            studyIdLabel = visit.studyId ?: "-",
             patientRegistrationNumber = visit.patientRegistrationNumber,
             ageLabel = visit.ageYears.toString(),
             sexLabel = sex?.labelKo ?: visit.sexCode,

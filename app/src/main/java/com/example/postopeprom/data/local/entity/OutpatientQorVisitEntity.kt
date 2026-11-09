@@ -7,8 +7,9 @@ import androidx.room.PrimaryKey
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
 
 /**
- * 외래 방문 QoR-15K. 병동 등록·알람·Study ID와 분리합니다.
- * 태블릿끼리 데이터를 나누지 않으므로 등록번호·나이·성별·시행일만 둡니다.
+ * 외래 방문 QoR-15K. 병동 등록·알람과 분리합니다.
+ * 태블릿끼리 데이터를 나누지 않으므로 등록번호·나이·성별·시행일을 둡니다.
+ * 2026-11-09부터 방문 정보에서 병동 Study ID를 함께 받습니다(해당없음이면 null). 분석 파일에서 병동과 이을 때 씁니다.
  */
 @Entity(
     tableName = "outpatient_qor_visits",
@@ -94,7 +95,9 @@ data class OutpatientQorVisitEntity(
     @ColumnInfo(name = "time_to_complete_sec")
     val timeToCompleteSec: Int? = null,
     @ColumnInfo(name = "active_fill_ms")
-    val activeFillMs: Long? = null
+    val activeFillMs: Long? = null,
+    @ColumnInfo(name = "study_id")
+    val studyId: String? = null
 ) {
     fun qor15Scores(): List<Int?> = listOf(
         qor15Breathing,

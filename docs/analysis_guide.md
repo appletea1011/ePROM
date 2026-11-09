@@ -1,6 +1,6 @@
 # Analysis guide
 
-보내기 **export_version 18**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
+보내기 **export_version 19**. 연구 계약은 [`DECISIONS.md`](DECISIONS.md). 열 이름·형은 코드 `AnalysisCatalog` / `ExportSchema.columns`가 원본이고, 이 파일은 **해석**이다.
 
 | 산출 | 역할 |
 |---|---|
@@ -13,21 +13,31 @@
 
 ## 태블릿에서 나오는 묶음
 
-**ANALYSIS** (관리자 「분석 파일 + 제한 연결파일 한 번에 보내기」 또는 「분석 파일만 보내기」) — 태블릿 Downloads에는 **5개만** 떨어진다.
+**ANALYSIS 폴더** (관리자 「분석 폴더 + 목록 한 번에 보내기」 또는 「분석 폴더만 보내기」) — 태블릿 Downloads 아래 `ePROM_<기기이름>_<시각>/` 폴더 하나가 생긴다.
 
-- `*_README.md`
-- `*.json` (원본. 알람·DND·추적 종료 배열도 여기)
-- `*_patients.csv` `*_assessments.csv` `*_outpatient_visits.csv` (표 3개)
+- `ePROM_ANALYSIS_*_README.md`
+- `ePROM_ANALYSIS_*.json` (원본. 알람·DND·추적 종료 배열도 여기)
+- `병동/<study_id>_<기기이름>.csv` — 병동 환자 1명당 파일 1개. 수술전 + 12시점 최대 13줄(활성화 전·다른 태블릿으로 넘긴 환자는 수술전만). 칸은 예전 `assessments`와 같다.
+- `외래/<study_id 또는 ID없음>_<시행일>_<기기이름>.csv` — 제출된 외래 방문 1건당 파일 1개. 칸은 예전 `outpatient_visits`에 `study_id`를 더한 것. 같은 Study ID·시행일이 겹치면 파일 이름 끝에 `visit_id` 앞 8자리가 붙는다.
 
-이벤트 CSV·provenance·manifest는 **기기에 쓰지 않고 열 사전에도 없다**. `file_map.csv`의 `on_device`는 실제로 나오는 파일만 yes다. 알람·DND·추적 종료는 JSON 배열로만 본다.
+이벤트 CSV·provenance·manifest는 **기기에 쓰지 않고 열 사전에도 없다**. `file_map.csv`의 `on_device`는 실제로 나오는 파일만 yes다. 알람·DND·추적 종료는 JSON 배열로만 본다. 환자 단위 값(활성화·도움 수준·DND·중단 등)은 분석 폴더에서는 JSON 환자 객체에만 있다.
 
-**RESTRICTED_LINKAGE** (별도 버튼)
+**목록** (별도 버튼 「목록만 보내기」, 제한 파일)
 
-- `ePROM_RESTRICTED_LINKAGE_*.csv` — `linkage_record_type`이 `ward`(study_id+등록번호) 또는 `outpatient`(visit_id+등록번호)
-- 분석 LLM·Hermes 프롬프트에 **넣지 않는다**
-- 제한 환경에서 등록번호로 붙인 뒤, ANALYSIS의 `age_years`·`sex`로 close-miss를 볼 수 있다. 최종 자료에는 등록번호 대신 비식별 longitudinal ID만 남긴다. 그 ID는 앱이 만들지 않는다.
+- `ePROM_목록_<기기이름>_<시각>.csv` (+ `_manifest.json`, SHA-256) — 분석 폴더 밖 Downloads에 따로 떨어진다.
+- 이 태블릿의 Study ID 1개 = 1줄. `record_type`이 `ward`(이 태블릿에 병동 기록 있음), `outpatient_only`(외래만 있고 병동은 다른 태블릿), `outpatient_no_study_id`(Study ID 없이 시행한 외래 1건).
+- 칸: `patient_registration_number`, 예전 `patients`의 환자 단위 칸, `status_preop`…`status_72h`, `postop_completed_count`, 외래 요약(`outpatient_visit_count`, `outpatient_last_administered_on`, `outpatient_visit_ids`). 통증·QoR 같은 시점별 결과는 넣지 않는다.
+- 등록번호가 있으므로 분석 LLM·Hermes 프롬프트에 **넣지 않는다**. 최종 자료에는 등록번호 대신 비식별 longitudinal ID만 남긴다. 그 ID는 앱이 만들지 않는다.
+- export_version 18까지의 `ePROM_RESTRICTED_LINKAGE_*.csv`(`linkage_record_type` + 등록번호)는 이 목록으로 바뀌었다.
 
-JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기 설정에 적은 값). CSV 행마다 없고 비어 있을 수 있다.
+`device_label`은 기기 설정에서 고른 이름(패드1~패드6). 직접 입력하지 않고 고르며, 고른 뒤 잠기고 바꿀 때만 관리자 PIN을 다시 받는다(2026-11-09). JSON 최상위와 목록 각 줄에 있고, 폴더·파일 이름에도 들어간다. 고르기 전에 보낸 파일은 빈 칸이거나 예전에 직접 입력한 이름(예: `UGIS2`)이며, 빈 칸이면 파일 이름은 `기기이름없음`.
+
+### export_version 19 변경 (2026-11-09)
+
+- 표 3개(`patients`/`assessments`/`outpatient_visits`)를 없애고 환자별 파일로 나눴다. 칸 이름·값 규칙은 그대로다.
+- 외래 방문 정보에서 병동 Study ID를 받는다. 외래 파일과 JSON `outpatient_visits[]`에 `study_id`가 생겼다(Study ID 없음·이전 방문은 빈 칸). 예전에는 등록번호로만 병동과 이었다.
+- `RESTRICTED_LINKAGE`와 `patients`를 목록 하나로 합쳤다.
+- provenance: `room_schema_version` 21, `configuration_version` `eprom-room21-feasibility-v1.3`.
 
 ### export_version 17 변경 (2026-09-29)
 
@@ -43,34 +53,36 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 
 | 파일 | 한 행 | 키 | 조인 |
 |---|---|---|---|
-| `patients.csv` | 병동 환자 1명 | `study_id` | — |
-| `assessments.csv` | 병동 시점 1개 | `study_id` + `timepoint` | `patients.study_id` |
-| `outpatient_visits.csv` | 외래 방문 1회 | `visit_id` | **없음** |
-| `restricted_linkage.csv` | 병동 환자 1명 또는 제출된 외래 1회 | ward는 `study_id`, outpatient는 `visit_id` | 등록번호. 분석 프롬프트 금지 |
+| `병동/<study_id>_<기기이름>.csv` (`ward_patient`) | 병동 시점 1개 (파일 하나 = 환자 1명) | `study_id` + `timepoint` | 목록·외래 파일의 `study_id` |
+| `외래/<study_id 또는 ID없음>_<시행일>_<기기이름>.csv` (`outpatient_visit`) | 외래 방문 1회 (파일 하나 = 방문 1건) | `visit_id` | `study_id`로 병동 파일. 빈 칸이면 잇지 않음 |
+| `ePROM_목록_<기기이름>_<시각>.csv` (`patient_list`) | 이 태블릿의 Study ID 1개 또는 Study ID 없는 외래 1회 | `study_id` | 등록번호 포함. 분석 프롬프트 금지 |
 
 연구 중단 시 `follow_up` 사건은 JSON에 자동으로 남는다. 정기 방문·비정기 지원·기술 사건은 더 이상 수집·보내지 않는다.
 
-`patients`의 DND 칸: `dnd_initial_enabled`, `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`. 끝 칸은 `staff_note`(연구진 시행·운영 메모) 다음에 `patient_experience_comment`(환자 구두의견, 연구진 선택 입력). 완료상태·시행맥락 칸은 없다.
+환자 단위 DND 칸(JSON 환자 객체, 표로는 목록): `dnd_initial_enabled`, `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`. 그 뒤 `staff_note`(연구진 시행·운영 메모), `patient_experience_comment`(환자 구두의견, 연구진 선택 입력). 완료상태·시행맥락 칸은 없다.
 
 ## 조인 / 하지 말 것
 
-붙는 것: `assessments.study_id` = `patients.study_id`. JSON의 알람·DND·추적 종료 배열도 병동 `study_id`.
+붙는 것: 병동 파일·JSON의 병동 `study_id`. 외래 파일·JSON `outpatient_visits[]`의 `study_id`가 있으면 같은 `study_id`의 병동과 붙인다(2026-11-09부터 외래 방문 정보에서 받음). JSON의 알람·DND·추적 종료 배열도 병동 `study_id`.
 
 붙이지 않는 것:
 
-- ANALYSIS 안에서 외래 `visit_id` → 병동 `study_id` (ANALYSIS에는 등록번호가 없음)
-- 등록번호로 분석표를 프롬프트에 넣어 조인 (등록번호는 `linkage_record_type`이 있는 LINKAGE에만)
+- 외래 `study_id`가 빈 칸인 방문(Study ID 없음, 2026-11-09 이전 방문)을 추측으로 병동에 붙이기. 이전 방문은 목록·예전 연결파일의 등록번호로 제한 환경에서만 붙인다.
+- 등록번호로 분석표를 프롬프트에 넣어 조인 (등록번호는 목록에만)
 - 한 JSON 환자 객체 안의 `assessments`에 외래 방문이 들어 있다고 가정 (외래는 최상위 `outpatient_visits`)
 
 ## 3대 태블릿 합본
 
 클라우드 동기화 없음. 각 보내기는 **그 기기 Room 스냅샷**. 앱은 합치지 않는다.
 
-합본 분석(유지):
+합본 순서(export_version 19):
 
-- 병동 `patients`/`assessments`는 `study_id` 패널
-- 외래는 `visit_id` 방문 단위로 **따로**
-- 병동 태블릿이 둘이면 `study_id`가 기기 간에 겹치지 않게 운영하거나, 합칠 때 `device_label`/`export_id`를 붙인다
+1. 태블릿마다 **가장 최근** 분석 폴더 하나와 목록 하나만 가져온다. 보내기는 매번 그때까지의 전체라 예전 폴더는 필요 없다.
+2. 세 목록을 위아래로 붙인 뒤 **등록번호로 더블체크**한다. 같은 `study_id`인데 `patient_registration_number`가 다르거나, 같은 등록번호인데 `study_id`가 다른 줄이 있으면 Study ID가 엇갈린 것이다. 앱은 같은 태블릿 안에서만 확인할 수 있어(외래 Study ID 입력 때) 태블릿 사이 대조는 이 단계에서 한다.
+3. 세 폴더의 `병동/`·`외래/` 파일을 한곳에 모은다. 파일 이름에 기기 이름이 있어 겹치지 않는다. 병동은 `study_id` 패널, 외래는 `visit_id` 방문 단위이며 `study_id`로 병동과 잇는다.
+4. Study ID는 태블릿 번호대 없이 운영한다(2026-11-09 결정). 새 등록이 기기 간에 겹치지 않게 하는 것은 운영이고, 2단계 대조가 안전장치다.
+
+- 2026-10-26 수집본에서 패드1·패드3 사이 Study ID 2개가 서로 다른 환자에게 엇갈려 쓰인 것을 등록번호로 확인했다. 이런 줄은 `study_id`만으로 합치지 말고 등록번호 기준으로 바로잡은 뒤 감사 기록을 남긴다.
 - `docs/sample_clinical_export/`는 한 DB에 병동+외래를 같이 넣은 예시이지 3대 합본이 아니다
 
 한 환자를 두 태블릿에서 나눠 진행한 경우(2026-10-06, export_version 18):
@@ -87,13 +99,13 @@ JSON `device_label`은 그 보내기 전체에 이름 하나(관리자가 기기
 
 - 기본 분모: `t0_activation_status=activated`인 대상자의 수술후 시점 중 `full_window_dnd_no_alert=1`이 아닌 시점.
 - `withdrawal_reason=discharge`이고 `withdrawn_at`가 있으면 `planned_at <= withdrawn_at`인 시점만 포함한다. **퇴원 사유로 중단을 확정한 시각**을 종료 기준으로 사용한다.
-- CSV는 `patients.withdrawn_at`, JSON은 환자 객체의 `discontinuation.withdrawn_at`이다. JSON의 사유는 `discontinuation.reason`이다.
+- 표로는 목록의 `withdrawn_at`, JSON은 환자 객체의 `discontinuation.withdrawn_at`이다. JSON의 사유는 `discontinuation.reason`이다.
 - 분석상 경계는 물리적 퇴원시각이 아니라 **병동 ePROM 추가 수집을 실제로 멈춘 시각**이다. 보통 `withdrawn_at`과 같지만, 확인 버튼이 늦게 눌렸으면 다를 수 있다. 이때 `withdrawn_at`(원시 버튼 시각)을 소급해 고치지 않는다. 동시대 운영기록으로 실제 중단 시각을 판정하고, 판정 근거와 조정한 시점을 분석 파일 밖 감사 기록에 남긴다. 앱은 이 예외를 자동으로 판단하지 않는다.
 - 다른 중단 사유이거나 시각이 없으면 이 기준으로 분모를 자르지 않는다. `status`, `is_withdrawn`, `missing_reason`만으로 분모를 바꾸지 않는다.
 - 분모에 속한 정규 창 내 완료가 분자다. DND 전체창 제외는 자발 제출 여부와 무관하다.
 - `discharge_datetime`은 **과거 실제 퇴원시각 보존용**이다. 신규로 채우지 않으며 v16 분모의 기준으로 사용하지 않는다. 과거 값도 중단 확정 시각으로 덮어쓰지 않는다.
 
-**all-scheduled** descriptive completion은 `status=completed` / `assessments` 행이다. Primary가 아닌 key secondary다.
+**all-scheduled** descriptive completion은 `status=completed` / 병동 파일 행이다. Primary가 아닌 key secondary다.
 
 `withdrawal_reason=patient_request`에는 ePROM만 멈춘 경우와 전체 동의철회가 섞여 있다. 앱은 둘을 구분하지 않으며, 임상 악화로 인한 일시 중단·재개도 기록하지 않는다(2026-09-29 확정). 외래 설문 대상 여부는 앱 밖 운영 절차로 판단한다.
 
@@ -157,9 +169,9 @@ Primary 제외의 source는 exported `full_window_dnd_no_alert`만이다 (창 **
 
 1. README
 2. ANALYSIS JSON 하나 (알람·DND·추적 종료 배열 포함)
-3. 표가 필요하면 patients / assessments / outpatient_visits
+3. 표가 필요하면 병동·외래 환자별 파일
 
-넣지 말 것: `restricted_linkage`, 등록번호, 없는 wide 84열. 이벤트 전용 CSV는 기기에 없음.
+넣지 말 것: 목록(`patient_list`), 예전 `restricted_linkage`, 등록번호, 없는 wide 84열. 이벤트 전용 CSV는 기기에 없음.
 
 ## 운영 로그 (앱 밖)
 
@@ -167,4 +179,4 @@ Primary 제외의 source는 exported `full_window_dnd_no_alert`만이다 (창 **
 
 ## 빠진 칸(의도)
 
-`satisfaction`, `device_use_frequency`, `free_text`(PROM), `window_closed`, `includes_qor15`, `target_hour`(assessments 표), `record_kind`, `activation_screen_failure`, `time_to_complete_sec`, `elapsed_completion_duration_sec`, `submitted_before_alarm`, `additional_instruction_count`, `onboarding_duration_sec`, `patient_experience_completion_status`, `patient_experience_admin_context`, provenance의 Git commit 칸. 정기 방문·비정기 지원·기술 사건 파일. 이벤트 전용 CSV(`notification_events`/`dnd_history`/`follow_up`/`provenance`).
+`satisfaction`, `device_use_frequency`, `free_text`(PROM), `window_closed`, `includes_qor15`, `target_hour`(병동 파일), `record_kind`, `activation_screen_failure`, `time_to_complete_sec`, `elapsed_completion_duration_sec`, `submitted_before_alarm`, `additional_instruction_count`, `onboarding_duration_sec`, `patient_experience_completion_status`, `patient_experience_admin_context`, provenance의 Git commit 칸. 정기 방문·비정기 지원·기술 사건 파일. 이벤트 전용 CSV(`notification_events`/`dnd_history`/`follow_up`/`provenance`).

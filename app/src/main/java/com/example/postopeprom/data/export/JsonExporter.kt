@@ -314,6 +314,8 @@ class JsonExporter(
         itemObj {
             val scores = visit.qor15Scores()
             field("visit_id", visit.visitId)
+            // 외래 방문 정보에서 받은 병동 Study ID(export_version 19). Study ID 없음·예전 방문은 null.
+            field("study_id", visit.studyId)
             field("age_years", visit.ageYears)
             field("sex", visit.sexCode)
             field("administered_on", date(visit.administeredOnEpochMs).ifEmpty { null })

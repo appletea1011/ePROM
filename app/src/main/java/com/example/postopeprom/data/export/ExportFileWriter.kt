@@ -26,13 +26,18 @@ object ExportFileWriter {
         val extraNames: List<String> = emptyList()
     )
 
+    /**
+     * 이름에 `/` 가 있으면 다운로드 아래 하위 폴더에 씁니다(export_version 19의 환자별 폴더).
+     */
     fun writeNamedTexts(context: Context, files: Map<String, String>): WrittenFiles {
-        files.forEach { (name, body) ->
+        files.forEach { (path, body) ->
+            val (folder, name) = splitPath(path)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                writeMediaStoreFile(context, name, mimeFor(name), body)
+                writeMediaStoreFile(context, name, mimeFor(name), body, folder)
             } else {
-                val dir = context.applicationContext.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+                val base = context.applicationContext.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
                     ?: error("외부 저장소를 사용할 수 없습니다.")
+                val dir = if (folder.isEmpty()) base else File(base, folder)
                 if (!dir.exists() && !dir.mkdirs()) error("저장 폴더를 만들 수 없습니다.")
                 File(dir, name).writeText(body, Charsets.UTF_8)
             }
@@ -41,9 +46,23 @@ object ExportFileWriter {
         return WrittenFiles(
             csvName = names.firstOrNull { it.endsWith(".csv") }.orEmpty(),
             jsonName = names.firstOrNull { it.endsWith(".json") && !it.contains("manifest") }.orEmpty(),
-            hint = "다운로드: ${names.joinToString(", ")}",
+            hint = "다운로드: ${summarize(names)}",
             extraNames = names
         )
+    }
+
+    /** `a/b/c.csv` → (`a/b`, `c.csv`). */
+    internal fun splitPath(path: String): Pair<String, String> {
+        val slash = path.lastIndexOf('/')
+        return if (slash < 0) "" to path else path.substring(0, slash) to path.substring(slash + 1)
+    }
+
+    /** 폴더에 담긴 파일은 「폴더/ (N개)」로 줄여 보입니다. */
+    internal fun summarize(paths: List<String>): String {
+        val top = paths.groupBy { it.substringBefore('/', missingDelimiterValue = "") }
+        val loose = top[""].orEmpty()
+        val folders = top.filterKeys { it.isNotEmpty() }.map { (folder, inside) -> "$folder/ (파일 ${inside.size}개)" }
+        return (folders + loose).joinToString(", ")
     }
 
     /** MediaStore는 MIME과 맞지 않는 확장자를 덧붙입니다(README가 `.md.json`으로 저장되던 원인). */
@@ -86,13 +105,17 @@ object ExportFileWriter {
         context: Context,
         displayName: String,
         mimeType: String,
-        body: String
+        body: String,
+        folder: String = ""
     ) {
         val resolver = context.applicationContext.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                if (folder.isEmpty()) Environment.DIRECTORY_DOWNLOADS else "${Environment.DIRECTORY_DOWNLOADS}/$folder"
+            )
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)

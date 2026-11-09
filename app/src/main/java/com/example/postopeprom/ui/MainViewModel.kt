@@ -8,6 +8,7 @@ import com.example.postopeprom.BuildConfig
 import com.example.postopeprom.data.ActivationResult
 import com.example.postopeprom.data.DuplicateRegistrationException
 import com.example.postopeprom.data.EnsurePreopResult
+import com.example.postopeprom.data.AnalysisExportSnapshot
 import com.example.postopeprom.data.PostOpRepository
 import com.example.postopeprom.data.StudyDiscontinuationOutcome
 import com.example.postopeprom.data.StartOutpatientVisitResult
@@ -18,7 +19,9 @@ import com.example.postopeprom.data.export.ExportLog
 import com.example.postopeprom.data.export.ExportManifest
 import com.example.postopeprom.data.export.ExportSchema
 import com.example.postopeprom.data.export.JsonExporter
-import com.example.postopeprom.data.export.LinkageExporter
+import com.example.postopeprom.data.export.PatientListExporter
+import com.example.postopeprom.data.export.ExportNames
+import com.example.postopeprom.data.export.AnalysisCatalog
 import com.example.postopeprom.domain.ActivationFailureReason
 import java.util.UUID
 import com.example.postopeprom.data.local.AppDatabase
@@ -39,6 +42,8 @@ import com.example.postopeprom.domain.KoreanRelativeDateTime
 import com.example.postopeprom.domain.ReminderSlotOptions
 import com.example.postopeprom.domain.SurgeryEndDateTime
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
+import com.example.postopeprom.domain.DeviceNames
+import com.example.postopeprom.domain.OutpatientStudyIdRules
 import com.example.postopeprom.domain.OutpatientVisitRules
 import com.example.postopeprom.domain.SexCode
 import com.example.postopeprom.domain.FollowUpEndStatus
@@ -169,7 +174,11 @@ data class OutpatientQorUiState(
     val visitId: String? = null,
     val patientRegistrationNumber: String = "",
     val preparing: Boolean = false,
-    val submitted: Boolean = false
+    val submitted: Boolean = false,
+    /** 병동 Study ID(Study ID 없음이면 null). 제출 화면에 보입니다. */
+    val studyId: String? = null,
+    /** 이 태블릿 병동 기록과 맞지 않을 때 확인창 문구. 확인하면 그대로 시작합니다(2026-11-09). */
+    val studyIdWarning: String? = null
 )
 
 data class UiState(
@@ -639,7 +648,7 @@ class MainViewModel(
                 val hint = writeAnalysisBundle(context)
                 _uiState.value = _uiState.value.copy(
                     message = "",
-                    snackbarMessage = "분석 파일 저장됨 — $hint. 연결정보는 별도 버튼으로 보내세요."
+                    snackbarMessage = "분석 폴더 저장됨 — $hint. 목록(등록번호)은 별도 버튼으로 보내세요."
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -650,7 +659,7 @@ class MainViewModel(
         }
     }
 
-    /** WP-8: PIN 한 번으로 분석 파일과 제한 연결파일을 차례로 저장합니다. 파일은 따로 보관합니다. */
+    /** WP-8: PIN 한 번으로 분석 폴더와 목록(등록번호)을 차례로 저장합니다. 둘은 따로 보관합니다. */
     fun exportBothBundles(context: Context, pin: String) {
         viewModelScope.launch {
             if (!verifyAdminPinInternal(pin)) {
@@ -663,14 +672,14 @@ class MainViewModel(
                     writeLinkageBundle(context)
                 } catch (e: Exception) {
                     _uiState.value = _uiState.value.copy(
-                        message = "분석 파일은 저장했지만 연결파일 보내기 실패: ${e.message ?: e.javaClass.simpleName}"
+                        message = "분석 폴더는 저장했지만 목록 보내기 실패: ${e.message ?: e.javaClass.simpleName}"
                     )
                     refreshExportLog(context)
                     return@launch
                 }
                 _uiState.value = _uiState.value.copy(
                     message = "",
-                    snackbarMessage = "분석 파일($analysisHint)과 제한 연결파일($linkageHint)을 저장했습니다. 두 묶음을 분리해 보관하세요."
+                    snackbarMessage = "분석 폴더($analysisHint)와 목록($linkageHint)을 저장했습니다. 둘을 분리해 보관하세요."
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -691,7 +700,6 @@ class MainViewModel(
 
     private suspend fun writeAnalysisBundle(context: Context): String {
         val snapshot = repository.loadAnalysisExportSnapshot(BuildConfig.VERSION_NAME)
-        val csv = CsvExporter().exportBundle(snapshot.rows, snapshot.outpatientVisits)
         val exportId = "ANL-${UUID.randomUUID()}"
         val generatedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date())
         val provenance = AnalysisProvenance(
@@ -707,7 +715,7 @@ class MainViewModel(
             snapshot.side,
             provenance
         )
-        val written = writeAnalysisExport(context, csv, json)
+        val written = writeAnalysisExport(context, snapshot, json)
         ExportLog.recordAnalysis(context, System.currentTimeMillis())
         return written.hint
     }
@@ -722,35 +730,40 @@ class MainViewModel(
                 val hint = writeLinkageBundle(context)
                 _uiState.value = _uiState.value.copy(
                     message = "",
-                    snackbarMessage = "제한 연결파일 저장됨 — $hint. 분석 파일과 분리해 보관하세요."
+                    snackbarMessage = "목록 저장됨 — $hint. 분석 폴더와 분리해 보관하세요."
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
-                    message = "연결파일 보내기 실패: ${e.message ?: e.javaClass.simpleName}"
+                    message = "목록 보내기 실패: ${e.message ?: e.javaClass.simpleName}"
                 )
             }
             refreshExportLog(context)
         }
     }
 
+    /**
+     * 목록(제한 파일, export_version 19): 이 태블릿의 Study ID 1개 = 1줄 + 등록번호. 분석 폴더 밖 다운로드에 따로 둡니다.
+     */
     private suspend fun writeLinkageBundle(context: Context): String {
-        val exportId = "LINK-${UUID.randomUUID()}"
-        val generatedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
-            .format(Date())
-        val linkage = repository.loadLinkageExportSnapshot()
-        val csv = LinkageExporter.export(
-            patients = linkage.patients,
-            outpatientVisits = linkage.outpatientVisits,
-            exportId = exportId,
-            generatedAt = generatedAt
+        val exportId = "LIST-${UUID.randomUUID()}"
+        val now = Date()
+        val generatedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(now)
+        val snapshot = repository.loadPatientListExportSnapshot(BuildConfig.VERSION_NAME)
+        val csv = PatientListExporter().export(
+            patients = snapshot.patients,
+            rows = snapshot.rows,
+            outpatientVisits = snapshot.outpatientVisits,
+            deviceLabel = snapshot.deviceLabel,
+            exportedAt = generatedAt
         )
-        val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val csvName = "ePROM_RESTRICTED_LINKAGE_${ts}.csv"
-        val manifestName = "ePROM_RESTRICTED_LINKAGE_${ts}_manifest.json"
+        val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(now)
+        val tag = ExportNames.deviceTag(snapshot.deviceLabel)
+        val csvName = ExportNames.listFileName(tag, ts)
+        val manifestName = ExportNames.listManifestName(tag, ts)
         val csvBytes = csv.toByteArray(Charsets.UTF_8)
         val manifest = ExportManifest.json(
             exportId = exportId,
-            packageKind = "RESTRICTED_LINKAGE",
+            packageKind = AnalysisCatalog.PACKAGE_LIST,
             generatedAt = generatedAt,
             schemaVersion = ExportSchema.VERSION,
             appVersion = BuildConfig.VERSION_NAME,
@@ -770,22 +783,28 @@ class MainViewModel(
         return written.hint
     }
 
+    /**
+     * 분석 폴더(export_version 19): 다운로드/ePROM_<기기이름>_<시각>/ 아래 README·JSON과
+     * 병동/<study_id>_<기기이름>.csv(환자 1명), 외래/<study_id>_<시행일>_<기기이름>.csv(방문 1건).
+     */
     private fun writeAnalysisExport(
         context: Context,
-        csv: com.example.postopeprom.data.export.AnalysisCsvBundle,
+        snapshot: AnalysisExportSnapshot,
         json: String
     ): ExportFileWriter.WrittenFiles {
         val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        return ExportFileWriter.writeNamedTexts(
-            context.applicationContext,
-            linkedMapOf(
-                "ePROM_ANALYSIS_${ts}_README.md" to ExportSchema.analystReadme(),
-                "ePROM_ANALYSIS_${ts}.json" to json,
-                "ePROM_ANALYSIS_${ts}_patients.csv" to csv.patients,
-                "ePROM_ANALYSIS_${ts}_assessments.csv" to csv.assessments,
-                "ePROM_ANALYSIS_${ts}_outpatient_visits.csv" to csv.outpatientVisits
-            )
+        val tag = ExportNames.deviceTag(snapshot.deviceLabel)
+        val folder = ExportNames.analysisFolder(tag, ts)
+        val csv = CsvExporter()
+        val files = linkedMapOf(
+            "$folder/ePROM_ANALYSIS_${ts}_README.md" to ExportSchema.analystReadme(),
+            "$folder/ePROM_ANALYSIS_${ts}.json" to json
         )
+        csv.exportWardPatientFiles(snapshot.rows, tag).forEach { (path, body) -> files["$folder/$path"] = body }
+        csv.exportOutpatientVisitFiles(snapshot.outpatientVisits, tag).forEach { (path, body) ->
+            files["$folder/$path"] = body
+        }
+        return ExportFileWriter.writeNamedTexts(context.applicationContext, files)
     }
 
     /** 전달 화면에서 빠진 도움 수준을 기록합니다(WP-4). 저장 뒤 전달 대기 목록을 다시 읽습니다. */
@@ -1934,11 +1953,33 @@ class MainViewModel(
         }
     }
 
-    fun saveDeviceLabel(label: String) {
+    /**
+     * 기기 이름을 목록(패드1~패드6)에서 고릅니다(2026-11-09). 이미 고른 이름을 바꿀 때만 관리자 PIN이 필요합니다.
+     */
+    fun chooseDeviceLabel(label: String, pin: String?) {
         viewModelScope.launch {
-            repository.setDeviceLabel(label)
-            _uiState.value = _uiState.value.copy(deviceLabel = label.trim(), message = "")
-            showTransientToast("기기 이름이 저장되었습니다.")
+            val next = label.trim()
+            if (!DeviceNames.isChosen(next)) {
+                _uiState.value = _uiState.value.copy(message = "기기 이름을 목록에서 고르세요.")
+                return@launch
+            }
+            val current = _uiState.value.deviceLabel
+            if (DeviceNames.needsPinToChange(current, next) && (pin == null || !verifyAdminPinInternal(pin))) {
+                _uiState.value = _uiState.value.copy(message = "PIN이 올바르지 않습니다.")
+                return@launch
+            }
+            repository.setDeviceLabel(next)
+            _uiState.value = _uiState.value.copy(deviceLabel = next, message = "")
+            showTransientToast("기기 이름을 $next(으)로 정했습니다.")
+        }
+    }
+
+    /** 기기 이름 바꾸기 전에 관리자 PIN만 확인합니다. */
+    fun checkAdminPin(pin: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = verifyAdminPinInternal(pin)
+            if (!ok) _uiState.value = _uiState.value.copy(message = "PIN이 올바르지 않습니다.")
+            onResult(ok)
         }
     }
 
@@ -2350,7 +2391,10 @@ class MainViewModel(
         registrationNumber: String,
         ageYearsRaw: String,
         sexCode: String?,
-        administeredOnIsoDate: String
+        administeredOnIsoDate: String,
+        studyName: String,
+        studySerial: Int,
+        mismatchConfirmed: Boolean = false
     ) {
         val current = _uiState.value.outpatientQor
         if (OutpatientStartGuard.shouldIgnoreStart(
@@ -2383,6 +2427,11 @@ class MainViewModel(
             _uiState.value = _uiState.value.copy(message = "시행일을 확인해 주세요.")
             return
         }
+        OutpatientStudyIdRules.choiceProblem(studyName)?.let { problem ->
+            _uiState.value = _uiState.value.copy(message = problem)
+            return
+        }
+        val studyId = OutpatientStudyIdRules.resolve(studyName, studySerial)
         if (inspectSessionActive()) {
             _uiState.value = _uiState.value.copy(
                 outpatientQor = OutpatientQorUiState(
@@ -2410,7 +2459,9 @@ class MainViewModel(
                         ageYears = age,
                         sexCode = sexCode.orEmpty(),
                         administeredOnEpochMs = administeredOn,
-                        nowMs = System.currentTimeMillis()
+                        nowMs = System.currentTimeMillis(),
+                        studyId = studyId,
+                        mismatchConfirmed = mismatchConfirmed
                     )
                 ) {
                     is StartOutpatientVisitResult.Ok -> {
@@ -2418,7 +2469,8 @@ class MainViewModel(
                             outpatientQor = OutpatientQorUiState(
                                 visitId = result.session.visitId,
                                 patientRegistrationNumber = result.session.patientRegistrationNumber,
-                                preparing = false
+                                preparing = false,
+                                studyId = studyId
                             ),
                             message = ""
                         )
@@ -2427,6 +2479,12 @@ class MainViewModel(
                         _uiState.value = _uiState.value.copy(
                             outpatientQor = OutpatientQorUiState(),
                             message = result.message
+                        )
+                    }
+                    is StartOutpatientVisitResult.NeedsConfirmation -> {
+                        _uiState.value = _uiState.value.copy(
+                            outpatientQor = OutpatientQorUiState(studyIdWarning = result.message),
+                            message = ""
                         )
                     }
                 }
@@ -2438,6 +2496,17 @@ class MainViewModel(
             }
         }
     }
+
+    /** 외래 Study ID 확인창을 닫습니다(시작하지 않음). */
+    fun dismissOutpatientStudyIdWarning() {
+        _uiState.value = _uiState.value.copy(
+            outpatientQor = _uiState.value.outpatientQor.copy(studyIdWarning = null)
+        )
+    }
+
+    /** 등록번호로 이 태블릿 병동 Study ID를 찾습니다. 없으면 null. */
+    suspend fun suggestWardStudyId(registrationNumber: String): String? =
+        if (inspectSessionActive()) null else repository.suggestWardStudyId(registrationNumber)
 
     fun resetOutpatientForm() {
         outpatientStartJob?.cancel()

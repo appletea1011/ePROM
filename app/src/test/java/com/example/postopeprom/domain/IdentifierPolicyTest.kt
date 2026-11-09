@@ -2,7 +2,7 @@ package com.example.postopeprom.domain
 
 import com.example.postopeprom.data.export.AnalysisEventsExporter
 import com.example.postopeprom.data.export.ExportSchema
-import com.example.postopeprom.data.export.LinkageExporter
+import com.example.postopeprom.data.export.PatientListExporter
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,14 +19,20 @@ class IdentifierPolicyTest {
     }
 
     @Test
-    fun linkage_has_only_mapping_columns() {
-        assertTrue(LinkageExporter.header.contains("study_id"))
-        assertTrue(LinkageExporter.header.contains("visit_id"))
-        assertTrue(LinkageExporter.header.contains("linkage_record_type"))
-        assertTrue(LinkageExporter.header.contains("patient_registration_number"))
-        assertFalse(LinkageExporter.header.contains("age_years"))
-        assertFalse(LinkageExporter.header.contains("sex"))
-        assertFalse(LinkageExporter.containsOutcomeOrEventColumns(LinkageExporter.header.joinToString(",")))
+    fun patient_list_holds_registration_but_no_timepoint_outcomes() {
+        val header = ExportSchema.patientListHeader
+        assertTrue(header.contains("study_id"))
+        assertTrue(header.contains("patient_registration_number"))
+        assertTrue(header.contains("record_type"))
+        assertFalse(header.contains("age_years"))
+        assertFalse(header.contains("sex"))
+        assertFalse(PatientListExporter.containsOutcomeColumns(header.joinToString(",")))
+    }
+
+    @Test
+    fun outpatient_file_links_by_study_id_not_registration() {
+        assertTrue(ExportSchema.outpatientHeader.contains("study_id"))
+        assertFalse(ExportSchema.outpatientHeader.contains("patient_registration_number"))
     }
 
     @Test

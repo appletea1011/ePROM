@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,16 @@ import com.example.postopeprom.ui.staff.staffTourTarget
 import com.example.postopeprom.ui.components.PrimaryBlueButton
 import com.example.postopeprom.ui.components.SecondaryOutlineButton
 import com.example.postopeprom.ui.components.TrackUnsavedChange
+import com.example.postopeprom.R
+import com.example.postopeprom.domain.DeviceNames
+import com.example.postopeprom.ui.components.AppConfirmDialog
+import com.example.postopeprom.ui.components.QuietTextButton
+import com.example.postopeprom.ui.components.SelectableChoiceRow
+import com.example.postopeprom.ui.theme.HospitalBrand
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 
 /**
  * 기기 최초 셋업용 권한 점검 탭.
@@ -157,36 +168,14 @@ private fun DeviceOpsSettings(
     uiState: UiState,
     modifier: Modifier = Modifier
 ) {
-    var deviceLabel by remember { mutableStateOf(uiState.deviceLabel) }
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
-    LaunchedEffect(uiState.deviceLabel) {
-        deviceLabel = uiState.deviceLabel
-    }
-    // PIN 입력칸은 대신 제출하지 않습니다(보안 입력). 기기 이름만 저장 여부를 묻습니다.
-    TrackUnsavedChange(
-        key = "device.label",
-        order = 1,
-        label = "기기 이름",
-        dirty = deviceLabel.trim() != uiState.deviceLabel
-    ) {
-        vm.saveDeviceLabel(deviceLabel)
-        true
-    }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Text("기기·보안", style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(
-        value = deviceLabel,
-        onValueChange = { deviceLabel = it },
-        label = { Text("기기 이름") },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true
-    )
-    PrimaryBlueButton(
-        text = "기기 이름 저장",
-        onClick = { vm.saveDeviceLabel(deviceLabel) }
-    )
+    DeviceNamePicker(vm = vm, current = uiState.deviceLabel)
+    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+    Text("관리자 PIN 변경", style = MaterialTheme.typography.titleSmall)
     OutlinedTextField(
         value = currentPin,
         onValueChange = { currentPin = it },
@@ -228,3 +217,116 @@ private data class PermissionItem(
     val granted: Boolean,
     val onRequest: () -> Unit
 )
+
+/**
+ * 기기 이름: 패드1~패드6 중에서 고르고 잠급니다(2026-11-09).
+ * 처음(빈 칸·예전 직접 입력 이름)에는 바로 고르고, 이미 고른 이름은 관리자 PIN을 다시 넣어야 바꿉니다.
+ */
+@Composable
+private fun DeviceNamePicker(vm: MainViewModel, current: String) {
+    val chosen = DeviceNames.isChosen(current)
+    var editing by remember(current) { mutableStateOf(!chosen) }
+    var verifiedPin by remember(current) { mutableStateOf<String?>(null) }
+    var askPin by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf<String?>(null) }
+
+    Text("기기 이름", style = MaterialTheme.typography.titleSmall)
+    if (!editing) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(current, style = MaterialTheme.typography.headlineSmall)
+            Icon(
+                painterResource(R.drawable.ic_lucide_lock),
+                contentDescription = "잠김",
+                tint = HospitalBrand.TextMuted,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Text(
+            "보내기 폴더·목록 파일 이름에 들어갑니다. 바꾸려면 관리자 PIN이 필요합니다.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        SecondaryOutlineButton(
+            text = "기기 이름 바꾸기",
+            onClick = {
+                pinInput = ""
+                askPin = true
+            }
+        )
+    } else {
+        Text(
+            when {
+                chosen -> "새 이름을 고르세요. 지금: $current"
+                current.isNotBlank() -> "예전에 직접 입력한 이름(「$current」) 대신 패드 번호를 고르세요."
+                else -> "이 태블릿의 패드 번호를 고르세요. 태블릿마다 다르게 고릅니다."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        DeviceNames.CHOICES.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { name ->
+                    SelectableChoiceRow(
+                        title = name,
+                        selected = name == current,
+                        onClick = { if (name != current) pending = name },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+        if (chosen) {
+            QuietTextButton(text = "그대로 두기", onClick = { editing = false; verifiedPin = null })
+        }
+    }
+
+    if (askPin) {
+        AppConfirmDialog(
+            title = "관리자 PIN 확인",
+            confirmText = "확인",
+            onConfirm = {
+                val pin = pinInput
+                vm.checkAdminPin(pin) { ok ->
+                    if (ok) {
+                        verifiedPin = pin
+                        editing = true
+                    }
+                }
+                askPin = false
+            },
+            onDismiss = { askPin = false },
+            body = AnnotatedString("기기 이름을 바꾸려면 관리자 PIN을 다시 입력하세요."),
+            confirmEnabled = pinInput.isNotBlank(),
+            extraContent = {
+                OutlinedTextField(
+                    value = pinInput,
+                    onValueChange = { pinInput = it },
+                    label = { Text("관리자 PIN") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        )
+    }
+
+    pending?.let { next ->
+        AppConfirmDialog(
+            title = "기기 이름을 ${next}(으)로 정할까요?",
+            confirmText = "정하기",
+            onConfirm = {
+                vm.chooseDeviceLabel(next, verifiedPin)
+                pending = null
+                editing = false
+                verifiedPin = null
+            },
+            onDismiss = { pending = null },
+            body = AnnotatedString(
+                "보내기 폴더·목록 파일 이름에 들어갑니다. 정한 뒤에는 잠기고, 바꾸려면 관리자 PIN이 필요합니다. " +
+                    "이미 보낸 파일의 이름은 바뀌지 않습니다."
+            )
+        )
+    }
+}

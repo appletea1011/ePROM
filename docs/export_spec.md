@@ -4,16 +4,16 @@
 
 데이터 보내기는 **두 개의 독립 동작**입니다. 둘 다 공용 Downloads에 저장합니다.
 
-1. **ANALYSIS** — 가명 `study_id`만 참가자 키. LLM용 JSON, 표 3개 CSV, README.
-2. **RESTRICTED_LINKAGE** — `linkage_record_type=ward|outpatient`. 병동은 `study_id`+등록번호, 제출된 외래는 `visit_id`+등록번호. PROM/outcome/event/나이/성별/시행일 없음.
+1. **ANALYSIS 폴더** — `Download/ePROM_<기기이름>_<시각>/`. 가명 `study_id`만 참가자 키. LLM용 JSON, README, `병동/<study_id>_<기기이름>.csv`(환자 1명, 수술전 + 12시점), `외래/<study_id 또는 ID없음>_<시행일>_<기기이름>.csv`(방문 1건). 같은 Study ID·시행일이 겹치는 외래는 이름 끝에 `visit_id` 앞 8자리를 붙인다.
+2. **목록(RESTRICTED_LIST)** — `Download/ePROM_목록_<기기이름>_<시각>.csv` + `_manifest.json`(SHA-256). Study ID 1개 = 1줄. `record_type=ward|outpatient_only|outpatient_no_study_id`, 등록번호, 예전 `patients`의 환자 단위 칸, 시점별 상태(`status_preop`…`status_72h`), `postop_completed_count`, 외래 요약. 통증·QoR 같은 시점별 결과·나이·성별은 넣지 않는다. 예전 RESTRICTED_LINKAGE를 대신한다.|outpatient`. 병동은 `study_id`+등록번호, 제출된 외래는 `visit_id`+등록번호. PROM/outcome/event/나이/성별/시행일 없음.
 
 - JSON: `study_id` 단위 중첩. LLM 분석의 원본.
-- CSV: `patients` (1행/환자) + `assessments` (1행/시점) + `outpatient_visits` (1행/방문). wide 84열은 없습니다.
+- CSV: 병동 파일(1행/시점, 파일 1개 = 환자 1명, 칸은 예전 `assessments`) + 외래 파일(1행/방문, 칸은 예전 `outpatient_visits` + `study_id`) + 목록(제한). wide 84열은 없습니다.
 - 이벤트는 JSON 배열로만 넣습니다. 태블릿은 이벤트 CSV를 쓰지 않습니다.
-- manifest·SHA-256은 아직 미구현입니다. 구현 시 파일 생성 후 companion manifest에 기록할 예정입니다.
+- 분석 폴더의 manifest·SHA-256은 아직 미구현입니다. 목록에는 manifest·SHA-256이 있습니다.
 - 컬럼 사전: 코드의 `AnalysisCatalog` / `ExportSchema.columns`와 동일. 생성 파일: `docs/sample_clinical_export/data_dictionary.csv`, `file_map.csv`.
 
-`export_version`: **18**. 분석 파일에는 `patient_registration_number`가 없습니다. 태블릿 ANALYSIS는 README + JSON + 표 3개만 씁니다. 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. `additional_instruction_count`·`onboarding_duration_sec`·`patient_experience_completion_status`·`patient_experience_admin_context`는 Room에만 남고 보내지 않습니다. `staff_note`는 `patient_experience_comment` 왼쪽 칸입니다. `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`는 `dnd_initial_enabled` 다음에 있습니다.
+`export_version`: **19**. 분석 폴더에는 `patient_registration_number`가 없습니다. 태블릿 분석 폴더는 README + JSON + 병동·외래 환자별 파일만 씁니다. 외래 `study_id`는 방문 정보에서 고른 병동 Study ID입니다(Study ID 없음·2026-11-09 이전 방문은 빈 칸). 정기 방문·비정기 지원·기술 사건은 보내지 않습니다. `additional_instruction_count`·`onboarding_duration_sec`·`patient_experience_completion_status`·`patient_experience_admin_context`는 Room에만 남고 보내지 않습니다. `staff_note`는 `patient_experience_comment` 왼쪽 칸입니다. `dnd_initial_start_minute_of_day`, `dnd_initial_end_minute_of_day`, `dnd_change_count`는 `dnd_initial_enabled` 다음에 있습니다.
 
 Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당시 effective DND로 덮이고 표시된 알람이 0**일 때만 참입니다. 이 값을 Primary 제외의 source로 씁니다. `dnd_change_count`는 QC용이며, 이력만으로 DND 구간을 완전히 재구성하지는 않습니다. `quiet_hours`(창의 50% 겹침)는 신규 부여하지 않고 내보내기에도 넣지 않습니다.
 
@@ -21,9 +21,9 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 
 1. `*_README.md`
 2. `*_ANALYSIS_*.json`
-3. 표가 필요하면 같은 시각의 patients / assessments / outpatient_visits CSV
+3. 표가 필요하면 같은 폴더의 `병동/`·`외래/` 파일
 
-`RESTRICTED_LINKAGE`는 넣지 않습니다.
+목록(예전 `RESTRICTED_LINKAGE`)은 넣지 않습니다.
 
 ## 공통 규칙
 - Encoding: UTF-8 (CSV는 BOM 포함, 엑셀 한글 깨짐 방지).
@@ -41,7 +41,7 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 - `pending` — 아직 등록 중이고 입력 창 전. 수술전 미제출도 pending
 - `active` — 아직 등록 중이고 지금 입력 창 안
 
-연구 중단 여부·사유는 `patients`의 `is_withdrawn` / `withdrawal_reason` / `withdrawn_at`에 있습니다. 분석 status에 `discontinued`는 없습니다.
+연구 중단 여부·사유는 JSON 환자 객체(표로는 목록)의 `is_withdrawn` / `withdrawal_reason` / `withdrawn_at`에 있습니다. 분석 status에 `discontinued`는 없습니다.
 
 ## missing_reason
 - `refused` — 환자가 「이번 설문만 거부」
@@ -80,7 +80,7 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 ## JSON
 ```json
 {
-  "export_version": 18,
+  "export_version": 19,
   "app_version": "1.85",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-14T09:00:00+09:00",
@@ -103,7 +103,7 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
     }
   ],
   "outpatient_visits": [
-    { "visit_id": "v1", "opened_at": "2026-09-11T14:02:00+09:00" }
+    { "visit_id": "v1", "study_id": "Welpass-001", "opened_at": "2026-09-11T14:02:00+09:00" }
   ],
   "notification_events": [],
   "dnd_policy_history": [],
@@ -112,13 +112,13 @@ Primary DND exclusion 컬럼 `full_window_dnd_no_alert`는 **창 전체가 당�
 ```
 
 - 분석 JSON은 `study_id`로만 묶습니다. 등록번호는 넣지 않습니다.
-- `outpatient_visits`는 환자 객체 안이 아니라 **파일 최상위**입니다. 병동 태블릿과 외래 태블릿이 다르면 한쪽 ANALYSIS에만 있습니다. 등록번호로 붙이는 매핑은 RESTRICTED_LINKAGE에만 있습니다. 3대 운영은 [`DECISIONS.md`](DECISIONS.md) 「Multi-tablet」.
+- `outpatient_visits`는 환자 객체 안이 아니라 **파일 최상위**입니다. 병동 태블릿과 외래 태블릿이 다르면 한쪽 ANALYSIS에만 있습니다. 방문의 `study_id`로 병동과 붙입니다. 등록번호는 목록에만 있습니다. 3대 운영은 [`DECISIONS.md`](DECISIONS.md) 「Multi-tablet」.
 - `prom`은 제출 확정된 평가에만 있습니다. QOR-15는 preop·24h·48h·72h에만 `qor15` 객체로 넣습니다.
 - 연구 중단 환자는 객체에 `discontinuation`이 붙습니다.
 - `posted/shown`과 환자가 실제로 인지한 acknowledgement는 다릅니다.
 
 ## Analysis notes
-- Primary는 alert-opportunity protocol-adherent completion입니다. all-scheduled descriptive completion(`status=completed` / assessments 행)은 key secondary이며 Primary가 아닙니다.
+- Primary는 alert-opportunity protocol-adherent completion입니다. all-scheduled descriptive completion(`status=completed` / 병동 파일 행)은 key secondary이며 Primary가 아닙니다.
 - `withdrawal_reason=discharge`는 administrative observation end입니다. 퇴원 전 미완료는 primary noncompletion, 퇴원 후 target는 Primary 분모에서 제외합니다.
 - Alarm columns/objects are aggregated from the `notification_jobs` event log.
 

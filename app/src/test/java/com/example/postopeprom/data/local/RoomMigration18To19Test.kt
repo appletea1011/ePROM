@@ -61,7 +61,7 @@ class RoomMigration18To19Test {
         } finally { helper.close() }
 
         val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(DatabaseProvider.MIGRATION_18_19, DatabaseProvider.MIGRATION_19_20).allowMainThreadQueries().build()
+            .addMigrations(DatabaseProvider.MIGRATION_18_19, DatabaseProvider.MIGRATION_19_20, DatabaseProvider.MIGRATION_20_21).allowMainThreadQueries().build()
         try {
             assertEquals(AppDatabase.SCHEMA_VERSION, room.openHelper.writableDatabase.version)
             assertEquals(1000L, room.patientDao().getByStudyId("ePROM-001")?.surgeryEndTimeEpochMs)

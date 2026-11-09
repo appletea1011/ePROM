@@ -37,6 +37,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.postopeprom.data.export.ExportNames
+import com.example.postopeprom.domain.DeviceNames
+import com.example.postopeprom.ui.components.MessageBanner
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.ExportBeforeDelete
 import com.example.postopeprom.domain.KoreanRelativeDateTime
@@ -125,9 +128,18 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
             )
         }
 
+        // 기기 이름을 고르지 않았으면 파일 이름에 빈 칸·예전 이름이 들어갑니다(2026-11-09). 보내기는 막지 않습니다.
+        if (!DeviceNames.isChosen(uiState.deviceLabel)) {
+            Spacer(modifier = Modifier.height(16.dp))
+            MessageBanner(
+                message = "기기 설정에서 기기 이름(패드1~패드6)을 먼저 고르세요. 지금은 파일 이름에 「" +
+                    ExportNames.deviceTag(uiState.deviceLabel) + "」로 들어갑니다.",
+                isError = true
+            )
+        }
         Spacer(modifier = Modifier.height(16.dp))
         PrimaryBlueButton(
-            text = "분석 파일 + 제한 연결파일 한 번에 보내기",
+            text = "분석 폴더 + 목록 한 번에 보내기",
             enabled = !touring,
             onClick = {
                 pinInput = ""
@@ -144,7 +156,7 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
             enabled = !touring,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("분석 파일만 보내기 (JSON + 표 3개)")
+            Text("분석 폴더만 보내기 (JSON + 환자별 파일)")
         }
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(
@@ -155,7 +167,7 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
             enabled = !touring,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("제한 연결파일만 보내기 (RESTRICTED_LINKAGE)")
+            Text("목록만 보내기 (등록번호 포함)")
         }
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(
@@ -252,11 +264,11 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
                     Text(
                         when (pinAction) {
                             PendingPinAction.ExportBoth ->
-                                "분석 파일과 제한 연결파일을 다운로드에 저장합니다. 등록번호는 연결파일에만 있으니 두 묶음을 따로 보관하세요."
+                                "분석 폴더(병동·외래 환자별 파일)와 목록을 다운로드에 저장합니다. 등록번호는 목록에만 있으니 둘을 따로 보관하세요."
                             PendingPinAction.ExportAnalysis ->
-                                "분석 파일을 다운로드에 저장합니다. 환자등록번호는 포함되지 않습니다."
+                                "분석 폴더(병동·외래 환자별 파일)를 다운로드에 저장합니다. 환자등록번호는 포함되지 않습니다."
                             PendingPinAction.ExportLinkage ->
-                                "제한 연결파일은 분석 파일과 별도로 보관하세요."
+                                "목록에는 등록번호가 있습니다. 분석 폴더와 따로 보관하고 분석·AI에 넣지 마세요."
                             PendingPinAction.DeleteAll -> "기기 데이터를 지우려면 PIN을 다시 입력하세요."
                             is PendingPinAction.DeleteStudy -> "이 연구 데이터를 지우려면 PIN을 다시 입력하세요."
                             is PendingPinAction.DeleteOutpatient -> "이 외래 설문을 지우려면 PIN을 다시 입력하세요."
@@ -411,6 +423,7 @@ private fun OutpatientExportSheet(
     Row(modifier = Modifier.horizontalScroll(hScroll)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+                TableHeaderCell("Study ID", 130.dp)
                 TableHeaderCell("환자등록번호", 110.dp)
                 TableHeaderCell("나이", 56.dp)
                 TableHeaderCell("성별", 56.dp)
@@ -425,6 +438,7 @@ private fun OutpatientExportSheet(
             HorizontalDivider()
             rows.forEach { row ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    TableBodyCell(row.studyIdLabel, 130.dp)
                     TableBodyCell(row.patientRegistrationNumber, 110.dp)
                     TableBodyCell(row.ageLabel, 56.dp)
                     TableBodyCell(row.sexLabel, 56.dp)

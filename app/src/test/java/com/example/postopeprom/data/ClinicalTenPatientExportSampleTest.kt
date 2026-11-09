@@ -7,6 +7,8 @@ import com.example.postopeprom.data.export.CsvExporter
 import com.example.postopeprom.data.export.ExportRecordKind
 import com.example.postopeprom.data.export.ExportSchema
 import com.example.postopeprom.data.export.ExportStatus
+import com.example.postopeprom.data.export.ExportNames
+import com.example.postopeprom.data.export.PatientListExporter
 import com.example.postopeprom.data.export.JsonExporter
 import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
@@ -97,9 +99,26 @@ class ClinicalTenPatientExportSampleTest {
 
         val outDir = sampleExportDir()
         writeUtf8(File(outDir, "ANALYST_README.md"), ExportSchema.analystReadme())
-        writeUtf8(File(outDir, "patients.csv"), bundle.patients)
-        writeUtf8(File(outDir, "assessments.csv"), bundle.assessments)
-        writeUtf8(File(outDir, "outpatient_visits.csv"), bundle.outpatientVisits)
+        // export_version 19 모양: 목록(등록번호, 제한) + 병동 환자별·외래 방문별 파일.
+        val tag = ExportNames.deviceTag("샘플패드")
+        writeUtf8(
+            File(outDir, "ePROM_목록_샘플패드.csv"),
+            PatientListExporter(zone).export(
+                patients = repository.listAllPatientsForLinkage(),
+                rows = rows,
+                outpatientVisits = outpatient,
+                deviceLabel = "샘플패드",
+                exportedAt = "2026-09-11T15:00:00"
+            )
+        )
+        val perPatient = CsvExporter(zone).exportWardPatientFiles(rows, tag) +
+            CsvExporter(zone).exportOutpatientVisitFiles(outpatient, tag)
+        perPatient.forEach { (path, body) ->
+            writeUtf8(File(outDir, path).apply { parentFile?.mkdirs() }, body)
+        }
+        assertTrue(perPatient.keys.any { it.startsWith("외래/${SID_COMPLETE}_") })
+        assertTrue(perPatient.keys.any { it.startsWith("외래/ID없음_") })
+        assertFalse(perPatient.values.any { it.contains("88000001") })
         writeUtf8(File(outDir, "postop_eprom_sample_10patients.json"), json)
         writeUtf8(File(outDir, "data_dictionary.csv"), AnalysisCatalog.dictionaryCsv())
         writeUtf8(File(outDir, "file_map.csv"), AnalysisCatalog.fileMapCsv())
@@ -213,7 +232,7 @@ class ClinicalTenPatientExportSampleTest {
         assertFalse(bundle.assessments.contains("window_closed"))
         assertFalse(bundle.assessments.contains("qor15_part2_stored_as"))
         assertFalse(bundle.assessments.contains("submitted_before_alarm"))
-        assertTrue(json.contains("\"export_version\": 18"))
+        assertTrue(json.contains("\"export_version\": 19"))
         assertFalse(json.contains("\"routine_visits\""))
         assertFalse(json.contains("\"unscheduled_support\""))
         assertFalse(json.contains("\"technical_events\""))
@@ -319,6 +338,7 @@ class ClinicalTenPatientExportSampleTest {
         repository.clearActivePatientSession()
         startAndFinishOutpatient(
             registration = "88000001",
+            studyId = SID_COMPLETE,
             age = 67,
             sex = "M",
             administeredOn = epoch(2026, 9, 10, 0, 0),
@@ -874,6 +894,7 @@ class ClinicalTenPatientExportSampleTest {
 
     private suspend fun startAndFinishOutpatient(
         registration: String,
+        studyId: String? = null,
         age: Int,
         sex: String,
         administeredOn: Long,
@@ -888,7 +909,8 @@ class ClinicalTenPatientExportSampleTest {
             ageYears = age,
             sexCode = sex,
             administeredOnEpochMs = administeredOn,
-            nowMs = openedAt
+            nowMs = openedAt,
+            studyId = studyId
         ) as StartOutpatientVisitResult.Ok
         assertTrue(
             repository.finalizeOutpatientVisit(

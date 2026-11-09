@@ -75,7 +75,7 @@ class IndependentAuditRaceTest {
         assertFalse("submitted visit went back to draft", visit.isDraft)
         assertEquals(now + 2, visit.submittedAtEpochMs)
         assertEquals(listOf(visitId), repo.listSubmittedOutpatientVisits().map { it.visitId })
-        assertEquals(listOf(visitId), repo.loadLinkageExportSnapshot().outpatientVisits.map { it.visitId })
+        assertEquals(listOf(visitId), repo.loadPatientListExportSnapshot("test").outpatientVisits.map { it.visitId })
     }
 
     @Test fun stale_telemetry_write_cannot_undo_a_final_submission() = runBlocking {

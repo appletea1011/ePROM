@@ -1,6 +1,6 @@
 # Current work
 
-갱신: 2026-10-08. 코딩 세션이 바뀌면 이 파일만 고치면 된다. 연구 계약은 [`DECISIONS.md`](DECISIONS.md).
+갱신: 2026-11-09. 코딩 세션이 바뀌면 이 파일만 고치면 된다. 연구 계약은 [`DECISIONS.md`](DECISIONS.md).
 
 ## Goal
 
@@ -33,6 +33,20 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - 인수인계 파일: `AGENTS.md`, `.cursor/rules/project.mdc`, 이 파일, `DECISIONS.md`
 - 분석 해석본 `docs/analysis_guide.md`, 열 사전·파일 지도, `AnalysisDocsSyncTest`
 - 3명 합성 예시: [`sample_three_cases/`](sample_three_cases/). Welpass-901은 72h까지 제출 후 외래 1회. Maxigesic-901은 퇴원 중단(이미 낸 시점만 completed). Welpass-902는 16h만 거부하고 72h까지 진행.
+
+## 2026-11-09 환자별 보내기 (export_version 19, Room 21, 브랜치 feature/per-patient-export, 미커밋)
+
+- 계기: 3대에서 2026-10-26에 모은 파일(`2026패드문진.zip`)을 합치기 어려움. 매번 누적 보내기라 최신만 골라야 하고, 파일 이름에 태블릿 표시가 없어 직접 「_패드N」을 붙였고, 엑셀 재저장으로 탭 구분이 섞였고, 외래 10건 중 4건만 병동과 같은 태블릿이었다. 등록번호로 세어 보니 패드1·패드3 사이에 Study ID 2개가 서로 다른 환자에게 엇갈려 쓰였다(앱이 고칠 수 없음. 분석 때 등록번호 기준으로 바로잡을 것).
+- 연구자 결정: 한 줄 목록은 태블릿마다 1개(Study ID 1개 = 1줄), 등록번호를 넣고 제한 파일로(RESTRICTED_LINKAGE 대신). 외래 방문 정보에서 Study ID 입력. 태블릿 번호대는 두지 않고 Study ID + 등록번호 더블체크로 관리. JSON·README는 두고 표 3개는 새 구조로.
+- 구현:
+  - 분석 폴더 `Download/ePROM_<기기이름>_<시각>/`: README·JSON + `병동/<study_id>_<기기이름>.csv`(환자 1명, 예전 assessments 칸) + `외래/<study_id 또는 ID없음>_<시행일>_<기기이름>.csv`(방문 1건, 예전 outpatient_visits + `study_id`).
+  - 목록 `Download/ePROM_목록_<기기이름>_<시각>.csv` + manifest: `record_type`(ward·outpatient_only·outpatient_no_study_id), 등록번호, 예전 patients 칸, `status_preop`…`status_72h`, `postop_completed_count`, 외래 요약. 시점별 결과·나이·성별은 넣지 않음.
+  - 외래 방문 정보에 Study ID 휠(+「Study ID 없음」). 등록번호를 넣으면 이 태블릿 병동 기록에서 Study ID를 채우고, 다른 Study ID·등록번호면 「Study ID를 확인하세요」 확인창(그대로 진행 가능).
+  - Room 20→21 가산: `outpatient_qor_visits.study_id`. 기기 이름은 직접 입력 대신 패드1~패드6 중에서 고르고 잠김(바꿀 때만 관리자 PIN), 이 이름을 폴더·파일 이름에 씀. 고르지 않았으면 데이터 보내기 화면에 안내(보내기는 막지 않음). 데이터 화면 외래 표에 Study ID 칸.
+  - 문서: DECISIONS(식별자·Multi-tablet·합본), analysis_guide, export_spec, AGENTS, 샘플 두 폴더를 새 모양으로.
+- 검증: 단위 377개, 기기 92개(에뮬레이터만), lint 오류 0. 에뮬레이터(테스트 환자 99999999)로 기기 이름 PAD1 → 등록 → 외래 Study ID 자동 채움·불일치 확인창 → 제출 → 보내기 폴더·목록 모양과 분석 폴더에 등록번호 없음을 확인. adb 입력이 한글을 못 써서 기기 이름은 영문으로 시험함.
+- 수집본 변환(2026-11-09, 앱 밖 PowerShell 스크립트, 결과는 연구자 PC `Downloads�6패드문진_새구조`, 저장소에 넣지 않음): 10/26 묶음과 6~8월 예전 앱 파일을 새 모양으로 나눔. 발견: (1) 패드1·패드3 assessments 3개가 보낸 뒤 탭 구분·BOM 없음으로 다시 저장돼 엑셀에서 한 열로 보임(값은 그대로). (2) 예전 앱 파일에만 있는 환자 24명(패드2 14, 패드3 10)이 10/26 보내기에 없음. (3) 예전 앱 Study ID가 `PREOP-<등록번호>-<코드>`라 변환본은 가명 ID(`예전-패드N-001`)와 제한 대응표를 씀. (4) Maxigesic-002·003 패드1·3 엇갈림, 형식 밖 ID `Maxigesic-R01`·`w-03`. (5) 예전 앱에 시험 입력 의심(디버그 단축 시점, 8자리 아닌 등록번호, 재등록).
+- 남은 것: 커밋·PR, 태블릿 3대 설치, 설치 후 각 태블릿 기기 설정에서 패드1·패드2·패드3 고르기(지금 패드1 빈 칸, 패드2 `UGIS2`, 패드3 `UGI3`), 첫 보내기 뒤 세 목록 등록번호 대조.
 
 ## 2026-10-07~08 디자인 개편 머지·태블릿 3대 설치
 

@@ -124,3 +124,63 @@ object OutpatientFormIncomplete {
     ): Int =
         (REQUIRED_COUNT - all(qor15Scores, satisfaction, usability).size).coerceAtLeast(0)
 }
+
+/** 이 태블릿 병동 기록 한 줄(등록번호와 Study ID). 외래 Study ID 확인에만 씁니다. */
+data class WardIdentity(
+    val studyId: String,
+    val registrationNumber: String
+)
+
+/**
+ * 외래 방문 정보의 Study ID(2026-11-09). 병동 환자와 분석 파일에서 잇는 키입니다.
+ * 태블릿끼리는 자료를 나누지 않으므로, 확인은 이 태블릿의 병동 기록과만 합니다.
+ * 다른 태블릿 기록과의 대조는 목록 파일을 모은 뒤 등록번호로 합니다.
+ */
+object OutpatientStudyIdRules {
+
+    /** 화면에서 고른 연구·번호를 저장값으로. 「Study ID 없음」이면 null. */
+    fun resolve(studyName: String, serial: Int): String? {
+        val study = studyName.trim()
+        if (study.isBlank() || study == StudyIds.NO_STUDY_ID) return null
+        return StudyIds.format(study, serial)
+    }
+
+    /** 연구를 아직 고르지 않았으면 안내 문구, 아니면 null. */
+    fun choiceProblem(studyName: String): String? =
+        if (studyName.isBlank()) {
+            "Study ID를 고르세요. 병동 Study ID가 없는 환자는 「${StudyIds.NO_STUDY_ID}」을 고릅니다."
+        } else {
+            null
+        }
+
+    /**
+     * 이 태블릿 병동 기록과 맞지 않으면 확인 문구를 돌려줍니다. 맞거나 대조할 기록이 없으면 null.
+     * 막지는 않습니다. 연구진이 확인하고 그대로 진행할 수 있습니다.
+     */
+    fun mismatchWarning(
+        registrationNumber: String,
+        studyId: String?,
+        ward: List<WardIdentity>
+    ): String? {
+        val reg = registrationNumber.trim()
+        if (studyId != null) {
+            val sameId = ward.firstOrNull { it.studyId == studyId }
+            if (sameId != null && sameId.registrationNumber.trim() != reg) {
+                return "이 태블릿의 $studyId 는 다른 등록번호로 등록돼 있습니다. Study ID와 등록번호를 다시 확인하세요."
+            }
+        }
+        val sameReg = ward.filter { it.registrationNumber.trim() == reg }
+        if (sameReg.isNotEmpty() && sameReg.none { it.studyId == studyId }) {
+            val ids = sameReg.joinToString(", ") { it.studyId }
+            return "이 태블릿에는 이 등록번호가 $ids(으)로 등록돼 있습니다. 고른 Study ID와 다릅니다."
+        }
+        return null
+    }
+
+    /** 등록번호로 이 태블릿 병동 Study ID를 찾아 미리 채웁니다. 여러 개면 가장 최근 등록. */
+    fun suggestedStudyId(registrationNumber: String, wardNewestFirst: List<WardIdentity>): String? {
+        val reg = registrationNumber.trim()
+        if (reg.isEmpty()) return null
+        return wardNewestFirst.firstOrNull { it.registrationNumber.trim() == reg }?.studyId
+    }
+}
