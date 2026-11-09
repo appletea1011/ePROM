@@ -198,7 +198,8 @@ class CsvExporterTest {
         assertEquals(ExportSchema.outpatientHeader, header)
         assertEquals("v1", line[header.indexOf("visit_id")])
         assertFalse(header.contains("patient_registration_number"))
-        assertFalse(header.contains("study_id"))
+        // export_version 19: 외래 파일은 병동 Study ID 칸을 가지며, 고르지 않은 방문은 빈 칸.
+        assertEquals("", line[header.indexOf("study_id")])
         assertEquals("150", line[header.indexOf("qor15_total")])
         assertEquals("64", line[header.indexOf("age_years")])
         assertEquals("M", line[header.indexOf("sex")])

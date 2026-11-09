@@ -198,7 +198,8 @@ class OutpatientWorkflowStressTest {
         val firstLine = body.first().split(',')
         assertEquals(header.size, firstLine.size)
         assertFalse(header.contains("record_kind"))
-        assertFalse(header.contains("study_id"))
+        // export_version 19: 외래 방문 정보에서 고른 병동 Study ID 칸(고르지 않으면 빈 칸).
+        assertTrue(header.contains("study_id"))
         assertFalse(header.contains("qor15_part2_stored_as"))
 
         val json = JsonExporter(

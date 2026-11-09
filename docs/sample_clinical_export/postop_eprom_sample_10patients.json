@@ -1,5 +1,5 @@
 {
-  "export_version": 18,
+  "export_version": 19,
   "app_version": "1.85",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-11T15:00:00+09:00",
@@ -2682,7 +2682,8 @@
   ],
   "outpatient_visits": [
     {
-      "visit_id": "45aa8a6e-cd10-4237-bdf1-d6fd3d54c113",
+      "visit_id": "1694fd52-23bb-4988-9120-02ecd080f7b2",
+      "study_id": null,
       "age_years": 54,
       "sex": "F",
       "administered_on": "2026-09-11",
@@ -2722,7 +2723,8 @@
       }
     },
     {
-      "visit_id": "76c38637-70f9-4736-aad7-4428d50564b0",
+      "visit_id": "58500742-0252-4b12-a544-4b4a00f824bc",
+      "study_id": "Welpass-801",
       "age_years": 67,
       "sex": "M",
       "administered_on": "2026-09-10",
@@ -2764,7 +2766,7 @@
   ],
   "notification_events": [
     {
-      "event_id": "269d818a-5da2-4b17-ac94-42e2a6d4ae2d",
+      "event_id": "4fbd21a0-35bd-44ed-845b-af282c4eb87c",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-4",
       "target_hour": 4,
@@ -2782,7 +2784,7 @@
       "app_version": null
     },
     {
-      "event_id": "83647b60-5b3c-4819-b054-587a0777fa3b",
+      "event_id": "d6b001cd-f9b0-4ba4-92e6-9c0da6128ef5",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-4",
       "target_hour": 4,
@@ -2800,7 +2802,7 @@
       "app_version": null
     },
     {
-      "event_id": "f9016fd8-65e1-4147-a186-12e28c944812",
+      "event_id": "851d5873-88ea-45ad-b35f-27cd27682a6f",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-8",
       "target_hour": 8,
@@ -2818,7 +2820,7 @@
       "app_version": null
     },
     {
-      "event_id": "d98c9fdc-2c9c-4377-9949-7b8d44bb894e",
+      "event_id": "d3951147-fcf4-45c6-8bc8-6ec421399629",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-16",
       "target_hour": 16,
@@ -2836,7 +2838,7 @@
       "app_version": null
     },
     {
-      "event_id": "8f94a2ee-75af-411e-b4e4-58677659203e",
+      "event_id": "6e0e4512-3673-4ad6-9888-f487e24e88c6",
       "study_id": "Welpass-802",
       "assessment_id": "Welpass-802-4",
       "target_hour": 4,
@@ -2854,7 +2856,7 @@
       "app_version": null
     },
     {
-      "event_id": "69065531-8a99-40b0-9a51-87ef8827ede4",
+      "event_id": "cde0e909-e3d0-4e89-990d-f6091f7b28ce",
       "study_id": "Welpass-801",
       "assessment_id": "Welpass-801-24",
       "target_hour": 24,
@@ -2874,7 +2876,7 @@
   ],
   "dnd_policy_history": [
     {
-      "dnd_policy_event_id": "6e12a909-efff-4e52-bd37-bb42e73a95ec",
+      "dnd_policy_event_id": "913005ae-cc72-46db-948e-7b8d1d170fe0",
       "study_id": "Welpass-801",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2884,7 +2886,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "03207173-f369-475c-87db-41b9222b4ddf",
+      "dnd_policy_event_id": "84e738af-e1e3-434a-9681-aecbd57581dd",
       "study_id": "Maxigesic-801",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2894,7 +2896,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "c32a8450-46f7-425a-9a6b-5494d58406ba",
+      "dnd_policy_event_id": "91ebdf70-16c9-4c88-adbb-40d29d8bec63",
       "study_id": "Welpass-802",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2904,7 +2906,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "5b9f811f-1b6e-4051-98c9-356b2cd06f59",
+      "dnd_policy_event_id": "076f4d67-5371-45f8-899a-784add894cf2",
       "study_id": "Maxigesic-802",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2914,7 +2916,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "933fab12-70d7-4581-b15c-8fe6a991074b",
+      "dnd_policy_event_id": "199b8f87-4c49-4a9d-acdd-5cbb4149008d",
       "study_id": "Welpass-803",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2924,7 +2926,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "1ef4178c-4b00-4f49-ab8b-d3efeb20d668",
+      "dnd_policy_event_id": "161e8cc7-7e66-4262-aa8a-aebd13fce25f",
       "study_id": "Maxigesic-803",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2934,7 +2936,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "9236add8-a11e-437b-80b1-544263396d9f",
+      "dnd_policy_event_id": "e9b1d4b5-e865-4b80-83b1-c507cc5cd897",
       "study_id": "Welpass-804",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2944,7 +2946,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "54dc2007-b48b-433a-91ba-f864280b59f4",
+      "dnd_policy_event_id": "3b3a7c2e-212d-4b37-abac-3fe24ff4dd5e",
       "study_id": "Maxigesic-804",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2954,7 +2956,7 @@
       "change_reason": "initial"
     },
     {
-      "dnd_policy_event_id": "87d0b90e-0c04-400b-9987-700078a2ab43",
+      "dnd_policy_event_id": "78241825-b46d-42b6-9271-e41ab04f85bc",
       "study_id": "Welpass-805",
       "event_kind": "initial",
       "changed_at": "2026-08-31T08:00:00+09:00",
@@ -2966,7 +2968,7 @@
   ],
   "follow_up_events": [
     {
-      "event_id": "f7e4ab8a-0cbe-4e2e-a6df-b5d6edf7d3f5",
+      "event_id": "1bb9eed3-247e-4198-9550-d9c2e524a5f4",
       "study_id": "Welpass-803",
       "status": "participant_initiated_eprom_cessation",
       "event_at": "2026-09-01T17:00:00+09:00",
@@ -2979,7 +2981,7 @@
       "free_text": null
     },
     {
-      "event_id": "c6a9e8fc-d1c4-4f9f-8fc0-3a1197996915",
+      "event_id": "6d8c77e2-883f-4eb7-9762-ddeca7b6cb00",
       "study_id": "Maxigesic-802",
       "status": "discharge_before_final_target",
       "event_at": "2026-09-01T18:00:00+09:00",

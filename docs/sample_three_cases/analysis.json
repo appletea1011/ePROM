@@ -1,5 +1,5 @@
 {
-  "export_version": 18,
+  "export_version": 19,
   "app_version": "1.83",
   "timezone": "Asia/Seoul",
   "exported_at": "2026-09-10T18:00:00+09:00",
@@ -1244,6 +1244,7 @@
   "outpatient_visits": [
     {
       "visit_id": "opv-901",
+      "study_id": "Welpass-901",
       "age_years": 58,
       "sex": "F",
       "administered_on": "2026-09-10",

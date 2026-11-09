@@ -1,5 +1,0 @@
-﻿export_id,generated_at,linkage_record_type,study_id,visit_id,patient_registration_number
-LINK-example,2026-09-10T18:00:00+09:00,ward,Maxigesic-901,,90000002
-LINK-example,2026-09-10T18:00:00+09:00,ward,Welpass-901,,90000001
-LINK-example,2026-09-10T18:00:00+09:00,ward,Welpass-902,,90000003
-LINK-example,2026-09-10T18:00:00+09:00,outpatient,,opv-901,90000001

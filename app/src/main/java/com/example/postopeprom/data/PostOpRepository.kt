@@ -26,6 +26,7 @@ import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.MissingReason
 import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
+import com.example.postopeprom.domain.OutpatientStudyIdRules
 import com.example.postopeprom.domain.OutpatientVisitRules
 import com.example.postopeprom.domain.PainControlSatisfaction
 import com.example.postopeprom.domain.PromFinalization
@@ -56,6 +57,7 @@ import com.example.postopeprom.domain.OnboardingAssistance
 import com.example.postopeprom.domain.QuestionnaireTelemetryState
 import com.example.postopeprom.domain.StudyDiscontinuationReason
 import com.example.postopeprom.domain.StudyIds
+import com.example.postopeprom.domain.WardIdentity
 import com.example.postopeprom.domain.StudyProtocol
 import com.example.postopeprom.domain.T0ActivationRules
 import com.example.postopeprom.domain.T0ActivationStatus
@@ -102,6 +104,8 @@ data class OutpatientVisitSession(
 sealed class StartOutpatientVisitResult {
     data class Ok(val session: OutpatientVisitSession) : StartOutpatientVisitResult()
     data class Failed(val message: String) : StartOutpatientVisitResult()
+    /** 이 태블릿 병동 기록과 Study ID·등록번호가 맞지 않습니다. 연구진이 확인하면 다시 시작합니다. */
+    data class NeedsConfirmation(val message: String) : StartOutpatientVisitResult()
 }
 
 sealed class ActivationResult {
@@ -123,9 +127,12 @@ data class AnalysisExportSnapshot(
     val side: AnalysisSideDatasets
 )
 
-data class LinkageExportSnapshot(
+/** 목록(제한 파일, export_version 19). 등록번호가 있는 환자 전체 + 시점 상태 + 제출된 외래 방문. */
+data class PatientListExportSnapshot(
     val patients: List<PatientEntity>,
-    val outpatientVisits: List<OutpatientQorVisitEntity>
+    val rows: List<ExportRow>,
+    val outpatientVisits: List<OutpatientQorVisitEntity>,
+    val deviceLabel: String
 )
 
 private class DiscontinueRolledBack : RuntimeException()
@@ -1638,11 +1645,13 @@ class PostOpRepository(private val db: AppDatabase) {
         return problems
     }
 
-    suspend fun loadLinkageExportSnapshot(): LinkageExportSnapshot =
+    suspend fun loadPatientListExportSnapshot(appVersion: String): PatientListExportSnapshot =
         db.withTransaction {
-            LinkageExportSnapshot(
+            PatientListExportSnapshot(
                 patients = listAllPatientsForLinkage(),
-                outpatientVisits = listSubmittedOutpatientVisits()
+                rows = buildExportRows(appVersion),
+                outpatientVisits = listSubmittedOutpatientVisits(),
+                deviceLabel = getDeviceLabel()
             )
         }
 
@@ -1923,7 +1932,9 @@ class PostOpRepository(private val db: AppDatabase) {
         ageYears: Int,
         sexCode: String,
         administeredOnEpochMs: Long,
-        nowMs: Long
+        nowMs: Long,
+        studyId: String? = null,
+        mismatchConfirmed: Boolean = false
     ): StartOutpatientVisitResult {
         val reg = OutpatientVisitRules.normalizeRegistration(registrationNumber)
             ?: return StartOutpatientVisitResult.Failed("환자등록번호를 입력해 주세요.")
@@ -1935,6 +1946,14 @@ class PostOpRepository(private val db: AppDatabase) {
         if (administeredOnEpochMs <= 0L) {
             return StartOutpatientVisitResult.Failed("시행일을 확인해 주세요.")
         }
+        if (studyId != null && StudyIds.parse(studyId) == null) {
+            return StartOutpatientVisitResult.Failed("Study ID를 확인해 주세요.")
+        }
+        if (!mismatchConfirmed) {
+            OutpatientStudyIdRules.mismatchWarning(reg, studyId, wardIdentities())?.let {
+                return StartOutpatientVisitResult.NeedsConfirmation(it)
+            }
+        }
         val visit = OutpatientQorVisitEntity(
             visitId = UUID.randomUUID().toString(),
             patientRegistrationNumber = reg,
@@ -1945,13 +1964,21 @@ class PostOpRepository(private val db: AppDatabase) {
             isDraft = true,
             submittedAtEpochMs = 0L,
             formOpenedAtEpochMs = nowMs,
-            updatedAtEpochMs = nowMs
+            updatedAtEpochMs = nowMs,
+            studyId = studyId
         )
         db.outpatientQorVisitDao().upsert(visit)
         return StartOutpatientVisitResult.Ok(
             OutpatientVisitSession(visitId = visit.visitId, patientRegistrationNumber = reg)
         )
     }
+
+    /** 외래 방문 정보에서 등록번호로 이 태블릿 병동 Study ID를 미리 채웁니다. */
+    suspend fun suggestWardStudyId(registrationNumber: String): String? =
+        OutpatientStudyIdRules.suggestedStudyId(registrationNumber, wardIdentities())
+
+    private suspend fun wardIdentities(): List<WardIdentity> =
+        db.patientDao().listAll().map { WardIdentity(it.studyId, it.patientRegistrationNumber) }
 
     suspend fun saveOutpatientVisitDraft(
         visitId: String,

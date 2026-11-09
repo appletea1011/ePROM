@@ -122,21 +122,35 @@ class ThreeCaseExportExampleTest {
             deviceLabel = "예시패드",
             side = AnalysisSideDatasets(dndHistory = dndHistory())
         )
-        val linkage = LinkageExporter.export(
+        val linkage = PatientListExporter(seoul).export(
             patients = listOf(full, discharged, refusedOnce),
+            rows = rows,
             outpatientVisits = listOf(visit),
-            exportId = "LINK-example",
-            generatedAt = "2026-09-10T18:00:00+09:00"
+            deviceLabel = "예시패드",
+            exportedAt = "2026-09-10T18:00:00"
         )
 
+        // export_version 19 모양: 목록(제한) + 분석 폴더(병동 환자별·외래 방문별 파일 + JSON).
         val dir = File(repoRoot(), "docs/sample_three_cases")
         dir.mkdirs()
-        File(dir, "patients.csv").writeText(csv.patients, Charsets.UTF_8)
-        File(dir, "assessments.csv").writeText(csv.assessments, Charsets.UTF_8)
-        File(dir, "outpatient_visits.csv").writeText(csv.outpatientVisits, Charsets.UTF_8)
+        File(dir, "ePROM_목록_예시패드.csv").writeText(linkage, Charsets.UTF_8)
+        val tag = ExportNames.deviceTag("예시패드")
+        val perPatient = CsvExporter(seoul).exportWardPatientFiles(rows, tag) +
+            CsvExporter(seoul).exportOutpatientVisitFiles(listOf(visit), tag)
+        perPatient.forEach { (path, body) ->
+            File(dir, path).apply { parentFile?.mkdirs() }.writeText(body, Charsets.UTF_8)
+        }
         File(dir, "analysis.json").writeText(json, Charsets.UTF_8)
-        File(dir, "restricted_linkage.csv").writeText(linkage, Charsets.UTF_8)
         File(dir, "scenarios.txt").writeText(SCENARIOS, Charsets.UTF_8)
+        assertEquals(
+            setOf(
+                "병동/Maxigesic-901_예시패드.csv",
+                "병동/Welpass-901_예시패드.csv",
+                "병동/Welpass-902_예시패드.csv",
+                "외래/Welpass-901_20260910_예시패드.csv"
+            ),
+            perPatient.keys
+        )
 
         assertEquals(3 * (1 + AppConstants.TARGET_HOURS.size), rows.size)
         assertEquals(1, csv.outpatientVisits.trim().lineSequence().drop(1).count())
@@ -144,6 +158,8 @@ class ThreeCaseExportExampleTest {
         assertTrue(csv.patients.contains("Welpass-901"))
         assertFalse(csv.patients.contains("90000001"))
         assertTrue(linkage.contains("opv-901"))
+        assertTrue(linkage.contains("90000001"))
+        assertFalse(perPatient.values.any { it.contains("90000001") })
         assertFalse(linkage.contains("opv-901b"))
         assertEquals(2, DndChangeEpisodes.count(DndChangeEpisodes.Snapshot(true, 1380, 420), dndEvents()))
         val maxi = csv.assessments.lineSequence().filter { it.startsWith("Maxigesic-901,") }.toList()
@@ -304,6 +320,7 @@ class ThreeCaseExportExampleTest {
 
     private fun outpatient(): OutpatientQorVisitEntity = OutpatientQorVisitEntity(
         visitId = "opv-901",
+        studyId = "Welpass-901",
         patientRegistrationNumber = "90000001",
         ageYears = 58,
         sexCode = "F",

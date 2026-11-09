@@ -96,7 +96,7 @@ data class ExportColumnDoc(
 )
 
 object ExportSchema {
-    const val VERSION = 18
+    const val VERSION = 19
 
     val qor15ItemColumns: List<String> = listOf(
         "qor15_breathing",
@@ -174,6 +174,7 @@ object ExportSchema {
 
     val outpatientHeader: List<String> = listOf(
         "visit_id",
+        "study_id",
         "opened_at",
         "submitted_at",
         "active_fill_sec",
@@ -184,9 +185,32 @@ object ExportSchema {
         "qor15_total"
     ) + qor15ItemColumns + usabilityColumns
 
-    /** 식별자 정책 검사용. 분석 CSV 어디에도 등록번호가 없습니다. */
+    /** 목록의 시점별 상태 칸(수술전 + 12시점). 값은 병동 파일의 status 와 같습니다. */
+    val listStatusColumns: List<String> =
+        (listOf(AppConstants.PREOP_BASELINE_TARGET_HOUR) + AppConstants.TARGET_HOURS)
+            .map { "status_" + AppConstants.timepointShortLabel(it) }
+
+    /**
+     * 목록(제한 파일, export_version 19). 이 태블릿의 Study ID 1개 = 1줄.
+     * 환자 단위 칸은 예전 patients 표와 같고, 등록번호·시점별 상태·외래 요약을 더합니다.
+     * 통증·QoR 같은 시점별 결과는 넣지 않습니다(환자별 병동 파일에만).
+     */
+    val patientListHeader: List<String> = listOf(
+        "device_label",
+        "exported_at",
+        "record_type",
+        "study_id",
+        "group_name",
+        "patient_registration_number"
+    ) + patientHeader.drop(2) + listStatusColumns + listOf(
+        "postop_completed_count",
+        "outpatient_visit_count",
+        "outpatient_last_administered_on",
+        "outpatient_visit_ids"
+    )
+
+    /** 식별자 정책 검사용. 분석 폴더의 CSV(병동·외래 파일) 어디에도 등록번호가 없습니다. */
     val analysisHeaders: List<List<String>> = listOf(
-        patientHeader,
         assessmentHeader,
         outpatientHeader
     )
@@ -286,75 +310,75 @@ object ExportSchema {
             "문자열",
             "환자가 말한 앱 사용 경험을 연구진이 선택 입력. 사용성 점수에 넣지 않음. 성명·등록번호·병실을 적지 않음."
         ),
-        ExportColumnDoc("assessments", "study_id", "병동", "문자열", "patients.study_id와 조인."),
-        ExportColumnDoc("assessments", "timepoint", "병동", "코드", "preop | 4h | 8h | … | 72h. QoR-15K는 preop·24h·48h·72h."),
+        ExportColumnDoc("ward_patient", "study_id", "병동", "문자열", "병동 Study ID. 파일 하나가 환자 1명이며 목록·외래 파일의 study_id 와 이음."),
+        ExportColumnDoc("ward_patient", "timepoint", "병동", "코드", "preop | 4h | 8h | … | 72h. QoR-15K는 preop·24h·48h·72h."),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "status",
             "병동",
             "코드",
-            "completed=제출함. missed=어떤 이유로든 제출하지 않음(창이 지남, 이번만 거부, 연구 중단 후 남은 시점). pending=아직 등록 중이고 창 전. active=아직 등록 중이고 지금 창 안. 연구 중단 여부는 patients의 is_withdrawn. 화면용 진행 상태와 다름."
+            "completed=제출함. missed=어떤 이유로든 제출하지 않음(창이 지남, 이번만 거부, 연구 중단 후 남은 시점). pending=아직 등록 중이고 창 전. active=아직 등록 중이고 지금 창 안. 연구 중단 여부는 JSON 환자 객체 또는 목록의 is_withdrawn. 화면용 진행 상태와 다름."
         ),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "missing_reason",
             "병동",
             "코드",
             "refused=이번 설문만 거부. discharged=연구진 사후 입력 또는 퇴원 중단의 잔여 시점. other=검사·상태 등 또는 퇴원 이외 연구 중단의 잔여 시점. other_device=수술전 시점만, 설명·설문을 다른 태블릿에서 마침(답은 그 태블릿 파일). 예전 quiet_hours는 비움."
         ),
-        ExportColumnDoc("assessments", "planned_at", "병동", "시각", "수술후 목표 시각(입력 창의 중앙). 수술전은 빈 칸."),
+        ExportColumnDoc("ward_patient", "planned_at", "병동", "시각", "수술후 목표 시각(입력 창의 중앙). 수술전은 빈 칸."),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "opened_at",
             "병동",
             "시각",
             "환자가 해당 시점 PROM 화면을 연 시각. 입력 창 시작이 아님. 알람 전체화면만 뜬 것은 넣지 않음. 초안만 열고 미제출이어도 남을 수 있음."
         ),
-        ExportColumnDoc("assessments", "first_response_at", "병동", "시각", "첫 응답 시각. 이후 수정으로 덮지 않음."),
-        ExportColumnDoc("assessments", "submitted_at", "병동", "시각", "제출 확정 시각."),
+        ExportColumnDoc("ward_patient", "first_response_at", "병동", "시각", "첫 응답 시각. 이후 수정으로 덮지 않음."),
+        ExportColumnDoc("ward_patient", "submitted_at", "병동", "시각", "제출 확정 시각."),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "active_fill_sec",
             "병동",
             "초",
             "입력이 이어진 동안만 센 초(한동안 멈추면 일시정지). 벽시계 차는 opened_at·first_response_at·submitted_at으로 계산."
         ),
-        ExportColumnDoc("assessments", "questionnaire_resume_count", "병동", "정수", "30초 이상 무조작 후 재개 횟수."),
+        ExportColumnDoc("ward_patient", "questionnaire_resume_count", "병동", "정수", "30초 이상 무조작 후 재개 횟수."),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "selected_alarm_at",
             "병동",
             "시각",
             "환자가 대기 화면에서 고른 첫 알림 시각. 고르지 않았고 알람도 안 울렸으면 빈 칸. 수술전은 빈 칸."
         ),
-        ExportColumnDoc("assessments", "alarm_shown_count", "병동", "정수", "해당 시점의 지금 입력 창에서 알람이 실제로 울린 횟수. 수술 종료 시각을 고치기 전 옛 창의 알람은 세지 않음(JSON 알람 기록에는 남음). 수술전은 빈 칸."),
+        ExportColumnDoc("ward_patient", "alarm_shown_count", "병동", "정수", "해당 시점의 지금 입력 창에서 알람이 실제로 울린 횟수. 수술 종료 시각을 고치기 전 옛 창의 알람은 세지 않음(JSON 알람 기록에는 남음). 수술전은 빈 칸."),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "alarm_suppressed_dnd_count",
             "병동",
             "정수",
             "지금 입력 창에서 방해금지라서 알람을 억제한 횟수. 옛 창 기록은 세지 않음. 수술전은 빈 칸."
         ),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "full_window_dnd_no_alert",
             "병동",
             "0/1",
             "입력 창 전체가 당시 방해금지(DND)로 덮여 알람이 한 번도 표시되지 않으면 1."
         ),
-        ExportColumnDoc("assessments", "pain_rest", "병동", "0–10", "안정 시 통증. 미제출·초안 제외 행은 빈 칸."),
-        ExportColumnDoc("assessments", "pain_movement", "병동", "0–10", "움직임 시 통증."),
-        ExportColumnDoc("assessments", "nausea", "병동", "0–10", "메스꺼움."),
-        ExportColumnDoc("assessments", "vomiting_count", "병동", "0–3", "구토 횟수. 문항을 답한 경우만."),
+        ExportColumnDoc("ward_patient", "pain_rest", "병동", "0–10", "안정 시 통증. 미제출·초안 제외 행은 빈 칸."),
+        ExportColumnDoc("ward_patient", "pain_movement", "병동", "0–10", "움직임 시 통증."),
+        ExportColumnDoc("ward_patient", "nausea", "병동", "0–10", "메스꺼움."),
+        ExportColumnDoc("ward_patient", "vomiting_count", "병동", "0–3", "구토 횟수. 문항을 답한 경우만."),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "bowel_gas_passed",
             "병동",
             "0/1",
             "장내 가스 통과. 문항을 답한 경우만."
         ),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "qor15_total",
             "병동",
             "0–150",
@@ -362,64 +386,71 @@ object ExportSchema {
         )
     ) + qor15ItemColumns.mapIndexed { index, name ->
         val note = if (index >= 10) " 이미 역채점되어 저장." else ""
-        ExportColumnDoc("assessments", name, "병동", "0–10", "QoR-15K ${index + 1}번.$note")
+        ExportColumnDoc("ward_patient", name, "병동", "0–10", "QoR-15K ${index + 1}번.$note")
     } + listOf(
-        ExportColumnDoc("assessments", "dizziness", "병동", "0–10", "어지럼."),
-        ExportColumnDoc("assessments", "sedation", "병동", "0–10", "졸림."),
+        ExportColumnDoc("ward_patient", "dizziness", "병동", "0–10", "어지럼."),
+        ExportColumnDoc("ward_patient", "sedation", "병동", "0–10", "졸림."),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "pre_discharge_qor_rescue",
             "병동",
             "0/1",
             "퇴원 전 QoR-15K 구제 수집이면 1. 시간창 안 일반 ePROM 완료가 아니므로 status=completed 로 세지 않음."
         ),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "qor_rescue_submitted_at",
             "병동",
             "시각",
             "구제 수집을 실제로 작성한 시각. 구제 수집이 아니면 빈 칸."
         ),
         ExportColumnDoc(
-            "assessments",
+            "ward_patient",
             "qor_rescue_hours_since_t0",
             "병동",
             "소수",
             "구제 수집 시각의 T0(수술 종료) 이후 경과시간(시간, 소수 1자리). 구제 수집이 아니면 빈 칸."
         ),
-        ExportColumnDoc("outpatient_visits", "visit_id", "외래", "문자열", "외래 방문 가명 키."),
-        ExportColumnDoc("outpatient_visits", "opened_at", "외래", "시각", "외래 설문을 연 시각."),
-        ExportColumnDoc("outpatient_visits", "submitted_at", "외래", "시각", "제출 확정 시각."),
-        ExportColumnDoc("outpatient_visits", "active_fill_sec", "외래", "초", "입력이 이어진 동안만 센 초."),
-        ExportColumnDoc("outpatient_visits", "age_years", "외래", "정수", "외래 방문 시 입력한 나이."),
-        ExportColumnDoc("outpatient_visits", "sex", "외래", "코드", "M | F."),
-        ExportColumnDoc("outpatient_visits", "administered_on", "외래", "날짜", "외래 설문 시행일(yyyy-MM-dd)."),
+        ExportColumnDoc("outpatient_visit", "visit_id", "외래", "문자열", "외래 방문 가명 키."),
         ExportColumnDoc(
-            "outpatient_visits",
+            "outpatient_visit",
+            "study_id",
+            "외래",
+            "문자열",
+            "외래 방문 정보에서 고른 병동 Study ID(export_version 19). 병동 파일과 이음. Study ID 없음 또는 2026-11-09 이전 방문은 빈 칸."
+        ),
+        ExportColumnDoc("outpatient_visit", "opened_at", "외래", "시각", "외래 설문을 연 시각."),
+        ExportColumnDoc("outpatient_visit", "submitted_at", "외래", "시각", "제출 확정 시각."),
+        ExportColumnDoc("outpatient_visit", "active_fill_sec", "외래", "초", "입력이 이어진 동안만 센 초."),
+        ExportColumnDoc("outpatient_visit", "age_years", "외래", "정수", "외래 방문 시 입력한 나이."),
+        ExportColumnDoc("outpatient_visit", "sex", "외래", "코드", "M | F."),
+        ExportColumnDoc("outpatient_visit", "administered_on", "외래", "날짜", "외래 설문 시행일(yyyy-MM-dd)."),
+        ExportColumnDoc(
+            "outpatient_visit",
             PainControlSatisfaction.COLUMN,
             "외래",
             "0–10",
             "수술 후 통증 조절 만족도(NRS). 0=전혀 만족하지 않음, 10=매우 만족."
         ),
         ExportColumnDoc(
-            "outpatient_visits",
+            "outpatient_visit",
             "qor15_total",
             "외래",
             "0–150",
             "QoR-15K 합. 2부 재역채점 금지."
         )
     ) + qor15ItemColumns.mapIndexed { index, name ->
-        ExportColumnDoc("outpatient_visits", name, "외래", "0–10", "QoR-15K ${index + 1}번.")
+        ExportColumnDoc("outpatient_visit", name, "외래", "0–10", "QoR-15K ${index + 1}번.")
     } + listOf(
         ExportColumnDoc(
-            "outpatient_visits",
+            "outpatient_visit",
             OutpatientUsability.COLUMN_BURDEN,
             "외래",
             "0–10",
             "반복 설문의 전반적 부담."
         )
     ) + OutpatientUsability.likertItems.map { item ->
-        ExportColumnDoc("outpatient_visits", item.column, "외래", "1–5", item.text)
+        ExportColumnDoc("outpatient_visit", item.column, "외래", "1–5", item.text)
     }
 
     fun dictionaryCsv(): String = AnalysisCatalog.dictionaryCsv()
@@ -427,35 +458,42 @@ object ExportSchema {
     fun analystReadme(): String = """
         SNUBH ePROM ANALYSIS (export_version $VERSION)
 
+        폴더 구성
+        - 이 README 와 JSON 한 개(환자 객체 1회 + assessments[] + outpatient_visits[] + 이벤트 배열)
+        - 병동/<study_id>_<기기이름>.csv : 병동 환자 1명의 수술전 + 12시점(최대 13줄, 활성화 전에는 수술전만)
+        - 외래/<study_id 또는 ID없음>_<시행일>_<기기이름>.csv : 외래 방문 1건(1줄)
+        - 목록(ePROM_목록_<기기이름>_<시각>.csv)은 등록번호가 있는 제한 파일이라 이 폴더 밖에 따로 저장됩니다.
+
         LLM에 넣을 때
         1) 이 README
-        2) JSON 한 개 (환자 객체 1회 + assessments[] + 이벤트 배열)
-        3) 표가 필요하면 patients.csv / assessments.csv / outpatient_visits.csv
+        2) JSON 한 개
+        3) 표가 필요하면 병동·외래 파일
         알람·DND·추적 종료는 JSON 안에 있습니다. 별도 이벤트 CSV는 만들지 않습니다.
         정기 방문·비정기 지원·기술 사건은 보내지 않습니다.
-        RESTRICTED_LINKAGE 와 등록번호는 넣지 마세요.
+        목록과 등록번호는 넣지 마세요.
 
         키
         - 병동 환자: study_id
         - 병동 시점: study_id + timepoint
-        - 외래: visit_id (환자 객체에 넣지 않음. study_id 없음)
-        - 환자 불변 값(활성화·온보딩·퇴원·중단·연구진 특이사항·환자경험 메모)은 patients / JSON 환자 객체에만 있습니다.
+        - 외래: visit_id. 외래 방문 정보에서 고른 study_id 로 병동과 잇습니다(Study ID 없음·2026-11-09 이전 방문은 빈 칸).
+        - 환자 불변 값(활성화·온보딩·퇴원·중단·연구진 특이사항·환자경험 메모)은 JSON 환자 객체에만 있습니다. 표로는 목록(제한 파일)에 있습니다.
         - staff_note 는 연구진 시행상황·운영 메모. patient_experience_comment 는 환자가 말한 앱 사용 경험을 연구진이 선택 입력. 둘 다 성명·등록번호·병실을 넣지 않습니다. 사용성 점수에 넣지 않습니다. 완료상태·시행맥락 칸은 없습니다.
 
-        이 파일은 보낸 태블릿 한 대의 스냅샷입니다. 병동 기기와 외래 기기가 다르면 visit_id 로 study_id 를 알 수 없습니다.
+        이 폴더는 보낸 태블릿 한 대의 스냅샷입니다. 매번 그때까지의 전체가 들어 있으니 태블릿마다 가장 최근 폴더만 쓰세요.
+        외래를 다른 태블릿에서 했으면 그 태블릿 폴더의 외래 파일을 study_id 로 붙입니다.
         저장소 해석본: docs/analysis_guide.md . 열 사전: data_dictionary.csv . 파일 지도: file_map.csv .
 
         준수율
         - Primary는 alert-opportunity protocol-adherent completion 입니다.
           t0_activation_status=activated 이고 full_window_dnd_no_alert=1 이 아닌 수술후 시점이 분모입니다.
           withdrawal_reason=discharge 이고 withdrawn_at 이 있으면 planned_at <= withdrawn_at 인 시점만 포함합니다.
-          종료 기준은 퇴원 사유로 중단을 확정한 시각입니다. CSV는 patients.withdrawn_at, JSON은 discontinuation.withdrawn_at 입니다.
+          종료 기준은 퇴원 사유로 중단을 확정한 시각입니다. 표로는 목록의 withdrawn_at, JSON은 discontinuation.withdrawn_at 입니다.
           분석 경계는 병동 ePROM 추가 수집을 실제로 멈춘 시각입니다. 확인 버튼이 늦게 눌렸으면 withdrawn_at 을 고치지 말고
           운영기록으로 실제 중단 시각을 판정해 근거를 이 파일 밖에 남기세요. 앱은 이 예외를 자동으로 처리하지 않습니다.
           다른 중단 사유이거나 시각이 없으면 이 기준으로 자르지 않습니다. status, is_withdrawn, missing_reason 만으로 분모를 바꾸지 않습니다.
           discharge_datetime 은 과거 실제 퇴원 시각 보존용이며 v16의 분모 기준이 아닙니다.
         - all-scheduled descriptive completion 은 status=completed / assessments 행입니다. Primary가 아닙니다. key secondary 입니다.
-        - status 는 제출(completed)과 미제출(missed)이 결과입니다. 연구 중단은 patients 의 is_withdrawn / withdrawal_reason 입니다.
+        - status 는 제출(completed)과 미제출(missed)이 결과입니다. 연구 중단은 JSON 환자 객체(표로는 목록)의 is_withdrawn / withdrawal_reason 입니다.
         - 등록이 끝난 환자의 미제출 시점은 pending/active 로 두지 않고 missed 입니다.
         - withdrawal_reason=discharge 는 administrative observation end 입니다. ePROM discontinuation rate 로 세지 않습니다.
         - pre_discharge_qor_rescue=1 은 퇴원 전 QoR-15K 구제 수집입니다. status=completed 가 아니며 시간창 내 완료율에 넣지 않습니다. 작성 시각은 qor_rescue_submitted_at, T0 이후 시간은 qor_rescue_hours_since_t0 입니다.
@@ -507,5 +545,14 @@ object ExportSchema {
           t0_activation_status=other_device(활성화 실패 아님)이고, 전달한 태블릿 파일은 수술전 행이 missing_reason=other_device 입니다.
           같은 study_id 로 수술전 답·도움 수준은 앞 파일에서, 수술후는 뒤 파일에서 가져와 합치세요.
         - provenance 의 room_schema_version 은 20, configuration_version 은 eprom-room20-feasibility-v1.2 입니다.
+
+        export_version 19 변경
+        - 표 3개(patients / assessments / outpatient_visits)를 없애고 환자별 파일로 나눴습니다.
+          병동/<study_id>_<기기이름>.csv 는 예전 assessments 와 같은 칸이고 환자 1명만 담습니다.
+          외래/…csv 는 예전 outpatient_visits 와 같은 칸에 study_id 를 더했고 방문 1건만 담습니다.
+        - 외래 방문 정보에서 병동 Study ID를 받습니다. 외래 study_id 로 병동 파일과 이을 수 있습니다(예전에는 등록번호로만 이었음).
+          앱은 같은 태블릿의 병동 기록과만 대조합니다. 태블릿끼리의 대조는 목록을 모은 뒤 등록번호로 하세요.
+        - 예전 patients 칸과 RESTRICTED_LINKAGE 는 목록 하나로 합쳤습니다. 목록은 등록번호가 있어 분석·LLM에 넣지 않습니다.
+        - provenance 의 room_schema_version 은 21, configuration_version 은 eprom-room21-feasibility-v1.3 입니다.
     """.trimIndent()
 }

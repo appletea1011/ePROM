@@ -559,6 +559,13 @@ object DatabaseProvider {
         }
     }
 
+    /** 가산만: 외래 방문에 병동 Study ID 칸을 더합니다(2026-11-09). 기존 방문은 빈 값(null)으로 남습니다. */
+    val MIGRATION_20_21 = object : Migration(20, 21) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE outpatient_qor_visits ADD COLUMN study_id TEXT")
+        }
+    }
+
     @Volatile
     private var instance: AppDatabase? = null
 
@@ -588,7 +595,8 @@ object DatabaseProvider {
                     MIGRATION_16_17,
                     MIGRATION_17_18,
                     MIGRATION_18_19,
-                    MIGRATION_19_20
+                    MIGRATION_19_20,
+                    MIGRATION_20_21
                 )
                 .build().also { instance = it }
         }

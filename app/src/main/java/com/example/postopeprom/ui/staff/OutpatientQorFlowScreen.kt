@@ -47,6 +47,11 @@ import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.OutpatientUsabilityAnswers
 import com.example.postopeprom.domain.PainControlSatisfaction
 import com.example.postopeprom.domain.SexCode
+import com.example.postopeprom.domain.StudyIds
+import com.example.postopeprom.R
+import com.example.postopeprom.ui.components.AppConfirmDialog
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.delay
 import com.example.postopeprom.ui.MainViewModel
 import com.example.postopeprom.ui.UiState
 import com.example.postopeprom.ui.components.EmphasizedSubmitButton
@@ -96,6 +101,10 @@ fun OutpatientQorFlowScreen(
     var ageYears by remember { mutableStateOf("") }
     var sex by remember { mutableStateOf<SexCode?>(null) }
     var administeredOn by remember { mutableStateOf(LocalDate.now().toString()) }
+    // 병동 Study ID(2026-11-09). 처음엔 고르지 않은 상태로 두어 실수로 기본값이 들어가지 않게 합니다.
+    var studyName by remember { mutableStateOf("") }
+    var studySerial by remember { mutableIntStateOf(StudyIds.SERIAL_MIN) }
+    var studyIdSuggested by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     val fillingSurvey = visit.preparing ||
         (!visit.visitId.isNullOrBlank() && !visit.submitted)
@@ -125,10 +134,54 @@ fun OutpatientQorFlowScreen(
     fun startAnotherPatient() {
         vm.resetOutpatientForm()
         patientReg = ""
+        studyName = ""
+        studySerial = StudyIds.SERIAL_MIN
+        studyIdSuggested = false
         ageYears = ""
         sex = null
         administeredOn = LocalDate.now().toString()
         step = OutpatientStep.Register
+    }
+
+    // 등록번호를 넣으면 이 태블릿 병동 기록에서 Study ID를 찾아 채웁니다. 이미 직접 고른 값은 덮지 않습니다.
+    LaunchedEffect(patientReg) {
+        delay(400)
+        if (studyName.isNotBlank() && !studyIdSuggested) return@LaunchedEffect
+        val found = vm.suggestWardStudyId(patientReg)?.let { StudyIds.parse(it) }
+        if (found != null) {
+            studyName = found.study
+            studySerial = found.serial
+            studyIdSuggested = true
+        } else if (studyIdSuggested) {
+            studyName = ""
+            studySerial = StudyIds.SERIAL_MIN
+            studyIdSuggested = false
+        }
+    }
+
+    fun startVisit(mismatchConfirmed: Boolean) {
+        focusManager.clearFocus(force = true)
+        vm.startOutpatientVisit(
+            registrationNumber = patientReg,
+            ageYearsRaw = ageYears,
+            sexCode = sex?.code,
+            administeredOnIsoDate = administeredOn,
+            studyName = studyName,
+            studySerial = studySerial,
+            mismatchConfirmed = mismatchConfirmed
+        )
+    }
+
+    visit.studyIdWarning?.let { warning ->
+        AppConfirmDialog(
+            title = "Study ID를 확인하세요",
+            confirmText = "그대로 진행",
+            onConfirm = { startVisit(mismatchConfirmed = true) },
+            onDismiss = { vm.dismissOutpatientStudyIdWarning() },
+            icon = R.drawable.ic_lucide_triangle_alert,
+            body = AnnotatedString(warning),
+            dismissText = "다시 고치기"
+        )
     }
 
     if (showDatePicker) {
@@ -199,6 +252,31 @@ fun OutpatientQorFlowScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true
                     )
+                    StudyIdPicker(
+                        studyName = studyName,
+                        serial = studySerial,
+                        onStudyNameChange = {
+                            studyName = it
+                            studyIdSuggested = false
+                        },
+                        onSerialChange = {
+                            // 미리 채운 번호를 휠이 다시 알려 오는 경우는 직접 고친 것으로 보지 않습니다.
+                            if (it != studySerial) {
+                                studySerial = it
+                                studyIdSuggested = false
+                            }
+                        },
+                        choices = StudyIds.OUTPATIENT_CHOICES,
+                        showSerial = studyName.isNotBlank() && studyName != StudyIds.NO_STUDY_ID,
+                        note = when {
+                            studyName == StudyIds.NO_STUDY_ID ->
+                                "병동 Study ID가 없는 외래 환자입니다. 외래 파일 이름에는 「${StudyIds.NO_STUDY_ID_FILE_TAG}」로 나갑니다."
+                            studyIdSuggested -> "이 태블릿 병동 기록에서 찾은 Study ID입니다. 맞는지 확인하세요."
+                            StudyIds.isNoneStudy(studyName) -> "병동에서 해당없음으로 등록된 환자면 그 번호를 고르세요."
+                            studyName.isBlank() -> "병동에서 받은 Study ID를 고르세요. 다른 태블릿에서 등록한 환자도 같은 ID를 씁니다."
+                            else -> null
+                        }
+                    )
                     OutlinedTextField(
                         value = ageYears,
                         onValueChange = { ageYears = it.filter { ch -> ch.isDigit() }.take(3) },
@@ -243,15 +321,7 @@ fun OutpatientQorFlowScreen(
                     PrimaryBlueButton(
                         text = "설문 시작",
                         enabled = LocalStaffTour.current?.session == null,
-                        onClick = {
-                            focusManager.clearFocus(force = true)
-                            vm.startOutpatientVisit(
-                                registrationNumber = patientReg,
-                                ageYearsRaw = ageYears,
-                                sexCode = sex?.code,
-                                administeredOnIsoDate = administeredOn
-                            )
-                        }
+                        onClick = { startVisit(mismatchConfirmed = false) }
                     )
                 }
             }
@@ -275,6 +345,10 @@ fun OutpatientQorFlowScreen(
                         SuccessBanner(message = "외래 QoR-15K가 저장되었습니다.")
                         Text(
                             "등록번호 ${visit.patientRegistrationNumber.ifBlank { patientReg }}",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            "Study ID ${visit.studyId ?: StudyIds.NO_STUDY_ID}",
                             style = MaterialTheme.typography.bodyLarge
                         )
                         Spacer(modifier = Modifier.height(8.dp))

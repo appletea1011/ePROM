@@ -45,7 +45,7 @@ import com.example.postopeprom.data.local.entity.UnscheduledSupportEntity
         SurgeryEndHistoryEntity::class,
         StudyIdHistoryEntity::class
     ],
-    version = 20,
+    version = 21,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -61,6 +61,6 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** 보내기 provenance의 room_schema_version. 위 `version`과 같아야 합니다. */
-        const val SCHEMA_VERSION = 20
+        const val SCHEMA_VERSION = 21
     }
 }

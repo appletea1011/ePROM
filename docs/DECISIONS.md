@@ -2,7 +2,7 @@
 
 Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**으로 읽는다. 구현 세부는 링크한 문서로 간다. PRD_v1·옛 대화와 충돌하면 **이쪽이 맞다**.
 
-프로토콜 식별자: `feasibility-v1.1`. 앱 1.85, Room 20, export_version **18**.
+프로토콜 식별자: `feasibility-v1.1`. 앱 1.85, Room 21, export_version **19**.
 
 ## Design that must hold
 
@@ -14,7 +14,7 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 | 제출 | 시점당 최종 제출 1회. 제출 후 환자 재수정 없음. `EDIT_WINDOW_MINUTES`는 평가기 호환용이지 재수정 창이 아님. |
 | 준수율 | **Primary** = alert-opportunity protocol-adherent completion. 분모는 활성화 대상자의 수술후 시점 중 `full_window_dnd_no_alert=1`이 아닌 시점이다. `withdrawal_reason=discharge`이며 `withdrawn_at`가 있으면 `planned_at <= withdrawn_at`만 포함한다. 종료 기준은 **퇴원 사유로 중단을 확정한 시각**이다. 단, 분석상 관찰 종료 경계는 물리적 퇴원시각이 아니라 **병동 ePROM 추가 수집을 실제로 멈춘 시각**이며 `withdrawn_at`과 항상 같지는 않다. 확인 버튼이 늦게 눌렸으면 `withdrawn_at`을 고치지 않고, 동시대 운영기록으로 실제 중단 시각을 판정해 근거를 분석 파일 밖에 남긴다(앱은 이 예외를 자동으로 처리하지 않음). 다른 중단 사유 또는 시각 누락이면 이 기준으로 자르지 않는다. `discharge_datetime`은 과거 실제 퇴원시각 보존용이며 v16 분모에는 사용하지 않는다. `status`·`is_withdrawn`·`missing_reason`만으로 분모를 뒤집지 않는다. **all-scheduled** descriptive completion은 key secondary다. |
 | QoR-15K | preop·24h·48h·72h. 문항 11–15는 **이미 역채점**(높을수록 좋음). 총점 `qor15_total`. 분석 시 다시 뒤집지 말 것. |
-| 식별자 | ANALYSIS: `study_id` / `visit_id`만. RESTRICTED_LINKAGE: `linkage_record_type` + 병동 `study_id` 또는 외래 `visit_id` + `patient_registration_number`. 나이·성별·시행일·PROM은 LINKAGE에 없음. 두 파일 모두 Downloads에 떨어지므로 운영상 분리. 최종 분석자료에는 등록번호를 빼고 비식별 longitudinal ID만 남긴다(그 ID는 앱이 만들지 않음). |
+| 식별자 | ANALYSIS 폴더(JSON·병동 환자별·외래 방문별 파일): `study_id` / `visit_id`만. 외래는 방문 정보에서 고른 병동 `study_id`도 가진다(2026-11-09). 목록(제한 파일, RESTRICTED_LIST): Study ID 1개 = 1줄에 `patient_registration_number`, 환자 단위 칸, 시점별 상태, 외래 요약. 통증·QoR 같은 시점별 결과·나이·성별은 목록에 없음. 둘 다 Downloads에 떨어지므로 운영상 분리. 최종 분석자료에는 등록번호를 빼고 비식별 longitudinal ID만 남긴다(그 ID는 앱이 만들지 않음). |
 | DND 제외 | Primary 제외의 source는 exported `full_window_dnd_no_alert`(창 **전체**가 당시 DND이고 표시된 알람=0). `dnd_initial_*`와 `dnd_change_count`(최초 설정 제외, 실제 값 변경을 30분 rolling gap으로 묶은 episode)와 shown/suppressed count는 QC. 이력만으로 시점별 DND 구간을 완전히 다시 만들 수는 없음. `quiet_hours`(50% 겹침)는 **신규 부여·내보내기 없음**. |
 | 기기사용 | `device_use_frequency` UI 폐기. 현 변수 `digital_self_efficacy_1to5`. |
 | 온보딩 | 수집·보내기는 `onboarding_assistance_level`(0–4)만. `additional_instruction_count`·`onboarding_duration_sec`는 Room 잔여이며 신규 저장·ANALYSIS에 없음. |
@@ -41,9 +41,9 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 
 ## Export for analysis (LLM)
 
-넣을 순서: `ANALYST_README` → ANALYSIS JSON 하나. 표가 필요하면 `patients.csv` + `assessments.csv` + `outpatient_visits.csv`.
+넣을 순서: `ANALYST_README` → ANALYSIS JSON 하나. 표가 필요하면 `병동/`·`외래/` 환자별 파일.
 
-넣지 말 것: wide 84열(없음), RESTRICTED_LINKAGE, 등록번호. 이벤트 전용 CSV는 기기에 만들지 않는다. 정기 방문·비정기 지원·기술 사건은 JSON에도 넣지 않는다.
+넣지 말 것: wide 84열(없음), 목록(예전 RESTRICTED_LINKAGE), 등록번호. 이벤트 전용 CSV는 기기에 만들지 않는다. 정기 방문·비정기 지원·기술 사건은 JSON에도 넣지 않는다.
 
 빠진 칸(의도): `satisfaction`, `device_use_frequency`, `free_text`, `window_closed`, `includes_qor15`, `target_hour`, `record_kind`, `activation_screen_failure`, `time_to_complete_sec`, `elapsed_completion_duration_sec`, `submitted_before_alarm`, `additional_instruction_count`, `onboarding_duration_sec`, `patient_experience_completion_status`, `patient_experience_admin_context`, `git_commit`. 이벤트 전용 CSV(`notification_events`/`dnd_history`/`follow_up`/`provenance`)는 기기에 없고 열 사전에도 없음.
 
@@ -58,7 +58,7 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 ## Not measured / operational
 
 - 알림 `posted/shown` ≠ 환자 acknowledgement. 앱은 acknowledgement를 재지 않음.
-- ANALYSIS와 LINKAGE가 같은 Downloads에 저장됨. 분석 프롬프트에 LINKAGE를 넣지 말 것.
+- 분석 폴더와 목록이 같은 Downloads에 저장됨. 분석 프롬프트에 목록을 넣지 말 것.
 - 정기 연구자 방문은 입원 중 **평일(월–금) 하루 1회**다. 토·일요일 정기 방문은 없다. 주말 포함 문제 대응은 앱 밖 운영로그의 `unscheduled_support`로 남긴다. 앱에 정기 방문·비정기 지원·기술 사건 UI를 다시 넣지 않는다.
 - OEM 배터리·정확한 알람·재부팅 후 세션은 기기 수동 확인. [`device_followups.md`](device_followups.md).
 
@@ -68,20 +68,20 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 
 | | 병동 태블릿 (등록·술후 12시점) | 외래 태블릿 |
 |---|---|---|
-| 수집 | `study_id` + 등록번호 + 시점 PROM | 등록번호 + 나이/성별/시행일. **그 기기에 병동 등록이 없어도 됨** |
-| ANALYSIS | `patients` / `assessments` (`study_id`) | `outpatient_visits` (`visit_id`만). `study_id`·등록번호 없음 |
-| LINKAGE | `ward` 행: `study_id` + 등록번호 | `outpatient` 행: 제출된 방문마다 `visit_id` + 등록번호. 병동 환자가 없어도 행을 만듦 |
+| 수집 | `study_id` + 등록번호 + 시점 PROM | 등록번호 + 병동 Study ID(없음 가능) + 나이/성별/시행일. **그 기기에 병동 등록이 없어도 됨** |
+| ANALYSIS 폴더 | `병동/<study_id>_<기기이름>.csv` 환자 1명당 1개 | `외래/<study_id 또는 ID없음>_<시행일>_<기기이름>.csv` 방문 1건당 1개. `visit_id` + `study_id`, 등록번호 없음 |
+| 목록 | `ward` 줄: `study_id` + 등록번호 + 환자 단위 칸 + 시점 상태 | 이 기기에 병동이 없는 Study ID는 `outpatient_only`, Study ID 없는 방문은 `outpatient_no_study_id` 줄 |
 
 같은 환자라도 병동 JSON의 `assessments` 안에 외래가 들어가지 않는다. `outpatient_visits`는 파일 최상위 배열이다.
 
-**제한 연결파일로만** 등록번호를 맞춰 병동 `study_id`와 외래 `visit_id`를 붙일 수 있다. 붙인 뒤 ANALYSIS의 `age_years`, `sex`는 close-miss 보조 확인용이다. 최종 분석자료에는 등록번호를 제거하고, 앱 밖 비식별 longitudinal ID만 남긴다.
+외래 `study_id`로 병동과 붙인다(2026-11-09부터 외래 방문 정보에서 받음. 앱은 같은 기기 병동 기록과 Study ID·등록번호가 다르면 확인창을 띄움). Study ID가 없거나 그 전 방문은 목록·예전 연결파일의 등록번호로 제한 환경에서만 붙인다. 붙인 뒤 외래 파일의 `age_years`, `sex`는 close-miss 보조 확인용이다. 최종 분석자료에는 등록번호를 제거하고, 앱 밖 비식별 longitudinal ID만 남긴다.
 
-**합본 분석:** 3대 보내기를 한곳에 모은다. 분석 프롬프트에는 LINKAGE를 넣지 않는다. 병동 태블릿이 둘이면 `study_id`가 기기 간에 겹치지 않게 운영한다(앱은 자동으로 막지 않음). 또는 합칠 때 `device_label`/`export_id`를 붙인다.
+**합본 분석:** 태블릿마다 가장 최근 분석 폴더와 목록 하나씩만 모은다(보내기는 매번 전체). 세 목록을 붙여 **등록번호로 Study ID를 더블체크**한 뒤(같은 Study ID에 다른 등록번호, 같은 등록번호에 다른 Study ID가 없는지) 병동·외래 파일을 `study_id`로 묶는다. Study ID는 태블릿 번호대 없이 운영한다(2026-11-09 결정: 새 ID 체계를 더하지 않음). 분석 프롬프트에는 목록을 넣지 않는다. 기기 이름은 기기 설정에서 패드1~패드6 중 하나를 고르며 고른 뒤 잠긴다. 바꿀 때만 관리자 PIN을 다시 받는다(2026-11-09: 직접 입력하던 이름이 제각각이어서). 고른 이름이 폴더·파일 이름에 들어간다.
 
 그 밖의 운영 함정:
 
 - `study_id` 일련번호는 **기기 안**에서만 유일. 병동 태블릿이 둘이면 둘 다 `Welpass-001`을 만들 수 있다.
-- JSON `device_label`은 보내기 1건에 문자열 하나(관리자가 적은 이름). 행마다 없고, 비어 있을 수 있다.
+- `device_label`은 기기 설정에서 고른 이름(패드1~패드6, 잠김). JSON 최상위와 목록 각 줄, 폴더·파일 이름에 들어간다. 고르기 전에 보낸 파일은 빈 칸이거나 예전에 직접 입력한 이름이고, 빈 칸이면 파일 이름은 `기기이름없음`.
 - `docs/sample_clinical_export/`는 **한 DB에 병동 설문과 외래 설문을 같이 넣은 예시**이다. 3대 운영의 합본이 아니다.
 
 ## Spec map
@@ -90,7 +90,7 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 |---|---|
 | [`analysis_guide.md`](analysis_guide.md) | 분석 해석·합본·조인 |
 | [`assessment_schedule_final.md`](assessment_schedule_final.md) | 시점·창·알람 간격 |
-| [`export_spec.md`](export_spec.md) | 보내기 v17 |
+| [`export_spec.md`](export_spec.md) | 보내기 v19 |
 | [`domain_schema.md`](domain_schema.md) | Room 필드 |
 | [`admin_patient_flows.md`](admin_patient_flows.md) | 직원/환자 흐름 |
 | `PRD_v1.md`, `timepoint_engine.md` | 초기 문서. 충돌 시 이 파일·schedule_final이 우선 |

@@ -1,34 +1,41 @@
-SNUBH ePROM ANALYSIS (export_version 18)
+SNUBH ePROM ANALYSIS (export_version 19)
+
+폴더 구성
+- 이 README 와 JSON 한 개(환자 객체 1회 + assessments[] + outpatient_visits[] + 이벤트 배열)
+- 병동/<study_id>_<기기이름>.csv : 병동 환자 1명의 수술전 + 12시점(최대 13줄, 활성화 전에는 수술전만)
+- 외래/<study_id 또는 ID없음>_<시행일>_<기기이름>.csv : 외래 방문 1건(1줄)
+- 목록(ePROM_목록_<기기이름>_<시각>.csv)은 등록번호가 있는 제한 파일이라 이 폴더 밖에 따로 저장됩니다.
 
 LLM에 넣을 때
 1) 이 README
-2) JSON 한 개 (환자 객체 1회 + assessments[] + 이벤트 배열)
-3) 표가 필요하면 patients.csv / assessments.csv / outpatient_visits.csv
+2) JSON 한 개
+3) 표가 필요하면 병동·외래 파일
 알람·DND·추적 종료는 JSON 안에 있습니다. 별도 이벤트 CSV는 만들지 않습니다.
 정기 방문·비정기 지원·기술 사건은 보내지 않습니다.
-RESTRICTED_LINKAGE 와 등록번호는 넣지 마세요.
+목록과 등록번호는 넣지 마세요.
 
 키
 - 병동 환자: study_id
 - 병동 시점: study_id + timepoint
-- 외래: visit_id (환자 객체에 넣지 않음. study_id 없음)
-- 환자 불변 값(활성화·온보딩·퇴원·중단·연구진 특이사항·환자경험 메모)은 patients / JSON 환자 객체에만 있습니다.
+- 외래: visit_id. 외래 방문 정보에서 고른 study_id 로 병동과 잇습니다(Study ID 없음·2026-11-09 이전 방문은 빈 칸).
+- 환자 불변 값(활성화·온보딩·퇴원·중단·연구진 특이사항·환자경험 메모)은 JSON 환자 객체에만 있습니다. 표로는 목록(제한 파일)에 있습니다.
 - staff_note 는 연구진 시행상황·운영 메모. patient_experience_comment 는 환자가 말한 앱 사용 경험을 연구진이 선택 입력. 둘 다 성명·등록번호·병실을 넣지 않습니다. 사용성 점수에 넣지 않습니다. 완료상태·시행맥락 칸은 없습니다.
 
-이 파일은 보낸 태블릿 한 대의 스냅샷입니다. 병동 기기와 외래 기기가 다르면 visit_id 로 study_id 를 알 수 없습니다.
+이 폴더는 보낸 태블릿 한 대의 스냅샷입니다. 매번 그때까지의 전체가 들어 있으니 태블릿마다 가장 최근 폴더만 쓰세요.
+외래를 다른 태블릿에서 했으면 그 태블릿 폴더의 외래 파일을 study_id 로 붙입니다.
 저장소 해석본: docs/analysis_guide.md . 열 사전: data_dictionary.csv . 파일 지도: file_map.csv .
 
 준수율
 - Primary는 alert-opportunity protocol-adherent completion 입니다.
   t0_activation_status=activated 이고 full_window_dnd_no_alert=1 이 아닌 수술후 시점이 분모입니다.
   withdrawal_reason=discharge 이고 withdrawn_at 이 있으면 planned_at <= withdrawn_at 인 시점만 포함합니다.
-  종료 기준은 퇴원 사유로 중단을 확정한 시각입니다. CSV는 patients.withdrawn_at, JSON은 discontinuation.withdrawn_at 입니다.
+  종료 기준은 퇴원 사유로 중단을 확정한 시각입니다. 표로는 목록의 withdrawn_at, JSON은 discontinuation.withdrawn_at 입니다.
   분석 경계는 병동 ePROM 추가 수집을 실제로 멈춘 시각입니다. 확인 버튼이 늦게 눌렸으면 withdrawn_at 을 고치지 말고
   운영기록으로 실제 중단 시각을 판정해 근거를 이 파일 밖에 남기세요. 앱은 이 예외를 자동으로 처리하지 않습니다.
   다른 중단 사유이거나 시각이 없으면 이 기준으로 자르지 않습니다. status, is_withdrawn, missing_reason 만으로 분모를 바꾸지 않습니다.
   discharge_datetime 은 과거 실제 퇴원 시각 보존용이며 v16의 분모 기준이 아닙니다.
 - all-scheduled descriptive completion 은 status=completed / assessments 행입니다. Primary가 아닙니다. key secondary 입니다.
-- status 는 제출(completed)과 미제출(missed)이 결과입니다. 연구 중단은 patients 의 is_withdrawn / withdrawal_reason 입니다.
+- status 는 제출(completed)과 미제출(missed)이 결과입니다. 연구 중단은 JSON 환자 객체(표로는 목록)의 is_withdrawn / withdrawal_reason 입니다.
 - 등록이 끝난 환자의 미제출 시점은 pending/active 로 두지 않고 missed 입니다.
 - withdrawal_reason=discharge 는 administrative observation end 입니다. ePROM discontinuation rate 로 세지 않습니다.
 - pre_discharge_qor_rescue=1 은 퇴원 전 QoR-15K 구제 수집입니다. status=completed 가 아니며 시간창 내 완료율에 넣지 않습니다. 작성 시각은 qor_rescue_submitted_at, T0 이후 시간은 qor_rescue_hours_since_t0 입니다.
@@ -80,3 +87,12 @@ export_version 18 변경
   t0_activation_status=other_device(활성화 실패 아님)이고, 전달한 태블릿 파일은 수술전 행이 missing_reason=other_device 입니다.
   같은 study_id 로 수술전 답·도움 수준은 앞 파일에서, 수술후는 뒤 파일에서 가져와 합치세요.
 - provenance 의 room_schema_version 은 20, configuration_version 은 eprom-room20-feasibility-v1.2 입니다.
+
+export_version 19 변경
+- 표 3개(patients / assessments / outpatient_visits)를 없애고 환자별 파일로 나눴습니다.
+  병동/<study_id>_<기기이름>.csv 는 예전 assessments 와 같은 칸이고 환자 1명만 담습니다.
+  외래/…csv 는 예전 outpatient_visits 와 같은 칸에 study_id 를 더했고 방문 1건만 담습니다.
+- 외래 방문 정보에서 병동 Study ID를 받습니다. 외래 study_id 로 병동 파일과 이을 수 있습니다(예전에는 등록번호로만 이었음).
+  앱은 같은 태블릿의 병동 기록과만 대조합니다. 태블릿끼리의 대조는 목록을 모은 뒤 등록번호로 하세요.
+- 예전 patients 칸과 RESTRICTED_LINKAGE 는 목록 하나로 합쳤습니다. 목록은 등록번호가 있어 분석·LLM에 넣지 않습니다.
+- provenance 의 room_schema_version 은 21, configuration_version 은 eprom-room21-feasibility-v1.3 입니다.

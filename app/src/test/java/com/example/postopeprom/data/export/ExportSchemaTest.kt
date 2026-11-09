@@ -18,9 +18,9 @@ class ExportSchemaTest {
         val namesByFile = AnalysisCatalog.allColumns().groupBy { it.file }.mapValues { (_, docs) ->
             docs.map { it.name }
         }
-        assertEquals(ExportSchema.patientHeader, namesByFile["patients"])
-        assertEquals(ExportSchema.assessmentHeader, namesByFile["assessments"])
-        assertEquals(ExportSchema.outpatientHeader, namesByFile["outpatient_visits"])
+        assertEquals(ExportSchema.patientListHeader, namesByFile[AnalysisCatalog.STEM_LIST])
+        assertEquals(ExportSchema.assessmentHeader, namesByFile[AnalysisCatalog.STEM_WARD])
+        assertEquals(ExportSchema.outpatientHeader, namesByFile[AnalysisCatalog.STEM_OUTPATIENT])
     }
 
     @Test

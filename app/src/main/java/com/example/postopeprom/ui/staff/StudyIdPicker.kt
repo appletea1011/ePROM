@@ -51,11 +51,21 @@ fun StudyIdPicker(
     serial: Int,
     onStudyNameChange: (String) -> Unit,
     onSerialChange: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // 외래 방문 정보는 「Study ID 없음」까지 고릅니다(2026-11-09).
+    choices: List<String> = StudyIds.STUDY_CHOICES,
+    // 등록에서는 해당없음 번호가 자동으로 붙어 휠을 숨기고, 외래에서는 병동 해당없음-번호와 이으려고 휠을 보입니다.
+    showSerial: Boolean = studyName.isNotBlank() && !StudyIds.isNoneStudy(studyName),
+    note: String? = if (StudyIds.isNoneStudy(studyName)) {
+        "해당없음은 번호를 고르지 않습니다. 구분을 위해 번호가 자동으로 붙습니다."
+    } else {
+        null
+    }
 ) {
     var studyMenuOpen by remember { mutableStateOf(false) }
     val composed = StudyIds.format(studyName, serial)
-    val noneStudy = StudyIds.isNoneStudy(studyName)
+    // 아직 연구를 고르지 않았거나 Study ID 없음이면 조합한 ID를 보이지 않습니다.
+    val showComposed = studyName.isNotBlank() && studyName != StudyIds.NO_STUDY_ID
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Study ID", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = HospitalBrand.TextLabel)
@@ -69,6 +79,7 @@ fun StudyIdPicker(
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Study") },
+                placeholder = { Text("연구를 고르세요") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = studyMenuOpen) },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
@@ -79,7 +90,7 @@ fun StudyIdPicker(
                 expanded = studyMenuOpen,
                 onDismissRequest = { studyMenuOpen = false }
             ) {
-                StudyIds.STUDY_CHOICES.forEach { name ->
+                choices.forEach { name ->
                     DropdownMenuItem(
                         text = { Text(name) },
                         onClick = {
@@ -91,7 +102,7 @@ fun StudyIdPicker(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            if (!noneStudy) {
+            if (showSerial) {
                 // 시안처럼 회색 칸 가운데(고른 번호 줄)에 흰 상자를 깔아 넘어가는 번호와 구분합니다.
                 Box(
                     modifier = Modifier
@@ -177,17 +188,19 @@ fun StudyIdPicker(
                     )
                 }
             }
-            Text(
-                text = composed,
-                fontSize = 40.sp,
-                lineHeight = 48.sp,
-                fontWeight = FontWeight.Bold,
-                color = HospitalBrand.Blue
-            )
+            if (showComposed) {
+                Text(
+                    text = composed,
+                    fontSize = 40.sp,
+                    lineHeight = 48.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = HospitalBrand.Blue
+                )
+            }
         }
-        if (noneStudy) {
+        if (note != null) {
             Text(
-                text = "해당없음은 번호를 고르지 않습니다. 구분을 위해 번호가 자동으로 붙습니다.",
+                text = note,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -23,7 +23,7 @@ class AnalysisDocsSyncTest {
     @Test
     fun analysis_dictionary_has_no_registration_except_linkage() {
         AnalysisCatalog.allColumns()
-            .filter { it.file != "restricted_linkage" }
+            .filter { it.file != AnalysisCatalog.STEM_LIST }
             .forEach { column ->
                 assertFalse(
                     "${column.file}.${column.name}",
@@ -32,7 +32,7 @@ class AnalysisDocsSyncTest {
             }
         assertTrue(
             AnalysisCatalog.allColumns().any {
-                it.file == "restricted_linkage" && it.name == "patient_registration_number"
+                it.file == AnalysisCatalog.STEM_LIST && it.name == "patient_registration_number"
             }
         )
     }

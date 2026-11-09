@@ -99,12 +99,12 @@ class ActivationPreflightTest {
     fun passed_preflight_is_the_only_extra_gate_before_existing_activation() {
         val gate = confirmedGate()
         assertTrue(gate.canActivate(ActivationReadiness.allGranted))
-        assertEquals(18, ExportSchema.VERSION)
+        assertEquals(19, ExportSchema.VERSION)
         val database = repoFile(
             "app/src/main/java/com/example/postopeprom/data/local/AppDatabase.kt"
         ).readText(Charsets.UTF_8)
-        // 2026-09-29 T0 변경 이력 표 추가로 19 (가산 마이그레이션)
-        assertTrue(database.contains("version = 20"))
+        // 2026-11-09 외래 Study ID 칸 추가로 21 (가산 마이그레이션)
+        assertTrue(database.contains("version = 21"))
     }
 
     @Test
