@@ -250,11 +250,12 @@ class ClinicalDayStressTest {
     }
 
     @Test
-    fun serial_gap_is_reused_and_same_number_across_studies_is_ok() = runBlocking {
+    fun serial_continues_after_largest_and_same_number_across_studies_is_ok() = runBlocking {
         enroll("Welpass-001", "10000001")
         enroll("Welpass-003", "10000003")
         enroll("Maxigesic-001", "20000001")
-        assertEquals(2, repository.nextSerialForStudy("Welpass"))
+        // 2026-11-16: 빈 번호(002)를 채우지 않고 가장 큰 번호 다음을 제안합니다. 002는 직접 고를 수 있습니다.
+        assertEquals(4, repository.nextSerialForStudy("Welpass"))
         assertEquals(2, repository.nextSerialForStudy("Maxigesic"))
         enroll("Welpass-002", "10000002")
         assertEquals(4, repository.nextSerialForStudy("Welpass"))

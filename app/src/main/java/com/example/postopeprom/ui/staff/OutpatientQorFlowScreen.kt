@@ -270,7 +270,7 @@ fun OutpatientQorFlowScreen(
                         showSerial = studyName.isNotBlank() && studyName != StudyIds.NO_STUDY_ID,
                         note = when {
                             studyName == StudyIds.NO_STUDY_ID ->
-                                "병동 Study ID가 없는 외래 환자입니다. 외래 파일 이름에는 「${StudyIds.NO_STUDY_ID_FILE_TAG}」로 나갑니다."
+                                "병동 Study ID가 없는 외래 환자입니다. 보내기 파일의 study_id 칸은 비고, 등록번호로 대조합니다."
                             studyIdSuggested -> "이 태블릿 병동 기록에서 찾은 Study ID입니다. 맞는지 확인하세요."
                             StudyIds.isNoneStudy(studyName) -> "병동에서 해당없음으로 등록된 환자면 그 번호를 고르세요."
                             studyName.isBlank() -> "병동에서 받은 Study ID를 고르세요. 다른 태블릿에서 등록한 환자도 같은 ID를 씁니다."

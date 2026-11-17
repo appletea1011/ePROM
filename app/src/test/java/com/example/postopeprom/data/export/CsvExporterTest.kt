@@ -163,7 +163,7 @@ class CsvExporterTest {
     }
 
     @Test
-    fun `outpatient visit has no registration or dead ward fields`() {
+    fun `outpatient visit carries registration but no dead ward fields`() {
         val visit = OutpatientQorVisitEntity(
             visitId = "v1",
             patientRegistrationNumber = "31589189",
@@ -197,7 +197,7 @@ class CsvExporterTest {
         val line = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))[1]
         assertEquals(ExportSchema.outpatientHeader, header)
         assertEquals("v1", line[header.indexOf("visit_id")])
-        assertFalse(header.contains("patient_registration_number"))
+        assertTrue(header.contains("patient_registration_number"))
         // export_version 19: 외래 파일은 병동 Study ID 칸을 가지며, 고르지 않은 방문은 빈 칸.
         assertEquals("", line[header.indexOf("study_id")])
         assertEquals("150", line[header.indexOf("qor15_total")])
@@ -208,7 +208,7 @@ class CsvExporterTest {
         assertEquals("2", line[header.indexOf("usability_global_burden_0_10")])
         assertEquals("4", line[header.indexOf("usability_future_use_5")])
         assertEquals(header.size, line.size)
-        assertFalse(csv.contains("31589189"))
+        assertTrue(csv.contains("31589189"))
     }
 
     @Test

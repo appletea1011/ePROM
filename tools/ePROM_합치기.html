@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ePROM 합치기</title>
+<!--
+  태블릿에서 받은 ePROM_<기기이름>_<시각>.csv(export_version 20)를 모두 합치고 연구별 수집 상황판을 보여 줍니다.
+  인터넷을 쓰지 않습니다. 파일은 이 PC의 브라우저 안에서만 읽고, 합본은 「합본 CSV 저장」으로만 저장됩니다.
+  합치는 규칙: 같은 행(병동 = 기기 이름 + Study ID + 시점, 외래 = visit_id)은 exported_at 이 가장 늦은 파일의 값을 씁니다.
+-->
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1d2433; --muted: #6b7385; --line: #dde1e8;
+    --navy: #17285c; --ok: #1f8a4c; --ok-bg: #e3f4ea; --miss: #c0392b; --miss-bg: #fbe5e2;
+    --wait: #8a93a6; --wait-bg: #eef0f4; --now: #1f5fbf; --now-bg: #e1ecfb; --warn: #9a5b00; --warn-bg: #fff3d6;
+    --other: #6b4fa0; --other-bg: #efe9f8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  header { background: var(--navy); color: #fff; padding: 14px 20px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; }
+  header span { opacity: .8; font-size: 13px; }
+  main { padding: 16px 20px 40px; max-width: 1500px; margin: 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button, .btn { font: inherit; border: 1px solid var(--navy); background: var(--navy); color: #fff; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button.ghost, .btn.ghost { background: #fff; color: var(--navy); }
+  button:disabled { opacity: .4; cursor: default; }
+  label.check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; color: var(--muted); }
+  #drop.over { border-color: var(--navy); background: #eef1fa; }
+  .muted { color: var(--muted); }
+  .files { font-size: 13px; margin-top: 8px; overflow-x: auto; }
+  .files td, .files th { padding: 3px 10px 3px 0; text-align: left; white-space: nowrap; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 6px 14px; }
+  .tab.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-width: 120px; }
+  .stat b { display: block; font-size: 20px; }
+  .stat small { color: var(--muted); }
+  .tablewrap { overflow-x: auto; }
+  table.board { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+  table.board th { position: sticky; top: 0; background: #fafbfc; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 4px; white-space: nowrap; }
+  table.board td { border-bottom: 1px solid var(--line); padding: 4px; text-align: center; white-space: nowrap; }
+  table.board td.left, table.board th.left { text-align: left; padding-left: 8px; }
+  .c { display: inline-block; min-width: 26px; padding: 1px 4px; border-radius: 6px; font-weight: 600; }
+  .s-completed { color: var(--ok); background: var(--ok-bg); }
+  .s-missed { color: var(--miss); background: var(--miss-bg); }
+  .s-pending { color: var(--wait); background: var(--wait-bg); }
+  .s-quiet { color: var(--warn); background: var(--warn-bg); }
+  .s-after { color: #a3a9b6; background: #f3f4f7; }
+  .q { font-size: 10px; vertical-align: super; color: var(--now); margin-left: 1px; }
+  .s-other { color: var(--other); background: var(--other-bg); }
+  .s-none { color: #c4c9d4; }
+  .flag { color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 1px 6px; font-size: 12px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 6px 0 10px; }
+  ul.warn { margin: 6px 0 0; padding-left: 18px; }
+  ul.warn li { margin: 2px 0; }
+  .hidden { display: none; }
+  @media (max-width: 700px) { main { padding: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>ePROM 합치기 · 상황판</h1>
+  <span>태블릿에서 받은 ePROM_기기이름_시각.csv를 모두 합칩니다. 인터넷을 쓰지 않고, 파일은 이 PC 밖으로 나가지 않습니다.</span>
+</header>
+<main>
+  <section id="noScript" class="card" style="border-color:var(--miss);color:var(--miss)">
+    <b>이 화면에서는 도구가 움직이지 않습니다.</b> 미리보기 창(메신저·Claude 앱·탐색기 미리보기 등)은 스크립트를 실행하지 않습니다.
+    파일 탐색기에서 <b>ePROM_합치기.html</b>을 오른쪽 클릭 → 연결 프로그램 → <b>Chrome</b> 또는 <b>Microsoft Edge</b>로 여세요.
+  </section>
+  <section class="card">
+    <div class="row">
+      <label class="btn">받은 파일이 있는 폴더 고르기
+        <input id="pickDir" type="file" webkitdirectory multiple class="hidden">
+      </label>
+      <label class="btn ghost">파일 고르기
+        <input id="pickFiles" type="file" accept=".csv" multiple class="hidden">
+      </label>
+      <button id="save" disabled>합본 CSV 저장</button>
+      <label class="check"><input id="skipTest" type="checkbox" checked> 테스트 환자(99999999) 빼기</label>
+      <label class="check"><input id="showReg" type="checkbox"> 등록번호 다 보기</label>
+    </div>
+    <div id="drop" style="margin-top:10px">또는 여기로 CSV 파일을 끌어다 놓으세요. 새로 받은 파일이 생기면 폴더를 다시 고르면 됩니다. 같은 폴더의 <b>ePROM_수정표.csv</b>(연구팀이 확인한 Study ID 수정·삭제)도 함께 적용합니다.</div>
+    <div id="fileInfo" class="files muted"></div>
+  </section>
+
+  <section id="warnings" class="card hidden"></section>
+
+  <section id="board" class="hidden">
+    <div id="tabs" class="tabs"></div>
+    <div id="stats" class="stats"></div>
+    <div class="legend">
+      <span><span class="c s-completed">✓</span> 제출</span>
+      <span><span class="c s-missed">✕</span> 알람이 울렸는데 미제출</span>
+      <span><span class="c s-quiet">○</span> 알람 없이 미제출(방해금지 등)</span>
+      <span><span class="c s-pending">·</span> 아직(창 전·창 안)</span>
+      <span><span class="c s-after">중단</span> 연구 중단 뒤 시점</span>
+      <span><span class="c s-completed">✓<span class="q">Q</span></span> 32h·56h·80h에 24h·48h·72h QoR 보충 (80h는 72h를 놓친 환자만, 제출률에 넣지 않음)</span>
+      <span>마우스를 올리면 이유·시각이 보입니다</span>
+      <span><span class="c s-other">다른</span> 수술전은 다른 태블릿에서</span>
+      <span><span class="c s-none">–</span> 기록 없음</span>
+    </div>
+    <div class="card tablewrap"><table class="board" id="table"></table></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+document.getElementById("noScript").classList.add("hidden");
+const WARD_TIMEPOINTS = ["4h", "8h", "12h", "16h", "20h", "24h", "32h", "40h", "48h", "56h", "64h", "72h"];
+// 72h를 받지 못한 환자에게만 생기는 보충 시점(2026-11-17). 제출률·n/12에는 넣지 않습니다.
+const MAKEUP_TIMEPOINTS = ["80h"];
+const TEST_REG = "99999999";
+const REQUIRED = ["study_id", "patient_registration_number", "device_label", "exported_at", "timepoint"];
+// 연구팀 수정표(ePROM_수정표*.csv). 태블릿 기록은 그대로 두고 합본에서만 Study ID를 고치거나 행을 뺍니다.
+// 대상=병동: device_label + 기록된 study_id (+ timepoint, 비우면 그 환자 전체). 대상=외래: visit_id(앞 8자리 이상).
+// 조치=삭제 | 바꾸기(새_study_id). 삭제를 먼저 하고, 모두 태블릿에 기록된 ID로 찾습니다.
+const FIX_REQUIRED = ["대상", "device_label", "study_id", "timepoint", "visit_id", "조치", "새_study_id", "근거"];
+const REASON_KO = { refused: "이번만 거부", discharged: "퇴원", other: "기타·중단", other_device: "다른 태블릿에서" };
+
+let loaded = [];      // { name, header, rows, device, exportedAt, error }
+let merged = null;    // { header, rows }
+let currentGroup = null;
+
+// ---------- CSV ----------
+function parseCsv(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const rows = []; let row = []; let cell = ""; let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => !(r.length === 1 && r[0] === ""));
+}
+function csvCell(v) { return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCsv(header, rows) {
+  return String.fromCharCode(0xFEFF) + [header.join(",")].concat(rows.map(r => header.map(h => csvCell(r[h] || "")).join(","))).join("\r\n") + "\r\n";
+}
+function time(v) { const t = Date.parse(v); return isNaN(t) ? 0 : t; }
+
+// ---------- 읽기 ----------
+async function readFiles(fileList) {
+  const files = Array.from(fileList).filter(f => /\.csv$/i.test(f.name) && /^ePROM_/.test(f.name));
+  const result = [];
+  for (const f of files) {
+    const text = await f.text();
+    const table = parseCsv(text);
+    const header = (table[0] || []).map(h => h.trim());
+    if (/^ePROM_수정표/.test(f.name)) {
+      const lack = FIX_REQUIRED.filter(c => !header.includes(c));
+      if (lack.length) { result.push({ name: f.webkitRelativePath || f.name, error: `수정표에 ${lack.join(", ")} 칸이 없습니다` }); continue; }
+      const fixes = table.slice(1).map(r => Object.fromEntries(header.map((h, i) => [h, (r[i] || "").trim()])))
+        .filter(x => x.대상 || x.조치);
+      result.push({ name: f.webkitRelativePath || f.name, fixes });
+      continue;
+    }
+    const missing = REQUIRED.filter(c => !header.includes(c));
+    if (missing.length) { result.push({ name: f.webkitRelativePath || f.name, error: "ePROM 보내기 파일(export_version 20)이 아닙니다" }); continue; }
+    const rows = table.slice(1).map(r => Object.fromEntries(header.map((h, i) => [h, r[i] || ""])));
+    const isMerged = /^ePROM_합본/.test(f.name);
+    result.push({
+      name: f.webkitRelativePath || f.name, header, rows, isMerged,
+      device: isMerged ? "합본" : rows[0] ? rows[0].device_label : "",
+      exportedAt: isMerged ? "" : rows[0] ? rows[0].exported_at : ""
+    });
+  }
+  return result;
+}
+
+// ---------- 합치기 ----------
+// 합본 파일(ePROM_합본_*)은 이미 합치고 수정표를 적용한 결과입니다. 태블릿 파일이 하나도 없을 때만 그대로 읽어 상황판을 보여 주고,
+// 태블릿 파일과 같이 있으면 겹치므로 읽지 않습니다.
+function usableFiles(files) {
+  const sources = files.filter(f => !f.error && !f.fixes && !f.isMerged);
+  const mergedOnly = sources.length === 0;
+  return { ok: mergedOnly ? files.filter(f => !f.error && f.isMerged) : sources, mergedOnly,
+    skippedMerged: mergedOnly ? [] : files.filter(f => !f.error && f.isMerged) };
+}
+
+function mergeAll(files) {
+  const use = usableFiles(files);
+  const ok = use.ok.slice().sort((a, b) => time(a.exportedAt) - time(b.exportedAt));
+  const fixes = use.mergedOnly ? [] : files.filter(f => f.fixes).flatMap(f => f.fixes);
+  const header = [];
+  ok.slice().reverse().forEach(f => f.header.forEach(h => { if (!header.includes(h)) header.push(h); }));
+
+  // 활성화 뒤 Study ID를 고친 환자: 바꾸기 전에 보낸 파일의 옛 ID 행은 뺍니다(옛 ID는 새 환자에게 다시 쓰일 수 있음).
+  const renamed = new Map(); // device|oldId -> changedAt
+  ok.forEach(f => f.rows.forEach(r => {
+    if (!r.previous_study_ids) return;
+    r.previous_study_ids.split(";").filter(Boolean).forEach(old => {
+      const key = r.device_label + "|" + old; const at = time(r.study_id_changed_at);
+      if (!renamed.has(key) || renamed.get(key) < at) renamed.set(key, at);
+    });
+  }));
+
+  const byKey = new Map();
+  ok.forEach(f => f.rows.forEach(r => {
+    if (r.timepoint !== "outpatient") {
+      const changedAt = renamed.get(r.device_label + "|" + r.study_id);
+      if (changedAt && time(r.exported_at) < changedAt) return;
+    }
+    const key = r.timepoint === "outpatient"
+      ? "V|" + r.visit_id
+      : "W|" + r.device_label + "|" + r.study_id + "|" + r.timepoint;
+    const prev = byKey.get(key);
+    if (!prev || time(prev.exported_at) <= time(r.exported_at)) byKey.set(key, r);
+  }));
+
+  const fixed = applyFixes(Array.from(byKey.values()), fixes);
+  if (fixed.changed && !header.includes("correction_note")) header.push("correction_note");
+
+  const order = tp => tp === "preop" ? 0 : tp === "outpatient" ? 999 : parseInt(tp, 10) || 500;
+  const rows = fixed.rows.sort((a, b) =>
+    (a.study_id ? 0 : 1) - (b.study_id ? 0 : 1) ||
+    (a.study_id || "").localeCompare(b.study_id || "") ||
+    order(a.timepoint) - order(b.timepoint) ||
+    (a.device_label || "").localeCompare(b.device_label || "") ||
+    (a.administered_on || "").localeCompare(b.administered_on || ""));
+  return { header, rows, fixCount: fixes.length, removed: fixed.removed, changed: fixed.changed, unmatched: fixed.unmatched,
+    mergedOnly: use.mergedOnly, skippedMerged: use.skippedMerged };
+}
+
+function applyFixes(rows, fixes) {
+  const unmatched = [];
+  const matches = (x, r) => x.대상 === "외래"
+    ? r.timepoint === "outpatient" && x.visit_id.length >= 8 && (r.visit_id || "").startsWith(x.visit_id)
+    : x.대상 === "병동" && r.timepoint !== "outpatient" && r.device_label === x.device_label &&
+      r.study_id === x.study_id && (!x.timepoint || r.timepoint === x.timepoint);
+  const describe = x => `${x.대상} ${x.device_label} ${x.study_id || x.visit_id}${x.timepoint ? " " + x.timepoint : ""} ${x.조치}${x.새_study_id ? " → " + x.새_study_id : ""}`;
+  const isChange = x => x.조치 === "바꾸기" && (x.새_study_id || x.새_등록번호);
+  fixes.filter(x => x.조치 !== "삭제" && !isChange(x))
+    .forEach(x => unmatched.push(describe(x) + " (조치를 알 수 없음)"));
+
+  let kept = rows;
+  fixes.filter(x => x.조치 === "삭제").forEach(x => {
+    const before = kept.length;
+    kept = kept.filter(r => !matches(x, r));
+    if (kept.length === before) unmatched.push(describe(x));
+  });
+  const renames = new Map(); // row -> fix (기록된 ID로 모두 찾은 뒤에 바꿉니다)
+  fixes.filter(isChange).forEach(x => {
+    const hit = kept.filter(r => matches(x, r));
+    if (!hit.length) unmatched.push(describe(x));
+    hit.forEach(r => renames.set(r, x));
+  });
+  const out = kept.map(r => {
+    const x = renames.get(r);
+    if (!x) return r;
+    // 새_등록번호(선택 칸): 연구팀이 확인한 등록번호 입력 오타. 기록된 번호는 끝 4자리만 남깁니다.
+    const notes = [];
+    const copy = Object.assign({}, r);
+    if (x.새_study_id) {
+      copy.study_id = x.새_study_id;
+      if ("group_name" in r) copy.group_name = studyOf(x.새_study_id);
+      notes.push(`기록된 ID ${r.study_id || "(없음)"} → ${x.새_study_id}`);
+    }
+    if (x.새_등록번호 && x.새_등록번호 !== r.patient_registration_number) {
+      copy.patient_registration_number = x.새_등록번호;
+      notes.push(`등록번호 오타 수정(기록된 번호 끝 ${(r.patient_registration_number || "").slice(-4)})`);
+    }
+    copy.correction_note = `${notes.join("; ")}. ${x.근거}`.trim();
+    return copy;
+  });
+  return { rows: out, removed: rows.length - kept.length, changed: renames.size, unmatched };
+}
+
+function visibleRows() {
+  if (!merged) return [];
+  const skip = document.getElementById("skipTest").checked;
+  return merged.rows.filter(r => !(skip && r.patient_registration_number === TEST_REG));
+}
+
+// ---------- 상황판 ----------
+function studyOf(id) { const m = /^(.+)-\d{3}$/.exec(id || ""); return m ? m[1] : (id ? "형식 밖 ID" : "Study ID 없음"); }
+function serialOf(id) { const m = /-(\d{3})$/.exec(id || ""); return m ? parseInt(m[1], 10) : 9999; }
+function maskReg(reg) {
+  if (!reg) return "";
+  return document.getElementById("showReg").checked ? reg : "•••" + reg.slice(-4);
+}
+const RANK = { completed: 4, active: 3, pending: 2, missed: 1 };
+
+function buildPatients(rows) {
+  const patients = new Map();
+  const get = id => {
+    if (!patients.has(id)) patients.set(id, { id, regs: new Set(), devices: new Set(), tp: {}, visits: [], info: null });
+    return patients.get(id);
+  };
+  rows.forEach(r => {
+    if (!r.study_id) return;
+    const p = get(r.study_id);
+    if (r.patient_registration_number) p.regs.add(r.patient_registration_number);
+    if (r.timepoint === "outpatient") { p.visits.push(r); return; }
+    p.devices.add(r.device_label);
+    const cur = p.tp[r.timepoint];
+    // 두 태블릿에 나뉜 환자: 제출이 있는 쪽을 씁니다(수술전은 other_device 보다 실제 답).
+    if (!cur || (RANK[r.status] || 0) > (RANK[cur.status] || 0)) p.tp[r.timepoint] = r;
+    if (r.t0_activation_status === "activated" || !p.info) p.info = r;
+  });
+  return patients;
+}
+
+function warnings(rows) {
+  const out = [];
+  const wardRegs = new Map(); const regIds = new Map();
+  rows.forEach(r => {
+    if (!r.study_id || !r.patient_registration_number) return;
+    if (r.timepoint !== "outpatient") {
+      if (!wardRegs.has(r.study_id)) wardRegs.set(r.study_id, new Set());
+      wardRegs.get(r.study_id).add(r.patient_registration_number);
+    }
+    if (!regIds.has(r.patient_registration_number)) regIds.set(r.patient_registration_number, new Set());
+    regIds.get(r.patient_registration_number).add(r.study_id);
+  });
+  wardRegs.forEach((regs, id) => { if (regs.size > 1) out.push(`${id}: 병동 기록의 등록번호가 ${regs.size}개입니다(${[...regs].map(maskReg).join(", ")}). Study ID가 엇갈렸는지 확인하세요.`); });
+  regIds.forEach((ids, reg) => { if (ids.size > 1) out.push(`등록번호 ${maskReg(reg)}: Study ID가 ${[...ids].join(", ")} 여러 개입니다.`); });
+  rows.filter(r => r.timepoint === "outpatient").forEach(r => {
+    const where = `${r.device_label} ${r.administered_on}`;
+    if (!r.study_id) {
+      const ids = [...(regIds.get(r.patient_registration_number) || [])];
+      out.push(`Study ID 없는 외래(${where}, 등록번호 ${maskReg(r.patient_registration_number)}): ` +
+        (ids.length ? `같은 등록번호의 Study ID ${ids.join(", ")}` : "같은 등록번호의 병동 기록 없음"));
+    } else if (wardRegs.has(r.study_id) && !wardRegs.get(r.study_id).has(r.patient_registration_number)) {
+      // 수정표로 연구팀이 정한 외래는 등록번호가 달라도(입력 오타 등) 경고하지 않습니다.
+      if (!r.correction_note) out.push(`외래 ${r.study_id}(${where}): 병동 기록과 등록번호가 다릅니다.`);
+    } else if (!wardRegs.has(r.study_id)) {
+      out.push(`외래 ${r.study_id}(${where}): 받은 파일에 이 Study ID의 병동 기록이 없습니다.`);
+    }
+  });
+  (merged ? merged.unmatched : []).forEach(t => out.push(`수정표 줄에 맞는 행이 없습니다: ${t}`));
+  return out;
+}
+
+// 수술후 미제출을 알람이 울렸는지로 나눕니다. alarm_shown_count = 그 시점 입력 창에서 알람이 실제로 울린 횟수.
+function alarmRang(row) { return (parseInt(row.alarm_shown_count, 10) || 0) > 0; }
+// 연구 중단(퇴원 포함) 뒤에 예정된 시점은 미제출로 보지 않고 따로 표시합니다.
+function afterWithdrawal(row, info) {
+  return !!(info && info.is_withdrawn === "1" && info.withdrawn_at && row.planned_at &&
+    time(row.planned_at) > time(info.withdrawn_at));
+}
+function wardKind(row, info) {
+  if (row.status === "completed") return "completed";
+  if (row.status === "active" || row.status === "pending") return "pending";
+  if (row.status !== "missed") return "other";
+  if (afterWithdrawal(row, info)) return "after";
+  return alarmRang(row) ? "missed" : "quiet";
+}
+function cell(row, isPreop, info) {
+  if (!row) return '<span class="c s-none">–</span>';
+  if (isPreop) {
+    if (row.missing_reason === "other_device") return '<span class="c s-other" title="수술전은 다른 태블릿에서">다른</span>';
+    if (row.status === "completed") return `<span class="c s-completed" title="${row.submitted_at}">✓</span>`;
+    return `<span class="c s-missed" title="${REASON_KO[row.missing_reason] || "수술전 미제출"}">✕</span>`;
+  }
+  const kind = wardKind(row, info);
+  const reason = REASON_KO[row.missing_reason] ? " · " + REASON_KO[row.missing_reason] : "";
+  const dnd = (parseInt(row.alarm_suppressed_dnd_count, 10) || 0) > 0 || row.full_window_dnd_no_alert === "1"
+    ? " · 방해금지로 막힌 알람 있음" : "";
+  const makeup = row.qor_makeup_for ? '<span class="q">Q</span>' : "";
+  const view = {
+    completed: ["✓", (row.submitted_at || "제출") + (row.qor_makeup_for ? ` · ${row.qor_makeup_for} QoR-15K 보충` : "")],
+    pending: ["·", row.status === "active" ? "지금 입력 창" : "아직 창 전"],
+    missed: ["✕", `알람 ${row.alarm_shown_count}번 울림, 미제출${reason}`],
+    quiet: ["○", `알람이 울리지 않음, 미제출${reason}${dnd}`],
+    after: ["중단", `연구 중단(${info && info.withdrawn_at}) 뒤 시점`],
+    other: ["?", row.status]
+  }[kind];
+  return `<span class="c s-${kind}" title="${view[1]}">${view[0]}${makeup}</span>`;
+}
+
+function render() {
+  const rows = visibleRows();
+  const list = warnings(rows);
+  const w = document.getElementById("warnings");
+  w.classList.toggle("hidden", list.length === 0);
+  w.innerHTML = `<b>확인할 것 ${list.length}건</b><ul class="warn">${list.map(t => `<li>${t}</li>`).join("")}</ul>`;
+
+  const patients = buildPatients(rows);
+  const groups = new Map();
+  patients.forEach(p => { const g = studyOf(p.id); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); });
+  const noIdVisits = rows.filter(r => r.timepoint === "outpatient" && !r.study_id);
+  if (noIdVisits.length) groups.set("Study ID 없음", []);
+  const names = [...groups.keys()].sort((a, b) => (a === "Study ID 없음" || a === "형식 밖 ID") - (b === "Study ID 없음" || b === "형식 밖 ID") || a.localeCompare(b));
+  if (!names.includes(currentGroup)) currentGroup = names[0] || null;
+
+  document.getElementById("board").classList.toggle("hidden", names.length === 0);
+  document.getElementById("tabs").innerHTML = names.map(n =>
+    `<button class="tab ${n === currentGroup ? "on" : ""}" data-g="${n}">${n} (${n === "Study ID 없음" ? noIdVisits.length + "건" : groups.get(n).length + "명"})</button>`).join("");
+  document.querySelectorAll(".tab").forEach(b => b.onclick = () => { currentGroup = b.dataset.g; render(); });
+  if (!currentGroup) return;
+
+  if (currentGroup === "Study ID 없음") {
+    document.getElementById("stats").innerHTML = "";
+    document.getElementById("table").innerHTML =
+      `<tr><th class="left">패드</th><th>시행일</th><th class="left">등록번호</th><th>나이</th><th>성별</th><th>QoR</th></tr>` +
+      noIdVisits.map(r => `<tr><td class="left">${r.device_label}</td><td>${r.administered_on}</td><td class="left">${maskReg(r.patient_registration_number)}</td><td>${r.age_years}</td><td>${r.sex}</td><td>${r.qor15_total}</td></tr>`).join("");
+    return;
+  }
+
+  const ps = groups.get(currentGroup).sort((a, b) => serialOf(a.id) - serialOf(b.id) || a.id.localeCompare(b.id));
+  // 병동 제출률: 분모 = 제출한 시점 + 알람이 한 번이라도 울렸는데 제출하지 않은 시점.
+  // 알람 없이 미제출(방해금지 등)·연구 중단 뒤·아직 끝나지 않은 시점은 분모에서 뺍니다.
+  const kinds = ps.flatMap(p => WARD_TIMEPOINTS.map(t => p.tp[t]).filter(Boolean).map(r => wardKind(r, p.info)));
+  const done = kinds.filter(k => k === "completed").length;
+  const rangMissed = kinds.filter(k => k === "missed").length;
+  const quiet = kinds.filter(k => k === "quiet").length;
+  const denom = done + rangMissed;
+  const stat = (v, l) => `<div class="stat"><b>${v}</b><small>${l}</small></div>`;
+  document.getElementById("stats").innerHTML =
+    stat(ps.length, "등록") +
+    stat(ps.filter(p => p.tp.preop && p.tp.preop.status === "completed").length, "수술전 제출") +
+    stat(ps.filter(p => p.info && p.info.t0_activation_status === "activated").length, "활성화") +
+    stat(denom ? Math.round(100 * done / denom) + "%" : "–", `병동 제출(${done}/${denom}, 알람 울린 미제출만 분모)`) +
+    stat(quiet, "알람 없이 미제출") +
+    stat(ps.filter(p => p.info && p.info.is_withdrawn === "1").length, "연구 중단") +
+    stat(ps.filter(p => p.visits.length).length, "수술후 외래");
+
+  const head = `<tr><th class="left">Study ID</th><th class="left">등록번호</th><th class="left">패드</th><th>수술전</th>` +
+    WARD_TIMEPOINTS.map(t => `<th>${t}</th>`).join("") +
+    MAKEUP_TIMEPOINTS.map(t => `<th title="72h를 놓친 환자만 받는 보충 시점">${t}</th>`).join("") + `<th>병동</th><th>중단</th><th>수술후 외래</th></tr>`;
+  const body = ps.map(p => {
+    const ward = WARD_TIMEPOINTS.map(t => p.tp[t]);
+    const n = ward.filter(r => r && r.status === "completed").length;
+    const info = p.info || {};
+    const activation = info.t0_activation_status === "not_activated" ? ' <span class="flag">활성화 안 함</span>' : "";
+    const withdrawn = info.is_withdrawn === "1" ? `<span title="${info.withdrawn_at}">${{ discharge: "퇴원", patient_request: "환자 요청", investigator_judgment: "연구자 판단", app_tablet_problem: "앱·태블릿" }[info.withdrawal_reason] || "중단"}</span>` : "";
+    const visits = p.visits.sort((a, b) => a.administered_on.localeCompare(b.administered_on))
+      .map(v => `<span class="c s-completed" title="${v.device_label} · QoR ${v.qor15_total}">${v.administered_on.slice(5)}</span>`).join(" ") || '<span class="c s-none">–</span>';
+    const regFlag = p.regs.size > 1 ? ' <span class="flag">등록번호 여러 개</span>' : "";
+    return `<tr><td class="left"><b>${p.id}</b>${activation}</td><td class="left">${[...p.regs].map(maskReg).join(", ")}${regFlag}</td>` +
+      `<td class="left">${[...p.devices].join(", ")}</td><td>${cell(p.tp.preop, true, info)}</td>` +
+      ward.map(r => `<td>${cell(r, false, info)}</td>`).join("") +
+      MAKEUP_TIMEPOINTS.map(t => `<td>${p.tp[t] ? cell(p.tp[t], false, info) : ""}</td>`).join("") +
+      `<td>${p.tp["4h"] ? n + "/12" : ""}</td><td>${withdrawn}</td><td>${visits}</td></tr>`;
+  }).join("");
+  document.getElementById("table").innerHTML = head + body;
+}
+
+// ---------- 화면 ----------
+async function load(fileList) {
+  const all = Array.from(fileList);
+  const newer = await readFiles(all);
+  if (!newer.length) {
+    const csv = all.filter(f => /\.csv$/i.test(f.name));
+    document.getElementById("fileInfo").innerHTML = `<div style="color:var(--miss)">` +
+      (all.length === 0 ? "고른 파일이 없습니다. 폴더를 끌어다 놓았으면 「받은 파일이 있는 폴더 고르기」를 눌러 주세요."
+        : `읽을 파일이 없습니다. 고른 파일 ${all.length}개 중 CSV ${csv.length}개, 그중 이름이 ePROM_으로 시작하는 태블릿 보내기 파일은 없습니다` +
+          (csv.length ? ` (예: ${csv.slice(0, 3).map(f => f.name).join(", ")})` : "") +
+          ". 예전 형식(목록·병동·외래가 따로 나뉜 파일)은 읽지 못합니다.") + `</div>`;
+    return;
+  }
+  // 같은 이름은 새로 고른 쪽으로 바꿉니다. 폴더를 다시 고르면 전체를 다시 읽습니다.
+  const names = new Set(newer.map(f => f.name));
+  loaded = loaded.filter(f => !names.has(f.name)).concat(newer);
+  merged = mergeAll(loaded);
+  const ok = usableFiles(loaded).ok.sort((a, b) => (a.device || "").localeCompare(b.device || "") || time(a.exportedAt) - time(b.exportedAt));
+  const bad = loaded.filter(f => f.error);
+  const fixNote = merged.mergedOnly ? " · 합본 파일을 그대로 보여 줍니다(수정표는 이미 적용됨)"
+    : merged.fixCount ? ` · 수정표 ${merged.fixCount}줄 적용(Study ID 바꾼 행 ${merged.changed}, 뺀 행 ${merged.removed})` : "";
+  const skipNote = merged.skippedMerged.length
+    ? `<div class="muted">합본 파일 ${merged.skippedMerged.map(f => f.name).join(", ")}은(는) 태블릿 파일과 겹쳐서 읽지 않았습니다.</div>` : "";
+  document.getElementById("fileInfo").innerHTML =
+    `<div>읽은 파일 ${ok.length}개 → 합본 ${merged.rows.length}행${fixNote}</div>` + skipNote +
+    `<table><tr><th>패드</th><th>보낸 시각</th><th>행</th><th>파일</th></tr>` +
+    ok.map(f => `<tr><td>${f.device}</td><td>${f.exportedAt}</td><td>${f.rows.length}</td><td>${f.name}</td></tr>`).join("") + `</table>` +
+    (bad.length ? `<div style="color:var(--miss)">읽지 않은 파일: ${bad.map(f => f.name + " (" + f.error + ")").join(", ")}</div>` : "");
+  document.getElementById("save").disabled = merged.rows.length === 0;
+  render();
+}
+
+function saveMerged() {
+  const rows = visibleRows();
+  const blob = new Blob([toCsv(merged.header, rows)], { type: "text/csv;charset=utf-8" });
+  const d = new Date();
+  const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `ePROM_합본_${stamp}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+document.getElementById("pickDir").onchange = e => { loaded = []; load(e.target.files); e.target.value = ""; };
+document.getElementById("pickFiles").onchange = e => { load(e.target.files); e.target.value = ""; };
+document.getElementById("save").onclick = saveMerged;
+document.getElementById("skipTest").onchange = render;
+document.getElementById("showReg").onchange = render;
+const drop = document.getElementById("drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+// 폴더를 끌어다 놓아도 안의 CSV를 모두 읽습니다. 화면 어디에 놓아도 됩니다(브라우저가 파일을 열어 버리지 않게).
+async function droppedFiles(dt) {
+  const entries = Array.from(dt.items || []).map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return Array.from(dt.files);
+  const out = [];
+  const walk = async entry => {
+    if (entry.isFile) { out.push(await new Promise((ok, no) => entry.file(ok, no))); return; }
+    const reader = entry.createReader();
+    for (;;) {
+      const batch = await new Promise((ok, no) => reader.readEntries(ok, no));
+      if (!batch.length) break;
+      for (const child of batch) await walk(child);
+    }
+  };
+  for (const entry of entries) await walk(entry);
+  return out;
+}
+window.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+window.addEventListener("dragleave", e => { if (!e.relatedTarget) drop.classList.remove("over"); });
+window.addEventListener("drop", async e => {
+  e.preventDefault(); drop.classList.remove("over");
+  const folder = entriesAreFolder(e.dataTransfer); // dataTransfer 는 await 뒤에 비므로 먼저 봅니다.
+  const files = await droppedFiles(e.dataTransfer);
+  if (folder) loaded = [];
+  load(files);
+});
+function entriesAreFolder(dt) {
+  return Array.from(dt.items || []).some(i => { const en = i.webkitGetAsEntry && i.webkitGetAsEntry(); return en && en.isDirectory; });
+}
+</script>
+</body>
+</html>

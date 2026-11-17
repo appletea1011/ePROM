@@ -17,10 +17,9 @@ object StudyIds {
 
     /**
      * 외래 방문 정보에서만 쓰는 선택지: 병동 Study ID가 아예 없는 외래 환자(2026-11-09).
-     * 저장값은 null 이고 외래 파일 이름에는 [NO_STUDY_ID_FILE_TAG]를 씁니다.
+     * 저장값은 null 이고 보내기 파일의 study_id 칸은 빈 칸입니다.
      */
     const val NO_STUDY_ID = "Study ID 없음"
-    const val NO_STUDY_ID_FILE_TAG = "ID없음"
     val OUTPATIENT_CHOICES: List<String> = STUDY_CHOICES + NO_STUDY_ID
 
     const val SERIAL_MIN = 1

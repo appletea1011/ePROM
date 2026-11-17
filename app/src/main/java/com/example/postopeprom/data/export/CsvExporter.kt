@@ -8,6 +8,8 @@ import com.example.postopeprom.domain.FormTelemetry
 import com.example.postopeprom.domain.MissingReason
 import com.example.postopeprom.domain.OutpatientUsability
 import com.example.postopeprom.domain.Qor15Scoring
+import com.example.postopeprom.domain.QorMakeup
+import com.example.postopeprom.domain.StudyIds
 import java.time.ZoneId
 
 data class ExportRow(
@@ -29,6 +31,8 @@ data class ExportRow(
     val qor15Total: Int? = null,
     val dndUnalertedOpportunity: Boolean? = null,
     val dndChangeCount: Int = 0,
+    /** 지금 입력 창에서 알람이 처음 울린 시각(export_version 20). */
+    val firstAlarmShownEpochMs: Long? = null,
     val status: String = when {
         assessment.patientFinalized -> ExportStatus.COMPLETED
         MissingReason.fromCode(missingReason ?: assessment.missingReason) == MissingReason.REFUSED ->
@@ -80,53 +84,72 @@ class CsvExporter(
         csv(ExportSchema.assessmentHeader, rows.map { assessmentLine(it) })
 
     /**
-     * 환자별 병동 파일(export_version 19). 경로 → 내용. 파일 하나 = 환자 1명, 수술전 + 12시점.
-     * 칸은 예전 assessments 와 같습니다.
+     * 보내기 파일(export_version 20). 태블릿 한 대 = CSV 한 개. 1행 = 설문 1회.
+     * 병동 환자의 수술전·12시점 행 뒤에 외래 방문 행(timepoint=outpatient)을 붙이고, Study ID 순으로 둡니다.
+     * Study ID 없는 외래는 맨 뒤입니다. 칸 순서는 [ExportSchema.exportHeader].
      */
-    fun exportWardPatientFiles(rows: List<ExportRow>, deviceTag: String): Map<String, String> =
-        rows.groupBy { it.patient.studyId }
-            .toSortedMap()
-            .entries
-            .associate { (studyId, patientRows) ->
-                ExportNames.wardFile(studyId, deviceTag) to
-                    exportAssessments(patientRows.sortedBy { it.assessment.targetHour })
-            }
+    fun exportAll(
+        rows: List<ExportRow>,
+        outpatientVisits: List<OutpatientQorVisitEntity>,
+        history: AnalysisSideDatasets,
+        deviceLabel: String,
+        exportedAtEpochMs: Long,
+        appVersion: String
+    ): String {
+        val device = deviceLabel.trim()
+        val common = mapOf("device_label" to device, "exported_at" to at(exportedAtEpochMs), "app_version" to appVersion)
+        val sortable = mutableListOf<Pair<Triple<String, Int, String>, Map<String, String>>>()
 
-    /**
-     * 방문별 외래 파일(export_version 19). 경로 → 내용. 파일 하나 = 제출된 방문 1건.
-     * 같은 Study ID·시행일이 겹치면 방문 키 앞 8자리를 붙입니다.
-     */
-    fun exportOutpatientVisitFiles(
-        visits: List<OutpatientQorVisitEntity>,
-        deviceTag: String
-    ): Map<String, String> {
-        val sorted = visits.sortedWith(
-            compareBy({ it.administeredOnEpochMs }, { it.submittedAtEpochMs }, { it.visitId })
-        )
-        val stems = sorted.map { visit ->
-            ExportNames.outpatientFileStem(
-                visit.studyId,
-                date(visit.administeredOnEpochMs).replace("-", ""),
-                deviceTag
+        rows.groupBy { it.patient.studyId }.forEach { (studyId, patientRows) ->
+            val first = patientRows.first()
+            val patient = ExportSchema.patientExportColumns.zip(
+                patientCells(first.patient, first.surgeryEndEpochMs, first.dndChangeCount).drop(1)
+            ).toMap() + historyCells(studyId, history)
+            patientRows.forEach { row ->
+                val values = ExportSchema.assessmentHeader.zip(assessmentLine(row)).toMap() + patient + common + mapOf(
+                    "patient_registration_number" to row.patient.patientRegistrationNumber,
+                    "first_alarm_shown_at" to if (row.isPreop) "" else at(row.firstAlarmShownEpochMs)
+                )
+                sortable += Triple(studyId, row.assessment.targetHour, "") to values
+            }
+        }
+        outpatientVisits.forEach { visit ->
+            val values = ExportSchema.outpatientHeader.zip(outpatientLine(visit, device)).toMap() + common + mapOf(
+                "timepoint" to ExportSchema.OUTPATIENT_TIMEPOINT,
+                "status" to ExportStatus.COMPLETED,
+                "group_name" to visit.studyId?.let { StudyIds.parse(it)?.study }.orEmpty()
             )
+            val order = date(visit.administeredOnEpochMs) + visit.submittedAtEpochMs + visit.visitId
+            sortable += Triple(visit.studyId ?: "￿", Int.MAX_VALUE, order) to values
         }
-        val duplicated = stems.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
-        return sorted.indices.associate { index ->
-            val visit = sorted[index]
-            val stem = stems[index]
-            val name = if (stem in duplicated) "${stem}_${visit.visitId.take(8)}.csv" else "$stem.csv"
-            name to exportOutpatientVisits(listOf(visit))
-        }
+
+        return csv(
+            ExportSchema.exportHeader,
+            sortable.sortedWith(compareBy({ it.first.first }, { it.first.second }, { it.first.third }))
+                .map { (_, values) -> ExportSchema.exportHeader.map { values[it].orEmpty() } }
+        )
     }
 
-    fun exportOutpatientVisits(visits: List<OutpatientQorVisitEntity>): String {
+    /** 환자 단위 수정 이력 요약. 처음 T0, T0 수정 횟수, 예전 Study ID(바뀐 순서, ; 구분), 마지막 Study ID 수정 시각. */
+    private fun historyCells(studyId: String, history: AnalysisSideDatasets): Map<String, String> {
+        val t0 = history.surgeryEndChanges.filter { it.studyId == studyId }.sortedBy { it.changedAtEpochMs }
+        val ids = history.studyIdChanges.filter { it.studyId == studyId }.sortedBy { it.changedAtEpochMs }
+        return mapOf(
+            "surgery_end_original_at" to at(t0.firstOrNull()?.previousSurgeryEndEpochMs),
+            "surgery_end_change_count" to t0.size.toString(),
+            "previous_study_ids" to ids.joinToString(";") { it.previousStudyId },
+            "study_id_changed_at" to at(ids.lastOrNull()?.changedAtEpochMs)
+        )
+    }
+
+    fun exportOutpatientVisits(visits: List<OutpatientQorVisitEntity>, deviceLabel: String = ""): String {
         val sorted = visits.sortedWith(
             compareBy({ it.visitId }, { it.administeredOnEpochMs }, { it.submittedAtEpochMs })
         )
-        return csv(ExportSchema.outpatientHeader, sorted.map { outpatientLine(it) })
+        return csv(ExportSchema.outpatientHeader, sorted.map { outpatientLine(it, deviceLabel.trim()) })
     }
 
-    /** 환자 단위 칸(예전 patients 표). 목록이 이 값을 씁니다. */
+    /** 환자 단위 칸(예전 patients 표). 병동 파일 뒤쪽 칸이 이 값을 씁니다. */
     internal fun patientCells(
         patient: PatientEntity,
         surgeryEndEpochMs: Long?,
@@ -222,15 +245,22 @@ class CsvExporter(
                 ).orEmpty()
             } else {
                 ""
-            }
+            },
+            QorMakeup.exportValue(
+                row.assessment.targetHour,
+                row.assessment.patientFinalized,
+                scores.any { it != null }
+            )
         )
     }
 
-    private fun outpatientLine(visit: OutpatientQorVisitEntity): List<String> {
+    private fun outpatientLine(visit: OutpatientQorVisitEntity, deviceLabel: String): List<String> {
         val scores = visit.qor15Scores()
         return listOf(
             visit.visitId,
             visit.studyId.orEmpty(),
+            visit.patientRegistrationNumber,
+            deviceLabel,
             at(visit.formOpenedAtEpochMs),
             at(visit.submittedAtEpochMs),
             FormTelemetry.activeFillSec(visit.activeFillMs)?.toString().orEmpty(),

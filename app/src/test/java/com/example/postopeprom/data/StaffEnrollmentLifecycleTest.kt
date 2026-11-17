@@ -43,6 +43,28 @@ class StaffEnrollmentLifecycleTest {
         db.close()
     }
 
+    /** 2026-11-16: 데이터를 지워도 다음 번호 제안은 이 태블릿에서 쓴 가장 큰 번호 다음부터 이어집니다. */
+    @Test
+    fun next_serial_keeps_counting_after_deleting_data() = runBlocking {
+        repository.enrollPatient("Welpass-001", "99999991", 1_000L, true, 1380, 420)
+        repository.enrollPatient("Welpass-002", "99999992", 1_000L, true, 1380, 420)
+        repository.enrollPatient("Maxigesic-001", "99999993", 1_000L, true, 1380, 420)
+        assertEquals(3, repository.nextSerialForStudy("Welpass"))
+
+        assertTrue(repository.deleteStudyPayloadAndClearSessionLockIfNeeded("Welpass-002"))
+        assertEquals(3, repository.nextSerialForStudy("Welpass"))
+
+        repository.deleteAllStudyPayloadAndClearSessionLock()
+        assertTrue(db.patientDao().listAll().isEmpty())
+        assertEquals(3, repository.nextSerialForStudy("Welpass"))
+        assertEquals(2, repository.nextSerialForStudy("Maxigesic"))
+
+        // 제안만 바뀝니다. 지운 번호를 직접 골라 다시 등록하는 것은 막지 않습니다.
+        repository.enrollPatient("Welpass-001", "99999994", 2_000L, true, 1380, 420)
+        assertNotNull(repository.getPatient("Welpass-001"))
+        assertEquals(3, repository.nextSerialForStudy("Welpass"))
+    }
+
     @Test
     fun abandon_unsubmitted_enrollment_frees_study_id() = runBlocking {
         repository.enrollPatient("Welpass-001", "99999999", 1_000L, true, 1380, 420)

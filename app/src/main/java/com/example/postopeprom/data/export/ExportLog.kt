@@ -9,15 +9,10 @@ import android.content.Context
 object ExportLog {
     private const val PREFS = "export_log"
     private const val KEY_ANALYSIS = "last_analysis_export_at"
-    private const val KEY_LINKAGE = "last_linkage_export_at"
 
     fun recordAnalysis(context: Context, atEpochMs: Long) = put(context, KEY_ANALYSIS, atEpochMs)
 
-    fun recordLinkage(context: Context, atEpochMs: Long) = put(context, KEY_LINKAGE, atEpochMs)
-
     fun analysisAt(context: Context): Long? = get(context, KEY_ANALYSIS)
-
-    fun linkageAt(context: Context): Long? = get(context, KEY_LINKAGE)
 
     private fun put(context: Context, key: String, value: Long) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

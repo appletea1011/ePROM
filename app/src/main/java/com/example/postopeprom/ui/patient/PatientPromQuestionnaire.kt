@@ -951,7 +951,7 @@ private fun ActivePromForm(
     onShowDeclineConfirmChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val includeQor15 = AppConstants.includesQor15(targetHour)
+    var includeQor15 by remember(assessmentId) { mutableStateOf(AppConstants.includesQor15(targetHour)) }
     val isPreop = formKind == PromSurveyFormKind.PreopBaseline
     val showDeviceUseQuestion = false
     val showSelfEfficacyQuestion = isPreop
@@ -1115,8 +1115,9 @@ private fun ActivePromForm(
 
     LaunchedEffect(assessmentId, formKind) {
         draftLoaded = false
-        vm.loadPromDraft(assessmentId) { existing, shouldAskBowelGas ->
+        vm.loadPromDraft(assessmentId) { existing, shouldAskBowelGas, qor ->
             showBowelGasQuestion = !isPreop && shouldAskBowelGas
+            if (qor != null) includeQor15 = qor
             if (existing != null) {
                 deviceUseFrequency = if (isPreop) {
                     DeviceUseFrequency.fromCode(existing.deviceUseFrequency)

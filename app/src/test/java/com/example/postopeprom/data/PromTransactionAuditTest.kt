@@ -217,24 +217,30 @@ class PromTransactionAuditTest {
 
     @Test fun export_snapshot_does_not_mix_patient_and_history_versions_during_writes() = runBlocking {
         seed()
-        val history = db.sessionDao().listPolicyHistoryForStudy(sid).single()
+        fun change(i: Int) = com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity(
+            historyId = "h$i",
+            studyId = sid,
+            changedAtEpochMs = i.toLong(),
+            previousSurgeryEndEpochMs = 0L,
+            newSurgeryEndEpochMs = i.toLong()
+        )
         db.withTransaction {
-            db.patientDao().update(repo.getPatient(sid)!!.copy(staffNote = "0"))
-            db.sessionDao().insertPolicyHistory(history.copy(reason = "0"))
+            db.patientDao().update(repo.getPatient(sid)!!.copy(staffNote = "1"))
+            db.patientDao().insertSurgeryEndChange(change(0))
         }
         val start = CompletableDeferred<Unit>()
         val writer = async(Dispatchers.Default) {
             start.await()
             repeat(20) { i -> db.withTransaction {
-                db.patientDao().update(repo.getPatient(sid)!!.copy(staffNote = "$i"))
+                db.patientDao().insertSurgeryEndChange(change(i + 1))
                 yield()
-                db.sessionDao().insertPolicyHistory(history.copy(reason = "$i"))
+                db.patientDao().update(repo.getPatient(sid)!!.copy(staffNote = "${i + 2}"))
             } }
         }
         start.complete(Unit)
         repeat(20) {
             val snapshot = repo.loadAnalysisExportSnapshot("test")
-            assertEquals(snapshot.rows.first().patient.staffNote, snapshot.side.dndHistory.single().reason)
+            assertEquals(snapshot.rows.first().patient.staffNote, snapshot.side.surgeryEndChanges.size.toString())
         }
         writer.await()
     }

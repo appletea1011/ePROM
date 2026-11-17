@@ -58,8 +58,10 @@ object SubmittedPromReviewFormatter {
                 add(SubmittedPromReviewLine("메모", note))
             }
         }
-        val includeQor = AppConstants.includesQor15(targetHour)
         val qorItems = Qor15Scoring.items(response)
+        // 32h·56h에 24h·48h QoR-15K를 보충했으면 답이 있으므로 보여 줍니다.
+        val includeQor = AppConstants.includesQor15(targetHour) ||
+            (AppConstants.qorMakeupSourceHour(targetHour) != null && qorItems.any { it != null })
         val qorLines = if (includeQor) {
             Qor15Prompts.ALL.mapIndexed { index, prompt ->
                 SubmittedPromReviewLine(

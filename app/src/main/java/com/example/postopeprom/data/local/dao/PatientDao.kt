@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.example.postopeprom.data.local.entity.IssuedStudyIdEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.local.entity.StudyIdHistoryEntity
 import com.example.postopeprom.data.local.entity.SurgeryEndHistoryEntity
@@ -65,6 +66,17 @@ interface PatientDao {
 
     @Query("DELETE FROM study_id_history")
     suspend fun deleteAllStudyIdChanges()
+
+    /** 쓴 Study ID 기록. 전체·환자 삭제에서도 지우지 않습니다(다음 번호 제안용). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIssuedStudyId(issued: IssuedStudyIdEntity)
+
+    @Query("SELECT study_id FROM issued_study_ids")
+    suspend fun listIssuedStudyIds(): List<String>
+
+    /** 그 등록에서 처음 쓴 번호일 때만 지웁니다(예전에 지운 환자가 먼저 쓴 기록은 남김). */
+    @Query("DELETE FROM issued_study_ids WHERE study_id = :studyId AND issued_at_epoch_ms = :issuedAtEpochMs")
+    suspend fun deleteIssuedStudyId(studyId: String, issuedAtEpochMs: Long)
 
     @Query("SELECT * FROM patients ORDER BY created_at_epoch_ms DESC")
     fun observeAll(): Flow<List<PatientEntity>>

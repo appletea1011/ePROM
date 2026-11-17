@@ -1,50 +1,34 @@
 package com.example.postopeprom.domain
 
-import com.example.postopeprom.data.export.AnalysisEventsExporter
 import com.example.postopeprom.data.export.ExportSchema
-import com.example.postopeprom.data.export.PatientListExporter
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** export_version 20: 태블릿 한 대 = CSV 한 개. 모든 행에 study_id 와 등록번호를 함께 둡니다(2026-11-16). */
 class IdentifierPolicyTest {
 
     @Test
-    fun analysis_header_has_no_registration_number() {
-        ExportSchema.analysisHeaders.forEach { header ->
-            assertFalse(header.contains("patient_registration_number"))
-        }
-        assertTrue(ExportSchema.patientHeader.contains("study_id"))
-        assertTrue(ExportSchema.assessmentHeader.contains("study_id"))
+    fun export_file_starts_with_identifiers() {
+        val header = ExportSchema.exportHeader
+        assertEquals(
+            listOf("study_id", "patient_registration_number", "device_label", "exported_at", "app_version", "timepoint"),
+            header.take(6)
+        )
+        assertFalse(header.contains("patient_name"))
+        assertEquals(header.size, header.toSet().size)
     }
 
     @Test
-    fun patient_list_holds_registration_but_no_timepoint_outcomes() {
-        val header = ExportSchema.patientListHeader
-        assertTrue(header.contains("study_id"))
-        assertTrue(header.contains("patient_registration_number"))
-        assertTrue(header.contains("record_type"))
-        assertFalse(header.contains("age_years"))
-        assertFalse(header.contains("sex"))
-        assertFalse(PatientListExporter.containsOutcomeColumns(header.joinToString(",")))
-    }
-
-    @Test
-    fun outpatient_file_links_by_study_id_not_registration() {
-        assertTrue(ExportSchema.outpatientHeader.contains("study_id"))
-        assertFalse(ExportSchema.outpatientHeader.contains("patient_registration_number"))
-    }
-
-    @Test
-    fun analysis_event_csvs_have_no_registration_header() {
-        assertFalse(AnalysisEventsExporter.containsDirectIdentifier(
-            AnalysisEventsExporter.notificationCsv(emptyList())
-        ))
-        assertFalse(AnalysisEventsExporter.containsDirectIdentifier(
-            AnalysisEventsExporter.dndHistoryCsv(emptyList())
-        ))
-        assertFalse(AnalysisEventsExporter.containsDirectIdentifier(
-            AnalysisEventsExporter.followUpCsv(emptyList())
-        ))
+    fun ward_patient_columns_sit_at_the_end_and_exit_usability_is_separate_from_outpatient() {
+        val header = ExportSchema.exportHeader
+        assertEquals(
+            ExportSchema.patientExportColumns + ExportSchema.historyColumns,
+            header.takeLast(ExportSchema.patientExportColumns.size + ExportSchema.historyColumns.size)
+        )
+        assertTrue(header.contains("is_withdrawn"))
+        assertTrue(header.contains("usability_global_burden_0_10"))
+        assertTrue(header.contains("exit_usability_global_burden_0_10"))
     }
 }

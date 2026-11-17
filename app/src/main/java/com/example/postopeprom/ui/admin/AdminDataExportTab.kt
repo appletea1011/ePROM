@@ -56,9 +56,7 @@ import com.example.postopeprom.ui.staff.LocalStaffTour
 import com.example.postopeprom.ui.staff.staffTourTarget
 
 private sealed class PendingPinAction {
-    data object ExportBoth : PendingPinAction()
     data object ExportAnalysis : PendingPinAction()
-    data object ExportLinkage : PendingPinAction()
     data object DeleteAll : PendingPinAction()
     data class DeleteStudy(val studyId: String) : PendingPinAction()
     data class DeleteOutpatient(val visitId: String) : PendingPinAction()
@@ -84,8 +82,7 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
     }
     // WP-8: 삭제 확인창마다 이 기기의 마지막 보내기 시각을 붙입니다.
     val exportNote = ExportBeforeDelete.note(
-        analysisAt = uiState.lastAnalysisExportAtEpochMs,
-        linkageAt = uiState.lastLinkageExportAtEpochMs,
+        exportedAt = uiState.lastAnalysisExportAtEpochMs,
         format = { KoreanRelativeDateTime.formatDateTime(it) }
     )
     @Composable
@@ -139,36 +136,20 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
         }
         Spacer(modifier = Modifier.height(16.dp))
         PrimaryBlueButton(
-            text = "분석 폴더 + 목록 한 번에 보내기",
+            text = "보내기 (CSV 파일 1개)",
             enabled = !touring,
-            onClick = {
-                pinInput = ""
-                pendingPinAction = PendingPinAction.ExportBoth
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(
             onClick = {
                 pinInput = ""
                 pendingPinAction = PendingPinAction.ExportAnalysis
             },
-            enabled = !touring,
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("분석 폴더만 보내기 (JSON + 환자별 파일)")
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = {
-                pinInput = ""
-                pendingPinAction = PendingPinAction.ExportLinkage
-            },
-            enabled = !touring,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("목록만 보내기 (등록번호 포함)")
-        }
+        )
+        Text(
+            "모든 행에 Study ID와 환자등록번호가 함께 들어갑니다. 병원 밖으로 내보내지 마세요.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp)
+        )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(
             onClick = { showDeleteAllConfirm = true },
@@ -231,7 +212,7 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "PC에 CSV·JSON을 저장했는지 확인했나요? 삭제하면 이 태블릿의 모든 병동·수술 전 설문·수술 후 외래 설문·평가·응답이 지워지며 복구할 수 없습니다."
+                        "보낸 CSV 파일을 PC에 저장했는지 확인했나요? 지워도 다음 Study ID 번호 제안은 이어집니다. 삭제하면 이 태블릿의 모든 병동·수술 전 설문·수술 후 외래 설문·평가·응답이 지워지며 복구할 수 없습니다."
                     )
                     ExportNoteText()
                 }
@@ -263,12 +244,8 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         when (pinAction) {
-                            PendingPinAction.ExportBoth ->
-                                "분석 폴더(병동·외래 환자별 파일)와 목록을 다운로드에 저장합니다. 등록번호는 목록에만 있으니 둘을 따로 보관하세요."
                             PendingPinAction.ExportAnalysis ->
-                                "분석 폴더(병동·외래 환자별 파일)를 다운로드에 저장합니다. 환자등록번호는 포함되지 않습니다."
-                            PendingPinAction.ExportLinkage ->
-                                "목록에는 등록번호가 있습니다. 분석 폴더와 따로 보관하고 분석·AI에 넣지 마세요."
+                                "수술전·병동·외래 설문을 CSV 파일 하나로 다운로드에 저장합니다. 모든 행에 환자등록번호가 들어 있습니다."
                             PendingPinAction.DeleteAll -> "기기 데이터를 지우려면 PIN을 다시 입력하세요."
                             is PendingPinAction.DeleteStudy -> "이 연구 데이터를 지우려면 PIN을 다시 입력하세요."
                             is PendingPinAction.DeleteOutpatient -> "이 외래 설문을 지우려면 PIN을 다시 입력하세요."
@@ -292,9 +269,7 @@ fun AdminDataExportTab(vm: MainViewModel, uiState: UiState) {
                         pendingPinAction = null
                         pinInput = ""
                         when (pinAction) {
-                            PendingPinAction.ExportBoth -> vm.exportBothBundles(context, pin)
                             PendingPinAction.ExportAnalysis -> vm.exportAllStudyDataAsCsv(context, pin)
-                            PendingPinAction.ExportLinkage -> vm.exportRestrictedLinkage(context, pin)
                             PendingPinAction.DeleteAll -> vm.deleteAllLocalStudyDataAfterTransfer(pin)
                             is PendingPinAction.DeleteStudy ->
                                 vm.deleteStudyDataByStudyId(pinAction.studyId, pin)

@@ -1,7 +1,6 @@
 package com.example.postopeprom.data.export
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -21,20 +20,14 @@ class AnalysisDocsSyncTest {
     }
 
     @Test
-    fun analysis_dictionary_has_no_registration_except_linkage() {
-        AnalysisCatalog.allColumns()
-            .filter { it.file != AnalysisCatalog.STEM_LIST }
-            .forEach { column ->
-                assertFalse(
-                    "${column.file}.${column.name}",
-                    column.name.contains("registration", ignoreCase = true)
-                )
-            }
-        assertTrue(
-            AnalysisCatalog.allColumns().any {
-                it.file == AnalysisCatalog.STEM_LIST && it.name == "patient_registration_number"
-            }
-        )
+    fun every_file_documents_registration_number() {
+        // export_version 20: 목록 파일 없이 모든 파일에 등록번호가 있습니다.
+        AnalysisCatalog.files.forEach { spec ->
+            assertTrue(
+                spec.stem,
+                AnalysisCatalog.allColumns().any { it.file == spec.stem && it.name == "patient_registration_number" }
+            )
+        }
     }
 
     @Test
@@ -42,7 +35,6 @@ class AnalysisDocsSyncTest {
         val dir = sampleExportDir()
         writeUtf8(File(dir, "data_dictionary.csv"), AnalysisCatalog.dictionaryCsv())
         writeUtf8(File(dir, "file_map.csv"), AnalysisCatalog.fileMapCsv())
-        writeUtf8(File(dir, "ANALYST_README.md"), ExportSchema.analystReadme())
         assertEquals(
             AnalysisCatalog.dictionaryCsv(),
             File(dir, "data_dictionary.csv").readText(Charsets.UTF_8)
@@ -50,10 +42,6 @@ class AnalysisDocsSyncTest {
         assertEquals(
             AnalysisCatalog.fileMapCsv(),
             File(dir, "file_map.csv").readText(Charsets.UTF_8)
-        )
-        assertEquals(
-            ExportSchema.analystReadme(),
-            File(dir, "ANALYST_README.md").readText(Charsets.UTF_8)
         )
     }
 

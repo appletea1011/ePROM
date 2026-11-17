@@ -1,6 +1,6 @@
 # Current work
 
-갱신: 2026-11-09. 코딩 세션이 바뀌면 이 파일만 고치면 된다. 연구 계약은 [`DECISIONS.md`](DECISIONS.md).
+갱신: 2026-11-17. 코딩 세션이 바뀌면 이 파일만 고치면 된다. 연구 계약은 [`DECISIONS.md`](DECISIONS.md).
 
 ## Goal
 
@@ -34,7 +34,33 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
 - 분석 해석본 `docs/analysis_guide.md`, 열 사전·파일 지도, `AnalysisDocsSyncTest`
 - 3명 합성 예시: [`sample_three_cases/`](sample_three_cases/). Welpass-901은 72h까지 제출 후 외래 1회. Maxigesic-901은 퇴원 중단(이미 낸 시점만 completed). Welpass-902는 16h만 거부하고 72h까지 진행.
 
-## 2026-11-09 환자별 보내기 (export_version 19, Room 21, 브랜치 feature/per-patient-export, 미커밋)
+## 2026-11-16~17 보내기 = CSV 한 개, 합치기·상황판, QoR 보충 (export_version 20, Room 22, 브랜치 feature/no-list-file, 커밋됨·PR 전)
+
+- 연구자 결정 4(최종): README·기록 파일도 만들지 않고 파일 수를 최대한 줄임. 태블릿 한 대 = `ePROM_<기기이름>_<시각>.csv` 한 개(다운로드 바로 아래). 수술전·병동 12시점·수술후 외래(`timepoint=outpatient`)를 한 파일에 행으로. 앞 칸 `study_id`, 등록번호, `device_label`, `exported_at`, `app_version`. 예전 JSON 이벤트는 요약 칸(`first_alarm_shown_at`, `surgery_end_original_at`, `surgery_end_change_count`, `previous_study_ids`, `study_id_changed_at`), 중단 사용성은 `exit_usability_*`. 아래 「결정 2」의 기록 파일·README는 이 결정으로 없어짐.
+- PC 도구 `tools/ePROM_합치기.html`(인터넷 없이 Chrome·Edge에서 열기): 받은 CSV가 모인 폴더를 고르면 모두 합침(같은 행은 `exported_at`이 늦은 값, 태블릿에서 지운 환자도 예전 파일에 있으면 남음, Study ID 수정 전 옛 ID 행은 뺌) → 「합본 CSV 저장」. 상황판: 연구별 탭, Study ID마다 수술전·4h~72h·수술후 외래, 등록·수술전·활성화·병동 제출률·중단·외래 수, 경고(같은 Study ID에 다른 등록번호, 같은 등록번호에 다른 Study ID, Study ID 없는 외래). 테스트 환자 99999999 빼기·등록번호 가리기 기본. 샘플 두 개 + 늦게 보낸 복사본으로 브라우저에서 확인.
+- 2026-10-26 수집본을 새 형식으로 바꿈: `Downloads/2026패드문진_새형식`(앱 밖, 실제 환자 자료) = `ePROM_패드1~3_20261026_*.csv`(값 그대로, 기록된 ID 그대로) + `ePROM_수정표.csv` + `ePROM_합본_20261117.csv`(163행) + 사람용 인계 문서 `ePROM_수정내역_인계_20261117.md`. 앞으로 받는 파일도 이 폴더에 넣고 도구로 다시 합치면 수정표가 다시 적용됨. 예전 `2026패드문진_연구합본`(ps1)은 더 쓰지 않음. 6~8월 예전 앱 자료는 status 뜻이 달라 바꾸지 않음.
+- 수기 대조(2026-11-16, Maxigesic 10명 엑셀): 124블록 4,672칸 모두 원본과 같음. 바뀐 판정 둘 — Maxigesic-003 수술전은 패드3 `Maxigesic-003`(10/01 08:37, 등록번호 같음; 패드1 13:56 기록은 수술 종료 11:20 뒤라 뺌), 패드1 `Maxigesic-003`은 002 환자의 중복 수술전이라 뺌. 패드1 10/21 외래 = Maxigesic-007(외래 등록번호 1자리 오타, 연구팀 확인 → 수정표 `새_등록번호`로 합본에서 바로잡음). 합치기 도구는 합본 파일만 넣어도 상황판을 보여 줌(태블릿 파일과 같이 있으면 합본은 읽지 않음). Study ID 없는 외래 2건(패드1 10/14, 패드2 9/23 9자리)은 연구자 결정(2026-11-17)으로 폐기: 수정표 `삭제` 줄(수정표 15줄), 합본에서 뺌, 태블릿 원본에는 남음. Welpass-001·002(연구팀 2026-11-17 확인, 패드2)는 예전 앱 패드2 기록에만 있음 — 001은 8/20 수술전+병동 11/12, 002는 8/24 수술전만. 위 폐기한 외래 2건과는 등록번호가 다름. 연구자 결정(2026-11-17): 합본에 넣지 않음, 수정표에도 적지 않음(맞는 행이 없어 경고만 생김).
+- 연구자 결정 5(2026-11-16): 24h QoR-15K를 제출하지 못했으면(창이 지남·이번만 거부) 32h 설문에 QoR-15K를 함께 받는다. `AppConstants.QOR15_MAKEUP_HOURS`(32→24, 디버그 단축 일정에서는 없음), `QorMakeup.includesQor15`로 32h 초안·제출 확인·환자 화면이 같은 판단. 32h 행에 저장하고 보내기 새 칸 `qor_makeup_for=24h`(export_version 20 그대로, 94칸). 24h 준수율로 세지 않음. 24h를 32h에 보충했으면 퇴원 구제 수집은 24h를 다시 묻지 않음. 48h·72h는 보충 없음.
+- 연구자 결정 6(2026-11-17): 48h도 같은 방식으로 56h에 보충(`QOR15_MAKEUP_HOURS`에 56→48 추가). 56h 행 `qor_makeup_for=48h`. 72h는 보충 없이 퇴원 구제 수집만. 테스트 `QorMakeupTest`에 56h 경우 추가.
+- 연구자 결정 7(2026-11-17): 72h를 놓치면 정규 12시점 밖 80h(±2h)에 72h와 같은 설문(QoR 포함)을 받는다. `AppConstants.CONDITIONAL_MAKEUP_HOURS`={80}. 80h 행은 72h 창이 닫힌 뒤(74h) 80h 창 끝(82h) 전에, 72h 미제출·구제 없음·중단 없음일 때만 `syncAssessmentScheduleForStudy`가 만든다(옛 환자에게는 안 생김). 연결 해제는 `FinalAssessmentWindow.releaseAtEpochMs(…, assessments, now, withdrawn)`: 74h에 한 번 깨어나 80h를 만들고 82h로 늦춤. 퇴원 구제와 배타: 80h 제출 → 구제가 72h를 안 물음, 72h 구제 → 손대지 않은 80h 행 삭제·재생성 안 함, 80h 날짜 퇴원 → 72h 구제. 상황판 80h 칸(제출률 제외). 문서: DECISIONS·analysis_guide(준수율에서 80h 제외)·export_spec·assessment_schedule_final·AGENTS. 기기 실측 없음: 72h를 일부러 놓친 테스트 환자로 80h 알람·82h 해제를 확인해야 함. 일정·창·문구 그대로. 테스트 `QorMakeupTest`.
+- 상황판(연구자 요청 2026-11-16): 「지금 입력 창」과 「아직 전」을 「아직」 하나로. 수술후 미제출을 `alarm_shown_count`로 ✕(알람 울린 뒤 미제출)·○(알람 없이 미제출, 방해금지 등)로 나눔. 중단(`withdrawn_at`) 뒤 시점은 「중단」. 병동 제출률 = 제출 / (제출 + 알람 울린 미제출). 32h·56h 보충은 ✓Q. 10/26 자료: Maxigesic 69%(50/72), Welpass 69%(18/26). 보낸 파일·문서의 Primary 정의(analysis_guide 준수율)는 바꾸지 않았다(상황판 운영 지표).
+- 합치기 도구가 안 열린다는 보고: 폴더를 끌어다 놓으면 아무것도 안 읽던 것, 읽을 파일이 없을 때 말없이 끝나던 것을 고침(폴더 끌어 놓기·화면 어디에 놓아도 됨·「읽을 파일 없음」 안내, 스크립트가 안 도는 미리보기 창 안내).
+- 합치기 도구에 수정표 추가: `ePROM_수정표*.csv`(대상·device_label·study_id·timepoint·visit_id·조치·새_study_id·근거). 삭제 먼저, 기록된 ID로 찾음, 바꾼 행은 `correction_note`. 맞는 행 없는 줄은 경고. node에서 도구 스크립트를 그대로 돌려 확인(3파일 → 165행, 바꾼 행 44, 뺀 행 2).
+
+- 연구자 결정 2: JSON도 만들지 않는다. JSON에만 있던 이벤트 배열 다섯 개(알람·방해금지 변경·T0 수정·Study ID 수정·추적 종료)는 `기록_<기기이름>.csv` 한 파일(`event_category`로 구분, 등록번호·기기 이름 포함), provenance는 README 맨 위 「이 보내기」로. `JsonExporter`와 예전 이벤트 CSV 함수 4개 삭제. README 이름 `ePROM_README_<시각>.md`.
+- 연구자 결정 3: 데이터를 지워도 다음 Study ID 번호 제안이 이어지게(제안만). Room 22 `issued_study_ids`(가산 마이그레이션, 지금 환자 ID를 넣음). 등록·ID 수정 때 넣고 삭제에서는 지우지 않음. 제출 없이 그만둔 등록은 그 등록이 넣은 행만 지움. 제안 = 쓴 가장 큰 번호 + 1(빈 번호를 채우지 않음). 999를 넘으면 지금 비어 있는 가장 작은 번호. `configuration_version` room22-v1.4. 전체 삭제 확인창에 「지워도 다음 Study ID 번호 제안은 이어집니다」.
+
+- 연구자 결정: 목록 파일이 따로 있으면 더 헷갈린다. 목록을 없애고 모든 병동·외래 파일에 Study ID와 병원 등록번호를 함께 둔다. 보내기 폴더 전체가 제한 자료.
+- 보내기 버튼 하나(「보내기 (병동·외래 환자별 파일 + 기록)」) + 「모든 파일에 Study ID와 환자등록번호가 함께 들어갑니다」 안내. `PatientListExporter`·`ExportManifest`·목록 스냅샷·`exportBothBundles`·`exportRestrictedLinkage`·ExportLog 연결 시각 삭제. 삭제 확인창 안내는 보내기 시각 하나.
+- 병동 파일: `study_id`, `patient_registration_number`, `device_label` + 예전 assessments 칸 + 뒤쪽 환자 단위 칸(group_name~patient_experience_comment, 모든 행 같은 값). 외래 파일: `visit_id`, `study_id`, `patient_registration_number`, `device_label` + 나머지. JSON 환자 객체·외래 방문에 `patient_registration_number`.
+- 문서: AGENTS, DECISIONS, analysis_guide, export_spec, 보내기 README, 샘플 두 묶음 다시 생성(목록 파일 삭제).
+- 검증: 단위 378개 통과, lint 오류 0, 에뮬레이터(테스트 환자 99999999)에서 보내기 → 폴더 안에 README·기록_패드2.csv·병동·외래만(목록·JSON 없음), README 맨 위 Room 22 확인. 기기 테스트(connected)는 자동 승인 거부로 못 돌림(컴파일만 됨).
+- 2026-11-17 연구 합본: `Downloads/2026패드문진_연구합본`(앱 밖, 실제 환자 자료)의 `ePROM_수정표.csv` 15줄(Study ID 없고 같은 등록번호 병동 기록도 없는 외래 2건 폐기 포함), `ePROM_합본_20261117.csv` 163행. 합치기 도구 사본도 `Downloads/ePROM_합치기.html`에 있음. 저장소 맨 위에 실수로 생긴 실제 자료 파일 `nul`은 지움.
+- 합치기 사용법(연구자 안내 2026-11-17): 받은 원본 CSV를 한 폴더에 계속 모아 열면 같은 행은 최신 `exported_at`으로 걸러짐. 원본이 하나라도 있으면 합본 파일은 읽지 않으므로 원본을 지우지 말 것. 기기 이름을 바꾸면 같은 행으로 묶이지 않음. 다른 태블릿에 같은 환자가 등록된 경우는 경고만 뜨고 수정표로 정리.
+- 검증(2026-11-17): 단위 387개 통과, lint 오류 0(경고 57), androidTest 컴파일. `PatientSessionExpiryTest` 5개는 72h 미제출 시 해제가 82h로 늦춰진 것에 맞춤. connected·실기기 테스트 안 함.
+- 남은 것: PR, 태블릿 설치(HA2HNNGS는 1.85 PR #13 빌드도 아직). 설치 전 테스트 환자(99999999)로 72h를 일부러 놓쳐 80h 알람·82h 연결 해제·80h 날짜 퇴원 구제를 기기에서 확인. 80h를 QoR만 받을지(지금은 72h와 같은 설문)는 연구자 확인 대기. 병동/외래 파일 분리 제안은 답 없음.
+
+## 2026-11-09 환자별 보내기 (export_version 19, Room 21, PR #13 머지)
 
 - 계기: 3대에서 2026-10-26에 모은 파일(`2026패드문진.zip`)을 합치기 어려움. 매번 누적 보내기라 최신만 골라야 하고, 파일 이름에 태블릿 표시가 없어 직접 「_패드N」을 붙였고, 엑셀 재저장으로 탭 구분이 섞였고, 외래 10건 중 4건만 병동과 같은 태블릿이었다. 등록번호로 세어 보니 패드1·패드3 사이에 Study ID 2개가 서로 다른 환자에게 엇갈려 쓰였다(앱이 고칠 수 없음. 분석 때 등록번호 기준으로 바로잡을 것).
 - 연구자 결정: 한 줄 목록은 태블릿마다 1개(Study ID 1개 = 1줄), 등록번호를 넣고 제한 파일로(RESTRICTED_LINKAGE 대신). 외래 방문 정보에서 Study ID 입력. 태블릿 번호대는 두지 않고 Study ID + 등록번호 더블체크로 관리. JSON·README는 두고 표 3개는 새 구조로.
@@ -45,7 +71,7 @@ feasibility v1.1을 앱에 넣고, 분석 파일이 LLM(Hermes 포함)이 오해
   - Room 20→21 가산: `outpatient_qor_visits.study_id`. 기기 이름은 직접 입력 대신 패드1~패드6 중에서 고르고 잠김(바꿀 때만 관리자 PIN), 이 이름을 폴더·파일 이름에 씀. 고르지 않았으면 데이터 보내기 화면에 안내(보내기는 막지 않음). 데이터 화면 외래 표에 Study ID 칸.
   - 문서: DECISIONS(식별자·Multi-tablet·합본), analysis_guide, export_spec, AGENTS, 샘플 두 폴더를 새 모양으로.
 - 검증: 단위 377개, 기기 92개(에뮬레이터만), lint 오류 0. 에뮬레이터(테스트 환자 99999999)로 기기 이름 PAD1 → 등록 → 외래 Study ID 자동 채움·불일치 확인창 → 제출 → 보내기 폴더·목록 모양과 분석 폴더에 등록번호 없음을 확인. adb 입력이 한글을 못 써서 기기 이름은 영문으로 시험함.
-- 수집본 변환(2026-11-09, 앱 밖 PowerShell 스크립트, 결과는 연구자 PC `Downloads�6패드문진_새구조`, 저장소에 넣지 않음): 10/26 묶음과 6~8월 예전 앱 파일을 새 모양으로 나눔. 발견: (1) 패드1·패드3 assessments 3개가 보낸 뒤 탭 구분·BOM 없음으로 다시 저장돼 엑셀에서 한 열로 보임(값은 그대로). (2) 예전 앱 파일에만 있는 환자 24명(패드2 14, 패드3 10)이 10/26 보내기에 없음. (3) 예전 앱 Study ID가 `PREOP-<등록번호>-<코드>`라 변환본은 가명 ID(`예전-패드N-001`)와 제한 대응표를 씀. (4) Maxigesic-002·003 패드1·3 엇갈림, 형식 밖 ID `Maxigesic-R01`·`w-03`. (5) 예전 앱에 시험 입력 의심(디버그 단축 시점, 8자리 아닌 등록번호, 재등록).
+- 수집본 변환(2026-11-09, 앱 밖 PowerShell 스크립트, 결과는 연구자 PC `Downloads/2026패드문진_새구조`, 저장소에 넣지 않음): 10/26 묶음과 6~8월 예전 앱 파일을 새 모양으로 나눔. 발견: (1) 패드1·패드3 assessments 3개가 보낸 뒤 탭 구분·BOM 없음으로 다시 저장돼 엑셀에서 한 열로 보임(값은 그대로). (2) 예전 앱 파일에만 있는 환자 24명(패드2 14, 패드3 10)이 10/26 보내기에 없음. (3) 예전 앱 Study ID가 `PREOP-<등록번호>-<코드>`라 변환본은 가명 ID(`예전-패드N-001`)와 제한 대응표를 씀. (4) Maxigesic-002·003 패드1·3 엇갈림, 형식 밖 ID `Maxigesic-R01`·`w-03`. (5) 예전 앱에 시험 입력 의심(디버그 단축 시점, 8자리 아닌 등록번호, 재등록).
 - 남은 것: 커밋·PR, 태블릿 3대 설치, 설치 후 각 태블릿 기기 설정에서 패드1·패드2·패드3 고르기(지금 패드1 빈 칸, 패드2 `UGIS2`, 패드3 `UGI3`), 첫 보내기 뒤 세 목록 등록번호 대조.
 
 ## 2026-10-07~08 디자인 개편 머지·태블릿 3대 설치

@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.AppSessionEntity
 import com.example.postopeprom.data.local.entity.AssessmentEntity
+import com.example.postopeprom.data.local.entity.IssuedStudyIdEntity
 import com.example.postopeprom.data.local.entity.PromResponseEntity
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
@@ -32,6 +33,7 @@ import com.example.postopeprom.domain.PainControlSatisfaction
 import com.example.postopeprom.domain.PromFinalization
 import com.example.postopeprom.domain.DigitalSelfEfficacy
 import com.example.postopeprom.domain.Qor15Scoring
+import com.example.postopeprom.domain.QorMakeup
 import com.example.postopeprom.domain.TimepointEvaluator
 import com.example.postopeprom.domain.SexCode
 import com.example.postopeprom.data.model.AppConstants
@@ -127,14 +129,6 @@ data class AnalysisExportSnapshot(
     val side: AnalysisSideDatasets
 )
 
-/** 목록(제한 파일, export_version 19). 등록번호가 있는 환자 전체 + 시점 상태 + 제출된 외래 방문. */
-data class PatientListExportSnapshot(
-    val patients: List<PatientEntity>,
-    val rows: List<ExportRow>,
-    val outpatientVisits: List<OutpatientQorVisitEntity>,
-    val deviceLabel: String
-)
-
 private class DiscontinueRolledBack : RuntimeException()
 
 class PostOpRepository(private val db: AppDatabase) {
@@ -146,9 +140,6 @@ class PostOpRepository(private val db: AppDatabase) {
 
     suspend fun getPatient(studyId: String): PatientEntity? =
         db.patientDao().getByStudyId(studyId)
-
-    suspend fun listAllPatientsForLinkage(): List<PatientEntity> =
-        db.patientDao().listAll()
 
     /**
      * 수술 전 환자 등록. 수술 종료 시각·알람·세션 잠금은 하지 않습니다.
@@ -200,6 +191,7 @@ class PostOpRepository(private val db: AppDatabase) {
                     dndInitialRecordedDatetimeEpochMs = initialAt
                 )
             )
+            db.patientDao().insertIssuedStudyId(IssuedStudyIdEntity(studyId = sid, issuedAtEpochMs = nowMs))
             if (existing == null) {
                 db.sessionDao().insertPolicyHistory(
                     NotificationPolicyHistoryEntity(
@@ -222,14 +214,22 @@ class PostOpRepository(private val db: AppDatabase) {
         }
     }
 
+    /**
+     * 다음 번호 제안. 이 태블릿에서 쓴 가장 큰 번호 + 1(2026-11-16). 환자 자료를 지워도 쓴 번호 기록은 남아 이어집니다.
+     * 제안만 하고 등록을 막지는 않습니다. 다른 ID로 바꾼 옛 ID도 직접 고르면 다시 쓸 수 있습니다(2026-10-06).
+     * 가장 큰 번호가 끝이면 지금 비어 있는 가장 작은 번호를 제안합니다.
+     */
     suspend fun nextSerialForStudy(studyName: String): Int {
-        // 다른 ID로 바꾼 옛 ID는 다시 쓸 수 있습니다(2026-10-06).
-        val used = db.patientDao().listAll().map { it.studyId }
+        fun serials(ids: List<String>) = ids
             .mapNotNull { StudyIds.parse(it) }
             .filter { it.study.equals(studyName.trim(), ignoreCase = true) }
             .map { it.serial }
             .toSet()
-        return (StudyIds.SERIAL_MIN..StudyIds.SERIAL_MAX).firstOrNull { it !in used }
+        val present = serials(db.patientDao().listAll().map { it.studyId })
+        val issued = serials(db.patientDao().listIssuedStudyIds()) + present
+        val next = (issued.maxOrNull() ?: (StudyIds.SERIAL_MIN - 1)) + 1
+        if (next <= StudyIds.SERIAL_MAX) return next
+        return (StudyIds.SERIAL_MIN..StudyIds.SERIAL_MAX).firstOrNull { it !in present }
             ?: StudyIds.SERIAL_MIN
     }
 
@@ -240,15 +240,17 @@ class PostOpRepository(private val db: AppDatabase) {
      */
     suspend fun syncAssessmentScheduleForStudy(
         studyId: String,
-        surgeryEndEpochMs: Long
+        surgeryEndEpochMs: Long,
+        nowEpochMs: Long = System.currentTimeMillis()
     ): ScheduleSyncResult = db.withTransaction {
         // 백그라운드 동기화와 환자 제출이 겹쳐도 일정 행을 반쯤 고친 채 남기지 않습니다.
-        syncAssessmentScheduleInTransaction(studyId, surgeryEndEpochMs)
+        syncAssessmentScheduleInTransaction(studyId, surgeryEndEpochMs, nowEpochMs)
     }
 
     private suspend fun syncAssessmentScheduleInTransaction(
         studyId: String,
-        surgeryEndEpochMs: Long
+        surgeryEndEpochMs: Long,
+        nowEpochMs: Long
     ): ScheduleSyncResult {
         val patient = db.patientDao().getByStudyId(studyId)
         if (patient?.isPreopOnly == true) return ScheduleSyncResult()
@@ -260,9 +262,19 @@ class PostOpRepository(private val db: AppDatabase) {
             return ScheduleSyncResult()
         }
 
-        val programHours = AppConstants.TARGET_HOURS
-        val programSet = programHours.toSet()
         val existing = db.assessmentDao().listAssessmentsForStudy(studyId)
+        // 72h를 받지 못한 환자만 80h 보충 행을 둡니다(2026-11-17). 이미 있는 행은 제출·초안이 있으면 그대로 둡니다.
+        val conditionalHours = AppConstants.CONDITIONAL_MAKEUP_HOURS.filter { hour ->
+            val row = existing.firstOrNull { it.targetHour == hour }
+            if (row != null) {
+                val hasResponse = db.promResponseDao().getByAssessmentId(row.assessmentId) != null
+                !QorMakeup.conditionalRowObsolete(row, existing, hasResponse)
+            } else {
+                QorMakeup.conditionalRowDue(hour, existing, surgeryEndEpochMs, nowEpochMs, patient?.isWithdrawn == true)
+            }
+        }
+        val programHours = AppConstants.TARGET_HOURS + conditionalHours.sorted()
+        val programSet = programHours.toSet()
         val removedTargetHours = mutableListOf<Int>()
         val updatedTargetHours = mutableListOf<Int>()
         val deletableAssessmentIds = mutableListOf<String>()
@@ -535,6 +547,7 @@ class PostOpRepository(private val db: AppDatabase) {
                     newGroupName = newGroup
                 )
             )
+            db.patientDao().insertIssuedStudyId(IssuedStudyIdEntity(studyId = newId, issuedAtEpochMs = nowMs))
             ActivationResult.Ok
         }
     }
@@ -993,10 +1006,30 @@ class PostOpRepository(private val db: AppDatabase) {
     /** 마지막 정규 제출 또는 마지막 창 종료. 구제 응답은 정규 제출로 보지 않습니다. */
     suspend fun isObservationFinished(studyId: String, nowMs: Long): Boolean {
         val patient = getPatient(studyId) ?: return false
-        if (FinalAssessmentWindow.hasClosed(patient.surgeryEndTimeEpochMs, nowMs)) return true
+        val rows = db.assessmentDao().listAssessmentsForStudy(patient.studyId)
         val lastHour = AppConstants.TARGET_HOURS.maxOrNull() ?: return false
-        return db.assessmentDao().getByStudyAndHour(studyId, lastHour)?.patientFinalized == true
+        if (rows.firstOrNull { it.targetHour == lastHour }?.patientFinalized == true) return true
+        // 72h를 받지 못했으면 80h 보충 창이 끝나거나 80h를 제출할 때까지 이어집니다(2026-11-17).
+        val releaseAt = observationReleaseAtEpochMs(patient, rows, nowMs) ?: return false
+        return nowMs >= releaseAt
     }
+
+    /** 연결 해제 시각. [FinalAssessmentWindow.releaseAtEpochMs] 참고. */
+    suspend fun observationReleaseAtEpochMs(studyId: String, nowMs: Long): Long? {
+        val patient = getPatient(studyId) ?: return null
+        return observationReleaseAtEpochMs(patient, db.assessmentDao().listAssessmentsForStudy(patient.studyId), nowMs)
+    }
+
+    private fun observationReleaseAtEpochMs(
+        patient: PatientEntity,
+        rows: List<AssessmentEntity>,
+        nowMs: Long
+    ): Long? = FinalAssessmentWindow.releaseAtEpochMs(
+        surgeryEndEpochMs = patient.surgeryEndTimeEpochMs,
+        assessments = rows,
+        nowEpochMs = nowMs,
+        withdrawn = patient.isWithdrawn
+    )
 
     /** 관찰이 끝나면 연결만 해제합니다. 연구 중단 기록은 만들지 않습니다. */
     suspend fun releasePatientLockIfObservationFinished(
@@ -1336,6 +1369,7 @@ class PostOpRepository(private val db: AppDatabase) {
                             submittedAtEpochMs = response?.submittedAtEpochMs
                         ),
                         alarmShownCount = shownTimes.size,
+                        firstAlarmShownEpochMs = shownTimes.minOrNull(),
                         alarmSuppressedDndCount = events.count {
                             it.status == NotificationJobEntity.STATUS_SUPPRESSED_BY_DND ||
                                 it.status == NotificationJobEntity.STATUS_SUPPRESSED_DROPPED
@@ -1382,9 +1416,6 @@ class PostOpRepository(private val db: AppDatabase) {
     }
 
     suspend fun loadAnalysisSideDatasets(): AnalysisSideDatasets = AnalysisSideDatasets(
-        notificationJobs = db.notificationJobDao().listAll(),
-        dndHistory = db.sessionDao().listAllPolicyHistory(),
-        followUps = db.feasibilityEventDao().listAllFollowUp(),
         surgeryEndChanges = db.patientDao().listAllSurgeryEndChanges(),
         studyIdChanges = db.patientDao().listAllStudyIdChanges()
     )
@@ -1450,10 +1481,20 @@ class PostOpRepository(private val db: AppDatabase) {
     suspend fun findDischargeQorRescueHour(studyId: String, dischargeEpochMs: Long): Int? {
         val patient = db.patientDao().getByStudyId(studyId.trim()) ?: return null
         val assessments = db.assessmentDao().listAssessmentsForStudy(patient.studyId)
-        val collectedHours = assessments
+        // 24h·48h를 32h·56h에 보충해 제출했으면 다시 구제 수집하지 않습니다(2026-11-16, 11-17).
+        val madeUpHours = assessments
+            .filter { AppConstants.qorMakeupSourceHour(it.targetHour) != null && it.patientFinalized }
+            .filter { a -> db.promResponseDao().getByAssessmentId(a.assessmentId)?.let { Qor15Scoring.total(it) != null } == true }
+            .mapNotNull { AppConstants.qorMakeupSourceHour(it.targetHour) }
+        val collectedHours = (assessments
             .filter { it.patientFinalized || it.preDischargeQorRescue }
-            .map { it.targetHour }
+            .map { it.targetHour } + madeUpHours)
             .toSet()
+        // 72h를 놓쳐 80h 보충이 잡힌 환자가 80h 날짜에 80h 전·중에 퇴원하면 72h를 구제 수집합니다(2026-11-17).
+        // 80h를 제출했으면 madeUpHours에 72h가 들어가 묻지 않습니다.
+        QorMakeup.dischargeRescueSourceHour(assessments, patient.surgeryEndTimeEpochMs, dischargeEpochMs)
+            ?.takeIf { it !in collectedHours }
+            ?.let { return it }
         val hour = DischargeDayQorRescue.shouldOffer(
             surgeryEndEpochMs = patient.surgeryEndTimeEpochMs,
             dischargeEpochMs = dischargeEpochMs,
@@ -1510,6 +1551,22 @@ class PostOpRepository(private val db: AppDatabase) {
                 qorRescueSubmittedAtEpochMs = nowMs
             )
         )
+        // 72h를 구제 수집했으면 아직 손대지 않은 80h 보충 행은 지웁니다. 같은 QoR를 두 번 받지 않습니다(2026-11-17).
+        val afterRescue = db.assessmentDao().listAssessmentsForStudy(sid)
+        afterRescue
+            .filter { AppConstants.qorMakeupSourceHour(it.targetHour) == targetHour }
+            .filter { row ->
+                val hasResponse = db.promResponseDao().getByAssessmentId(row.assessmentId) != null
+                QorMakeup.conditionalRowObsolete(row, afterRescue, hasResponse)
+            }
+            .forEach { row ->
+                db.notificationJobDao().deleteByAssessmentId(row.assessmentId)
+                db.assessmentDao().deleteByAssessmentId(row.assessmentId)
+                db.patientReminderSlotDao().deleteByStudyIdExceptHours(
+                    sid,
+                    afterRescue.map { it.targetHour }.filter { it != row.targetHour }
+                )
+            }
         return true
     }
 
@@ -1567,7 +1624,11 @@ class PostOpRepository(private val db: AppDatabase) {
             assessment.studyId,
             assessment.targetHour
         ) && assessment.targetHour != AppConstants.PREOP_BASELINE_TARGET_HOUR
-        if (!PromFinalization.isComplete(existing, assessment.targetHour, askBowel)) {
+        val includeQor = QorMakeup.includesQor15(
+            assessment.targetHour,
+            db.assessmentDao().listAssessmentsForStudy(assessment.studyId)
+        )
+        if (!PromFinalization.isComplete(existing, assessment.targetHour, askBowel, includeQor)) {
             return@withTransaction false
         }
         val opened = existing.formOpenedAtEpochMs
@@ -1645,16 +1706,6 @@ class PostOpRepository(private val db: AppDatabase) {
         return problems
     }
 
-    suspend fun loadPatientListExportSnapshot(appVersion: String): PatientListExportSnapshot =
-        db.withTransaction {
-            PatientListExportSnapshot(
-                patients = listAllPatientsForLinkage(),
-                rows = buildExportRows(appVersion),
-                outpatientVisits = listSubmittedOutpatientVisits(),
-                deviceLabel = getDeviceLabel()
-            )
-        }
-
     /**
      * 구제 수집이 있으면 그 저장과 연구 중단을 한 트랜잭션으로 처리합니다.
      * 구제 저장이 거절되면 중단하지 않습니다.
@@ -1731,6 +1782,8 @@ class PostOpRepository(private val db: AppDatabase) {
         // 다른 태블릿에서 설명·설문을 마쳤다고 기록한 등록은 전달 대상이라 지우지 않습니다.
         if (assessments.any { it.missingReason == MissingReason.OTHER_DEVICE.code }) return false
         db.sessionDao().deletePolicyHistoryForStudy(sid)
+        // 제출 없이 그만둔 등록은 쓴 번호로 남기지 않습니다(잘못 고른 번호를 되돌림).
+        db.patientDao().deleteIssuedStudyId(sid, patient.createdAtEpochMs)
         return deleteStudyPayloadAndClearSessionLockIfNeeded(sid)
     }
 

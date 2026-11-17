@@ -1,7 +1,6 @@
 package com.example.postopeprom.data
 
 import androidx.room.Room
-import com.example.postopeprom.data.export.AnalysisProvenance
 import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.AppSessionEntity
 import com.example.postopeprom.data.local.entity.AssessmentEntity
@@ -75,7 +74,7 @@ class IndependentAuditRaceTest {
         assertFalse("submitted visit went back to draft", visit.isDraft)
         assertEquals(now + 2, visit.submittedAtEpochMs)
         assertEquals(listOf(visitId), repo.listSubmittedOutpatientVisits().map { it.visitId })
-        assertEquals(listOf(visitId), repo.loadPatientListExportSnapshot("test").outpatientVisits.map { it.visitId })
+        assertEquals(listOf(visitId), repo.loadAnalysisExportSnapshot("test").outpatientVisits.map { it.visitId })
     }
 
     @Test fun stale_telemetry_write_cannot_undo_a_final_submission() = runBlocking {
@@ -195,7 +194,6 @@ class IndependentAuditRaceTest {
     @Test fun exported_room_schema_version_matches_the_open_database() {
         val opened = db.openHelper.readableDatabase.version
         assertEquals(opened, AppDatabase.SCHEMA_VERSION)
-        assertEquals(opened, AnalysisProvenance("id", "t", "Asia/Seoul", "1.85").roomSchemaVersion)
     }
 
     @Test fun activation_rejects_t0_typos_without_writing_anything() = runBlocking {
@@ -235,10 +233,6 @@ class IndependentAuditRaceTest {
 
         val side = repo.loadAnalysisSideDatasets()
         assertEquals(listOf(change), side.surgeryEndChanges)
-        val json = com.example.postopeprom.data.export.JsonExporter(appVersion = "test")
-            .export(emptyList(), emptyList(), "", side)
-        assertTrue(json.contains("\"surgery_end_changes\""))
-        assertTrue(json.contains(change.historyId))
 
         assertTrue(repo.deleteStudyPayloadAndClearSessionLockIfNeeded(sid))
         assertTrue(db.patientDao().listAllSurgeryEndChanges().isEmpty())

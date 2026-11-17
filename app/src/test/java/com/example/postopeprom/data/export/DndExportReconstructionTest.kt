@@ -35,12 +35,6 @@ class DndExportReconstructionTest {
             )
         )
         val events = emptyList<NotificationJobEntity>()
-        val csv = AnalysisEventsExporter.dndHistoryCsv(history)
-        assertTrue(csv.contains("Welpass-001"))
-        assertFalse(AnalysisEventsExporter.containsDirectIdentifier(csv))
-        assertFalse(AnalysisEventsExporter.containsDirectIdentifier(
-            AnalysisEventsExporter.notificationCsv(events)
-        ))
         val reconstructed = reconstruct(history)
         val posted = events.count { NotificationLifecycleType.isPostedOrShown(it.eventType) }
         assertTrue(DndUnalertedOpportunity.isTrue(reconstructed, windowStart, windowEnd, posted))
