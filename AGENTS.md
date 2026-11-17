@@ -16,7 +16,7 @@ PC·세션이 바뀌면 채팅을 이어받지 말고 아래를 읽는다.
 | | |
 |---|---|
 | applicationId | `com.postopeprom.recorder` |
-| version | 1.85 (`versionCode` 185) |
+| version | 1.86 (`versionCode` 186) |
 | Room | 22, `exportSchema=true` |
 | 일정 디버그 단축 | `USE_DEBUG_SHORT_TIMEPOINTS = false` (debug/release 동일) |
 | 관리자 PIN | `1234` |
