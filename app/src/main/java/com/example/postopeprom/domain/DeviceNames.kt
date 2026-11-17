@@ -3,7 +3,7 @@ package com.example.postopeprom.domain
 /**
  * 기기 이름은 직접 입력하지 않고 목록에서 고릅니다(2026-11-09).
  * 직접 입력하던 때 태블릿마다 이름이 제각각(빈 칸·UGIS2·UGI3)이라 보낸 파일을 모으기 어려웠습니다.
- * 한 번 고르면 잠기고, 바꿀 때만 관리자 PIN을 다시 받습니다. 보내기 폴더·목록 파일 이름에 들어갑니다.
+ * 한 번 고르면 잠기고, 바꿀 때만 관리자 PIN을 다시 받습니다. 보내기 폴더·파일 이름과 파일 안 device_label 칸에 들어갑니다.
  */
 object DeviceNames {
     val CHOICES: List<String> = (1..6).map { "패드$it" }

@@ -9,18 +9,15 @@ import org.junit.Test
 class ExportBeforeDeleteTest {
     private val fmt: (Long) -> String = { "T$it" }
 
-    @Test fun both_bundles_exported_shows_times_without_warning() {
-        val note = ExportBeforeDelete.note(analysisAt = 10L, linkageAt = 20L, format = fmt)
+    @Test fun exported_shows_time_without_warning() {
+        val note = ExportBeforeDelete.note(exportedAt = 10L, format = fmt)
         assertFalse(note.warning)
-        assertEquals("마지막 보내기 — 분석 파일 T10, 연결파일 T20. 그 뒤에 들어온 자료는 보내지 않았을 수 있습니다.", note.text)
+        assertEquals("마지막 보내기 — T10. 그 뒤에 들어온 자료는 보내지 않았을 수 있습니다.", note.text)
     }
 
-    @Test fun missing_export_is_a_warning_naming_the_bundle() {
-        val none = ExportBeforeDelete.note(null, null, fmt)
+    @Test fun missing_export_is_a_warning() {
+        val none = ExportBeforeDelete.note(null, fmt)
         assertTrue(none.warning)
-        assertEquals("이 기기에서 분석 파일·연결파일을 보낸 기록이 없습니다. 지우기 전에 먼저 보내세요.", none.text)
-        val noLinkage = ExportBeforeDelete.note(10L, null, fmt)
-        assertTrue(noLinkage.warning)
-        assertEquals("이 기기에서 연결파일을 보낸 기록이 없습니다. 지우기 전에 먼저 보내세요.", noLinkage.text)
+        assertEquals("이 기기에서 보낸 기록이 없습니다. 지우기 전에 먼저 보내세요.", none.text)
     }
 }

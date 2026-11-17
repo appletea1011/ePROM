@@ -566,6 +566,20 @@ object DatabaseProvider {
         }
     }
 
+    /** 쓴 Study ID 기록 표를 더하고, 지금 있는 환자의 ID를 넣습니다(2026-11-16, 가산만). */
+    val MIGRATION_21_22 = object : Migration(21, 22) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `issued_study_ids` (`study_id` TEXT NOT NULL, " +
+                    "`issued_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`study_id`))"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO issued_study_ids(study_id, issued_at_epoch_ms) " +
+                    "SELECT study_id, created_at_epoch_ms FROM patients"
+            )
+        }
+    }
+
     @Volatile
     private var instance: AppDatabase? = null
 
@@ -596,7 +610,8 @@ object DatabaseProvider {
                     MIGRATION_17_18,
                     MIGRATION_18_19,
                     MIGRATION_19_20,
-                    MIGRATION_20_21
+                    MIGRATION_20_21,
+                    MIGRATION_21_22
                 )
                 .build().also { instance = it }
         }

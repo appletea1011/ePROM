@@ -33,11 +33,23 @@ class CsvCellsTest {
 
     @Test fun event_csv_encodes_each_cell_only_once() {
         val raw = "test, \"quoted\"\r\nnext"
-        val csv = AnalysisEventsExporter.provenanceCsv(
-            AnalysisProvenance(raw, "now", "Asia/Seoul", "test")
+        val patient = com.example.postopeprom.data.local.entity.PatientEntity(
+            studyId = "ePROM-001",
+            patientRegistrationNumber = "99999999",
+            surgeryEndTimeEpochMs = 0L,
+            groupName = "ePROM",
+            createdAtEpochMs = 1L,
+            staffNote = raw
         )
+        val row = ExportRow(
+            patient = patient,
+            assessment = com.example.postopeprom.data.local.entity.AssessmentEntity("ePROM-001-0", "ePROM-001", 0, 1L),
+            response = null,
+            editableWindowClosed = false
+        )
+        val csv = CsvExporter().exportAll(listOf(row), emptyList(), AnalysisSideDatasets(), "\uD328\uB4DC1", 1L, "test")
         val rows = CsvRfc4180.parseRecords(csv.removePrefix("\uFEFF"))
-        assertEquals(raw, rows[1][0])
+        assertEquals(raw, rows[1][rows[0].indexOf("staff_note")])
         assertEquals(rows[0].size, rows[1].size)
     }
 }

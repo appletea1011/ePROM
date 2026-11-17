@@ -17,7 +17,7 @@ object FormTelemetry {
         activeFillMs?.let { (it / 1000L).toInt().coerceAtLeast(0) }
 }
 
-/** CSV/JSON에 어떤 행·응답을 넣을지. 초안·미제출 수술전 orphan은 준수율을 왜곡합니다. */
+/** CSV에 어떤 행·응답을 넣을지. 초안·미제출 수술전 orphan은 준수율을 왜곡합니다. */
 object ExportInclusion {
     fun includePromResponse(patientFinalized: Boolean, isDraft: Boolean): Boolean =
         patientFinalized && !isDraft

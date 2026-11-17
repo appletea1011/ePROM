@@ -243,7 +243,7 @@ private fun DeviceNamePicker(vm: MainViewModel, current: String) {
             )
         }
         Text(
-            "보내기 폴더·목록 파일 이름에 들어갑니다. 바꾸려면 관리자 PIN이 필요합니다.",
+            "보내기 폴더·파일 이름과 파일 안 device_label 칸에 들어갑니다. 바꾸려면 관리자 PIN이 필요합니다.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -324,7 +324,7 @@ private fun DeviceNamePicker(vm: MainViewModel, current: String) {
             },
             onDismiss = { pending = null },
             body = AnnotatedString(
-                "보내기 폴더·목록 파일 이름에 들어갑니다. 정한 뒤에는 잠기고, 바꾸려면 관리자 PIN이 필요합니다. " +
+                "보내기 폴더·파일 이름과 파일 안 device_label 칸에 들어갑니다. 정한 뒤에는 잠기고, 바꾸려면 관리자 PIN이 필요합니다. " +
                     "이미 보낸 파일의 이름은 바뀌지 않습니다."
             )
         )

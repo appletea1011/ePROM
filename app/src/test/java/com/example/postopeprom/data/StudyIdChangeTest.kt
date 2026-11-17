@@ -1,7 +1,7 @@
 package com.example.postopeprom.data
 
 import androidx.room.Room
-import com.example.postopeprom.data.export.JsonExporter
+import com.example.postopeprom.data.export.CsvExporter
 import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.AppSessionEntity
 import com.example.postopeprom.data.local.entity.PromResponseEntity
@@ -83,9 +83,10 @@ class StudyIdChangeTest {
         assertEquals("Maxigesic", change.newGroupName)
         assertEquals(now, change.changedAtEpochMs)
 
-        val json = JsonExporter(appVersion = "test").export(emptyList(), emptyList(), "", repo.loadAnalysisSideDatasets())
-        assertTrue(json.contains("\"study_id_changes\""))
-        assertTrue(json.contains("\"previous_study_id\": \"$old\""))
+        // export_version 20: 보내기 파일의 환자 단위 칸 previous_study_ids 에 예전 ID가 남습니다.
+        val csv = CsvExporter().exportAll(repo.buildExportRows("test"), emptyList(), repo.loadAnalysisSideDatasets(), "패드1", now, "test")
+        assertTrue(csv.lineSequence().filter { it.startsWith("$new,") }.all { it.contains(",$old,") })
+        assertTrue(csv.lineSequence().any { it.startsWith("$new,") })
 
         // 환자를 지우면 변경 기록도 함께 지웁니다.
         assertTrue(repo.deleteStudyPayloadAndClearSessionLockIfNeeded(new))
@@ -113,11 +114,14 @@ class StudyIdChangeTest {
 
     }
 
-    /** 2026-10-06 연구자 결정: 다른 ID로 바꾼 옛 ID는 새 환자 등록이나 다른 환자의 ID 수정에 다시 쓸 수 있습니다. */
+    /**
+     * 2026-10-06 연구자 결정: 다른 ID로 바꾼 옛 ID는 새 환자 등록이나 다른 환자의 ID 수정에 다시 쓸 수 있습니다.
+     * 2026-11-16부터 다음 번호 제안은 쓴 가장 큰 번호 다음이라, 옛 번호는 직접 골라야 합니다.
+     */
     @Test fun the_old_id_is_free_again_after_a_rename() = runBlocking {
         seedActivated(sid = "Welpass-001")
         assertEquals(ActivationResult.Ok, repo.changeStudyId("Welpass-001", "Welpass-005", now))
-        assertEquals(1, repo.nextSerialForStudy("Welpass"))
+        assertEquals(6, repo.nextSerialForStudy("Welpass"))
 
         seedActivated(sid = "Welpass-001", reg = "99999998")
         assertEquals("99999998", repo.getPatient("Welpass-001")!!.patientRegistrationNumber)

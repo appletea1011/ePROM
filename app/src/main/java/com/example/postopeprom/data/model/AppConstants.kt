@@ -78,6 +78,30 @@ object AppConstants {
     fun includesQor15(targetHour: Int): Boolean =
         targetHour == PREOP_BASELINE_TARGET_HOUR || targetHour in QOR15_TARGET_HOURS
 
+    /**
+     * QoR-15K 보충 시점(24h→32h 2026-11-16, 48h→56h·72h→80h 2026-11-17). QoR-15K를 받지 못하면(창이 지남·이번만 거부)
+     * 보충 시점 설문에 같은 QoR-15K를 함께 받습니다. 키 = 보충하는 시점, 값 = 대신 받는 QoR 시점.
+     * 32h·56h는 정규 시점이라 일정·창이 그대로입니다. 80h는 정규 12시점 밖의 **조건부 시점**으로,
+     * 72h를 받지 못한 환자에게만 72h 창이 닫힌 뒤 만들어집니다([CONDITIONAL_MAKEUP_HOURS]). 창은 ±2h.
+     */
+    private val RELEASE_QOR15_MAKEUP_HOURS: Map<Int, Int> = mapOf(32 to 24, 56 to 48, 80 to 72)
+
+    val QOR15_MAKEUP_HOURS: Map<Int, Int> = if (USE_DEBUG_SHORT_TIMEPOINTS) {
+        emptyMap()
+    } else {
+        RELEASE_QOR15_MAKEUP_HOURS
+    }
+
+    /** 이 시점이 QoR-15K 보충 시점이면 대신 받는 시점, 아니면 null. */
+    fun qorMakeupSourceHour(targetHour: Int): Int? = QOR15_MAKEUP_HOURS[targetHour]
+
+    /** 정규 [TARGET_HOURS] 밖에서 원래 시점을 놓친 환자에게만 생기는 보충 시점(80h). */
+    val CONDITIONAL_MAKEUP_HOURS: Set<Int> = QOR15_MAKEUP_HOURS.keys.filter { it !in TARGET_HOURS }.toSet()
+
+    /** 정규 시점이거나 조건부 보충 시점이면 일정·알람 대상입니다. */
+    fun isScheduleHour(targetHour: Int): Boolean =
+        targetHour in TARGET_HOURS || targetHour in CONDITIONAL_MAKEUP_HOURS
+
     fun alarmRepeatIntervalDescription(): String =
         if (USE_DEBUG_SHORT_TIMEPOINTS) "1분" else "30분"
 
@@ -155,7 +179,7 @@ object AppConstants {
 
     fun patientAssessmentHeading(targetHour: Int): String {
         if (targetHour == PREOP_BASELINE_TARGET_HOUR) return "수술 전 baseline"
-        if (targetHour !in TARGET_HOURS) return "이번 설문"
+        if (!isScheduleHour(targetHour)) return "이번 설문"
         val windowLabel = if (USE_DEBUG_SHORT_TIMEPOINTS) {
             "목표 시각 전후 2분"
         } else if (targetHour in WINDOW_ONE_HOUR_TARGETS) {
@@ -175,7 +199,7 @@ object AppConstants {
 
     fun patientQuestionnaireWindowCaption(targetHour: Int): String? {
         if (targetHour == PREOP_BASELINE_TARGET_HOUR) return null
-        if (targetHour !in TARGET_HOURS) return null
+        if (!isScheduleHour(targetHour)) return null
         return if (USE_DEBUG_SHORT_TIMEPOINTS) {
             "목표 시각 전후 2분 동안 입력할 수 있습니다."
         } else if (targetHour in WINDOW_ONE_HOUR_TARGETS) {

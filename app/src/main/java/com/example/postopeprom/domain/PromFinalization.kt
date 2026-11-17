@@ -8,7 +8,8 @@ object PromFinalization {
     fun isComplete(
         response: PromResponseEntity,
         targetHour: Int,
-        askBowelGas: Boolean
+        askBowelGas: Boolean,
+        includeQor15: Boolean = AppConstants.includesQor15(targetHour)
     ): Boolean {
         val missing = PromFormIncomplete.all(
             painRest = response.painRestNrs,
@@ -19,7 +20,7 @@ object PromFinalization {
             hadVomit = if (response.vomitingAnswered) response.vomitingCount != null else null,
             showBowelGasQuestion = askBowelGas,
             bowelGasPassed = if (response.bowelGasAnswered) response.bowelGasPassed else null,
-            includeQor15 = AppConstants.includesQor15(targetHour),
+            includeQor15 = includeQor15,
             qor15Scores = Qor15Scoring.items(response)
         )
         return missing.isEmpty()

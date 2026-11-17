@@ -1,7 +1,6 @@
 package com.example.postopeprom.domain
 
 import com.example.postopeprom.data.export.CsvExporter
-import com.example.postopeprom.data.export.JsonExporter
 import com.example.postopeprom.data.local.entity.OutpatientQorVisitEntity
 import com.example.postopeprom.ui.layout.OutpatientStartGuard
 import com.example.postopeprom.ui.layout.PromFormLayout
@@ -190,10 +189,10 @@ class OutpatientWorkflowStressTest {
         assertTrue(header.contains("usability_future_use_5"))
         val body = csv.lineSequence().drop(1).filter { it.isNotBlank() }.toList()
         assertEquals(24, body.size)
-        assertFalse(header.contains("patient_registration_number"))
+        assertTrue(header.contains("patient_registration_number"))
         visits.forEach { visit ->
             assertTrue(csv.contains(visit.visitId))
-            assertFalse(csv.contains(visit.patientRegistrationNumber))
+            assertTrue(csv.contains(visit.patientRegistrationNumber))
         }
         val firstLine = body.first().split(',')
         assertEquals(header.size, firstLine.size)
@@ -201,17 +200,6 @@ class OutpatientWorkflowStressTest {
         // export_version 19: 외래 방문 정보에서 고른 병동 Study ID 칸(고르지 않으면 빈 칸).
         assertTrue(header.contains("study_id"))
         assertFalse(header.contains("qor15_part2_stored_as"))
-
-        val json = JsonExporter(
-            zoneId = seoul,
-            appVersion = "1.39",
-            exportedAtEpochMs = 1_704_067_200_000L
-        ).export(emptyList(), visits, "외래패드")
-        assertTrue(json.contains("\"outpatient_visits\""))
-        assertEquals(24, "\"visit_id\"".toRegex().findAll(json).count())
-        assertTrue(json.contains("\"pain_control_satisfaction_0_10\""))
-        assertTrue(json.contains("\"global_burden_0_10\""))
-        assertTrue(json.contains("\"future_use_5\""))
     }
 
     @Test

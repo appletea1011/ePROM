@@ -91,8 +91,8 @@ class OutpatientQorVisitWorkflowTest {
             repository.listSubmittedOutpatientVisits()
         )
         assertTrue(csv.contains(visitId))
-        assertFalse(csv.contains("31589189"))
-        assertFalse(csv.contains("patient_registration_number"))
+        assertTrue(csv.contains("31589189"))
+        assertTrue(csv.contains("patient_registration_number"))
         assertTrue(csv.contains(",64,M,2024-01-01,6"))
     }
 

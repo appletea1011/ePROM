@@ -76,6 +76,19 @@ object StaffGuides {
             AppConstants.timepointShortLabel(it)
         }
 
+    /** 24h·48h QoR를 못 받으면 32h·56h에 함께 받습니다. 72h를 못 받으면 80h 설문이 한 번 더 생깁니다(2026-11-16, 11-17). */
+    private val makeupLine: String
+        get() = AppConstants.QOR15_MAKEUP_HOURS.entries.sortedBy { it.key }.joinToString("") { (makeup, source) ->
+            val from = AppConstants.timepointShortLabel(source)
+            val to = AppConstants.timepointShortLabel(makeup)
+            if (makeup in AppConstants.CONDITIONAL_MAKEUP_HOURS) {
+                " " + from + "를 제출하지 못했으면 " + to + "에 설문(QoR 포함)이 한 번 더 나오고, 그때까지 연결이 유지됩니다. " +
+                    "그 전에 퇴원하면 퇴원 처리에서 " + from + " QoR를 받습니다."
+            } else {
+                " " + from + "를 제출하지 못했으면 " + to + "에 QoR가 함께 나옵니다."
+            }
+        }
+
     private val windowLine: String
         get() = if (AppConstants.USE_DEBUG_SHORT_TIMEPOINTS) {
             "각 시점은 목표 시각 전후 2분 동안 입력할 수 있습니다."
@@ -147,7 +160,7 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "병실에서 환자가 설문을 작성합니다",
-                    body = "창이 열리면 통증·메스꺼움·졸림·어지러움·구토를 고릅니다. $qorLine 시점에는 QoR가 추가됩니다. 장내 가스는 아직 배출되지 않은 시점에만 나옵니다. 화면 점검은 저장되지 않습니다.",
+                    body = "창이 열리면 통증·메스꺼움·졸림·어지러움·구토를 고릅니다. $qorLine 시점에는 QoR가 추가됩니다.$makeupLine 장내 가스는 아직 배출되지 않은 시점에만 나옵니다. 화면 점검은 저장되지 않습니다.",
                     destination = StaffTourDestination.InspectPreviewSurvey,
                     target = StaffTourTarget.InspectSurvey
                 ),
@@ -243,7 +256,7 @@ object StaffGuides {
                 ),
                 StaffGuideStep(
                     title = "데이터를 보냅니다",
-                    body = "「데이터 보내기」에서 「분석 파일 + 제한 연결파일 한 번에 보내기」를 누르고 PIN을 넣으면 두 묶음(CSV·JSON)이 다운로드 폴더에 저장됩니다. USB로 PC에 복사하세요. 등록번호는 연결파일에만 있으니 따로 보관하세요. 삭제 확인창에는 마지막 보내기 시각이 나옵니다. USB로 PC에 복사하세요. 태블릿끼리 데이터가 없으므로 보낼 기기에서 각각 보내기 합니다.",
+                    body = "「데이터 보내기」에서 「보내기」를 누르고 PIN을 넣으면 다운로드 폴더에 「ePROM_기기이름_시각.csv」 CSV 파일 하나가 생깁니다. 이 태블릿의 수술전·병동·외래 설문이 모두 들어 있습니다. 모든 행에 Study ID와 등록번호가 함께 있으니 병원 밖으로 내보내지 마세요. USB로 PC에 복사하세요. 삭제 확인창에는 마지막 보내기 시각이 나옵니다. 태블릿끼리 데이터가 없으므로 보낼 기기에서 각각 보내기 합니다.",
                     destination = StaffTourDestination.Hub,
                     target = StaffTourTarget.HubData
                 ),

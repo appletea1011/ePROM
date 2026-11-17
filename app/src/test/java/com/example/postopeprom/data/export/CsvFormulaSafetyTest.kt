@@ -33,7 +33,5 @@ class CsvFormulaSafetyTest {
         )
         val csv = CsvExporter().exportPatients(listOf(row))
         assertTrue(csv.contains(",'=1+1,"))
-        val json = JsonExporter(appVersion = "test").export(listOf(row), emptyList(), "", AnalysisSideDatasets())
-        assertTrue(json.contains("\"staff_note\": \"=1+1\""))
     }
 }

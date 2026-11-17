@@ -15,7 +15,7 @@ object CsvCells {
     private val FORMULA_PREFIXES = setOf('=', '+', '-', '@', '\t', '\r')
 
     /**
-     * 자유기술 칸이 Excel에서 수식으로 실행되지 않게 앞에 ' 를 붙입니다(CSV만, JSON은 원문).
+     * 자유기술 칸이 Excel에서 수식으로 실행되지 않게 앞에 ' 를 붙입니다(CSV만).
      * 숫자 칸에는 쓰지 않습니다.
      */
     fun formulaSafe(text: String): String =

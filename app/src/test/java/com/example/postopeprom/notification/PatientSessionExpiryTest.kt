@@ -37,6 +37,8 @@ class PatientSessionExpiryTest {
     private val sid = "ePROM-001"
     private val t0 = 1_800_000_000_000L
     private val end = t0 + 74 * 3_600_000L
+    // 72h를 놓치면 80h 보충(±2h)이 생겨 연결이 T0+82h까지 이어집니다(2026-11-17).
+    private val makeupEnd = t0 + 82 * 3_600_000L
     private var now = t0
     private fun synchronizer() = PatientReminderSynchronizer(context, db) { now }
     private fun expiryAlarms() = shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
@@ -85,11 +87,16 @@ class PatientSessionExpiryTest {
         val beforeRows = db.assessmentDao().listAssessmentsForStudy(sid)
         now = end + 1
         expire()
+        assertEquals("72h를 놓쳐 80h 보충이 남음", sid, repo.getLockedStudyId())
+        assertNotNull(db.assessmentDao().getByStudyAndHour(sid, 80))
+        assertEquals(makeupEnd + 1, expiryAlarms().single().triggerAtTime)
+        now = makeupEnd + 1
+        expire()
         assertNull(repo.getLockedStudyId())
         assertEquals(beforePatient, repo.getPatient(sid))
-        assertEquals(beforeRows, db.assessmentDao().listAssessmentsForStudy(sid))
+        assertEquals(beforeRows, db.assessmentDao().listAssessmentsForStudy(sid).filter { it.targetHour != 80 })
         assertEquals(response, db.promResponseDao().getByAssessmentId(a.assessmentId))
-        assertTrue(db.notificationJobDao().listAll().isEmpty())
+        assertTrue(db.notificationJobDao().listAll().none { it.assessmentId != "$sid-80" })
         assertTrue(db.feasibilityEventDao().listAllFollowUp().isEmpty())
         assertTrue(expiryAlarms().isEmpty())
     }
@@ -100,6 +107,13 @@ class PatientSessionExpiryTest {
         expire()
         assertEquals(sid, repo.getLockedStudyId())
         assertEquals(end + 1, expiryAlarms().single().triggerAtTime)
+        now++
+        expire()
+        assertEquals(sid, repo.getLockedStudyId())
+        assertEquals(makeupEnd + 1, expiryAlarms().single().triggerAtTime)
+        now = makeupEnd
+        expire()
+        assertEquals(sid, repo.getLockedStudyId())
         now++
         expire()
         assertNull(repo.getLockedStudyId())
@@ -119,13 +133,16 @@ class PatientSessionExpiryTest {
         seed()
         now = end + 1
         assertTrue(synchronizer().syncLockedPatient())
+        assertEquals("80h 보충 전에는 유지", sid, repo.getLockedStudyId())
+        now = makeupEnd + 1
+        assertTrue(synchronizer().syncLockedPatient())
         assertNull(repo.getLockedStudyId())
         assertFalse(repo.getPatient(sid)!!.isWithdrawn)
     }
 
     @Test fun stale_discontinuation_confirmation_cannot_create_a_withdrawal_after_final_window() = runBlocking {
         seed()
-        now = end + 1
+        now = makeupEnd + 1
         val before = repo.getPatient(sid)
         assertEquals(StudyDiscontinuationOutcome.ObservationFinished, repo.confirmStudyDiscontinuation(
             sid, StudyDiscontinuationReason.Discharge, now, 72, List(15) { 8 }
@@ -235,7 +252,7 @@ class PatientSessionExpiryTest {
                 assertTrue(repo.commitFinalProm(completeDraft(72), now, null))
             } else {
                 val patient = repo.getPatient(sid)!!
-                db.patientDao().update(patient.copy(surgeryEndTimeEpochMs = now - 75 * 3_600_000L))
+                db.patientDao().update(patient.copy(surgeryEndTimeEpochMs = now - 83 * 3_600_000L))
                 assertTrue(repo.releasePatientLockIfObservationFinished(System.currentTimeMillis(), sid))
             }
             advanceUntilIdle()

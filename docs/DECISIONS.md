@@ -2,19 +2,19 @@
 
 Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**으로 읽는다. 구현 세부는 링크한 문서로 간다. PRD_v1·옛 대화와 충돌하면 **이쪽이 맞다**.
 
-프로토콜 식별자: `feasibility-v1.1`. 앱 1.85, Room 21, export_version **19**.
+프로토콜 식별자: `feasibility-v1.1`. 앱 1.85, Room 22, export_version **20**.
 
 ## Design that must hold
 
 | 주제 | 결정 |
 |---|---|
-| 일정 | 술후 12시점 (4–72h). 창 ±1h(4–24h), ±2h(32–72h). T0 = 수술 종료. |
+| 일정 | 술후 12시점 (4–72h). 창 ±1h(4–24h), ±2h(32–72h). T0 = 수술 종료. 예외: 72h를 받지 못한 환자만 80h(±2h) 조건부 보충 시점이 생긴다(2026-11-17, 아래 QoR-15K). |
 | 활성화 | 술후 스케줄은 **활성화** 후에만. 활성화 안 함은 스케줄 없음. 온보딩 도움 4를 저장하면 확인 뒤 바로 `not_activated` + `unable_independent_use_after_onboarding`로 기록하고 전달 목록에서 빠진다. 확정 뒤에는 도움 수준을 바꾸지 않는다. 「드랍」 사유는 ICU·수술 직후 임상적 불가·수술 취소·기타 4개(2026-09-30 확정). v16 `t0_activation_status=null` + 기존 수술종료 경로는 스케줄 허용(legacy). |
 | 다른 태블릿 | 수술전 설명·설문을 한 태블릿(A)에서 하고 수술 후 전달을 다른 태블릿(B)에서 할 수 있다. B는 같은 Study ID로 등록한 뒤 설명 단계의 「다른 태블릿에서 설명·설문 완료」로 수술전 설문 없이 전달 목록에 올린다. 수술전 시점은 제출로 꾸미지 않고 `missing_reason=other_device`, 도움 수준은 받지 않는다(A에 있음). A는 「드랍」의 「다른 태블릿에서 진행」으로 `t0_activation_status=other_device`(활성화 실패 아님)를 남기고 자료는 그대로 둔다. 되돌리기는 없다. 모든 드랍은 사유를 보여 주는 확인창을 한 번 더 거친다. 분석은 같은 `study_id`로 두 파일을 합친다(2026-10-06). 두 태블릿이 각자 새 등록을 할 때의 번호 겹침은 운영 결정 대기. |
 | 제출 | 시점당 최종 제출 1회. 제출 후 환자 재수정 없음. `EDIT_WINDOW_MINUTES`는 평가기 호환용이지 재수정 창이 아님. |
 | 준수율 | **Primary** = alert-opportunity protocol-adherent completion. 분모는 활성화 대상자의 수술후 시점 중 `full_window_dnd_no_alert=1`이 아닌 시점이다. `withdrawal_reason=discharge`이며 `withdrawn_at`가 있으면 `planned_at <= withdrawn_at`만 포함한다. 종료 기준은 **퇴원 사유로 중단을 확정한 시각**이다. 단, 분석상 관찰 종료 경계는 물리적 퇴원시각이 아니라 **병동 ePROM 추가 수집을 실제로 멈춘 시각**이며 `withdrawn_at`과 항상 같지는 않다. 확인 버튼이 늦게 눌렸으면 `withdrawn_at`을 고치지 않고, 동시대 운영기록으로 실제 중단 시각을 판정해 근거를 분석 파일 밖에 남긴다(앱은 이 예외를 자동으로 처리하지 않음). 다른 중단 사유 또는 시각 누락이면 이 기준으로 자르지 않는다. `discharge_datetime`은 과거 실제 퇴원시각 보존용이며 v16 분모에는 사용하지 않는다. `status`·`is_withdrawn`·`missing_reason`만으로 분모를 뒤집지 않는다. **all-scheduled** descriptive completion은 key secondary다. |
-| QoR-15K | preop·24h·48h·72h. 문항 11–15는 **이미 역채점**(높을수록 좋음). 총점 `qor15_total`. 분석 시 다시 뒤집지 말 것. |
-| 식별자 | ANALYSIS 폴더(JSON·병동 환자별·외래 방문별 파일): `study_id` / `visit_id`만. 외래는 방문 정보에서 고른 병동 `study_id`도 가진다(2026-11-09). 목록(제한 파일, RESTRICTED_LIST): Study ID 1개 = 1줄에 `patient_registration_number`, 환자 단위 칸, 시점별 상태, 외래 요약. 통증·QoR 같은 시점별 결과·나이·성별은 목록에 없음. 둘 다 Downloads에 떨어지므로 운영상 분리. 최종 분석자료에는 등록번호를 빼고 비식별 longitudinal ID만 남긴다(그 ID는 앱이 만들지 않음). |
+| QoR-15K | preop·24h·48h·72h. 24h를 제출하지 못했으면(창이 지남·이번만 거부) 32h 설문에, 48h를 제출하지 못했으면 56h 설문에 QoR-15K를 함께 받는다. 보충 시점 행에 저장하고 `qor_makeup_for=24h`·`48h`로 표시하며 원래 시점 준수율로 세지 않는다. 일정·창·문항 문구는 그대로다. 72h를 제출하지 못했으면 정규 시점 밖 80h(±2h)에 72h와 같은 설문(QoR 포함)을 한 번 더 받는다. 80h 행은 72h를 놓치고 구제 수집도 중단도 없는 환자에게만 72h 창이 닫힌 뒤 생기고, 그 환자의 연결은 80h 창 끝(T0+82h)까지 유지된다. 80h 행은 준수율 분모에 넣지 않는다. 퇴원 구제 수집과는 배타적이다: 80h를 제출했으면 퇴원 때 72h를 묻지 않고, 72h를 구제 수집했으면 80h를 만들지 않으며 이미 만든 80h 행도 손대지 않았으면 지운다. 80h 날짜에 80h를 제출하기 전 퇴원하면 72h를 구제 수집한다(24h→32h 2026-11-16, 48h→56h·72h→80h 2026-11-17 연구자 결정). 문항 11–15는 **이미 역채점**(높을수록 좋음). 총점 `qor15_total`. 분석 시 다시 뒤집지 말 것. |
+| 식별자 | 태블릿 한 대 = `ePROM_<기기이름>_<시각>.csv` **한 개**(2026-11-16, export_version 20 연구자 결정: 파일 수를 최대한 줄임. 목록·JSON·README·폴더 없음). 수술전·병동 12시점·수술후 외래(`timepoint=outpatient`)를 한 파일에 행으로 쌓는다. 예전 JSON 이벤트는 요약 칸(`first_alarm_shown_at`, `surgery_end_original_at`, `surgery_end_change_count`, `previous_study_ids`, `study_id_changed_at`)으로 옮기고 알람·방해금지 사건 하나하나는 보내지 않는다. 연구 중단 추적 사건은 `withdrawn_at` 등과 같은 내용이라 뺀다. 모든 행에 `study_id`와 `patient_registration_number`가 함께 있고, 병동 파일 뒤쪽에 환자 단위 칸이 붙는다. 외래는 방문 정보에서 고른 병동 `study_id`도 가진다(2026-11-09). 그래서 보내기 폴더 전체가 제한 자료다. 병원 밖·LLM에 내기 전에는 등록번호 칸을 지우고, 최종 분석자료에는 비식별 longitudinal ID만 남긴다(그 ID는 앱이 만들지 않음). |
 | DND 제외 | Primary 제외의 source는 exported `full_window_dnd_no_alert`(창 **전체**가 당시 DND이고 표시된 알람=0). `dnd_initial_*`와 `dnd_change_count`(최초 설정 제외, 실제 값 변경을 30분 rolling gap으로 묶은 episode)와 shown/suppressed count는 QC. 이력만으로 시점별 DND 구간을 완전히 다시 만들 수는 없음. `quiet_hours`(50% 겹침)는 **신규 부여·내보내기 없음**. |
 | 기기사용 | `device_use_frequency` UI 폐기. 현 변수 `digital_self_efficacy_1to5`. |
 | 온보딩 | 수집·보내기는 `onboarding_assistance_level`(0–4)만. `additional_instruction_count`·`onboarding_duration_sec`는 Room 잔여이며 신규 저장·ANALYSIS에 없음. |
@@ -30,20 +30,20 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 | 종료 인사 | 마지막 설문 제출·마지막 창 종료로 연결이 풀린 직후 환자 화면은 「설문이 모두 끝났습니다 / 참여해 주셔서 감사합니다.」다. 직원 PIN 인증이나 새 연결 때 원래 안내로 돌아간다(2026-09-29 확정). |
 | 도움 수준 기록 | 수술전 설문 제출 뒤 도움 수준을 저장하기 전에는 등록 화면에서 다음 환자·직원 홈·뒤로가기로 나갈 수 없고 「도움 수준을 기록해 주세요」 창이 뜬다. 앱 재시작 등으로 빠졌으면 「수술 종료 · 전달」에서 그 환자를 고를 때 기록한다(2026-09-29 확정). |
 | 연결 안 된 환자 중단 | 「활성 대상 해제」로 연결만 푼 활성 환자는 다시 연결하지 않고 「연구 중단」에서 골라 중단한다. 중단 기록·잔여 시점 처리는 연결된 환자와 같다(2026-09-29 확정). |
-| 보내기·삭제 | 「데이터 보내기」에 분석 파일과 제한 연결파일을 PIN 한 번으로 함께 저장하는 버튼을 둔다(파일은 여전히 두 묶음). 삭제 확인창은 이 기기의 마지막 보내기 시각을 보이고 기록이 없으면 경고하지만 삭제를 막지는 않는다(2026-09-29 확정). |
+| 보내기·삭제 | 「데이터 보내기」의 「보내기 (CSV 파일 1개)」 하나(2026-11-16). 삭제 확인창은 이 기기의 마지막 보내기 시각을 보이고 기록이 없으면 경고하지만 삭제를 막지는 않는다(2026-09-29 확정). |
 | 저장 안 한 입력 | 직원 화면에서 「… 저장」 버튼이 따로 있는 입력(연결된 환자의 수술 종료 시각·연구진 특이사항·환자 구두의견·방해금지 시간, 전달 화면 도움 수준, 기기 이름)을 바꾸고 나가려 하면 「…을 저장하시겠습니까?」로 묻는다(저장 / 저장하지 않음 / 취소). 수술 종료 시각은 이전·새 값 확인창을 연다. PIN 변경 칸은 대신 제출하지 않는다(2026-09-29 확정). |
 | 알림 진행 | 창이 끝나면 앱을 다시 열지 않아도 N+1 알람(window-expired). |
-| 정상 종료 | **마지막 +72h 정규 설문을 최종 제출했거나 마지막 창(±2h)이 닫히면** 연결만 자동 해제한다. 앞 시점에 미제출이 있어도 마지막 시점 제출은 정상 종료다. 최종 응답·시점 완료·연결 해제는 한 transaction이며 알람 취소는 commit 이후다. 마지막 미제출이면 T0+74h 경계 직후 무음 콜백으로 해제하며 재부팅/시각 변경/앱 복귀에서도 검사한다. 정상 종료는 withdrawal/follow_up을 만들거나 실제 퇴원으로 표시하지 않는다. 기존 답은 보존하고 시간 경과를 명시적 거부로 변환하지 않는다. |
+| 정상 종료 | **마지막 +72h 정규 설문을 최종 제출했거나 마지막 창(±2h)이 닫히면** 연결만 자동 해제한다. 단 72h를 받지 못해 80h 보충이 생긴 환자는 80h 제출 또는 80h 창 끝(T0+82h)까지 연결을 유지한다(2026-11-17). 앞 시점에 미제출이 있어도 마지막 시점 제출은 정상 종료다. 최종 응답·시점 완료·연결 해제는 한 transaction이며 알람 취소는 commit 이후다. 마지막 미제출이면 T0+74h 경계 직후 무음 콜백으로 해제하며 재부팅/시각 변경/앱 복귀에서도 검사한다. 정상 종료는 withdrawal/follow_up을 만들거나 실제 퇴원으로 표시하지 않는다. 기존 답은 보존하고 시간 경과를 명시적 거부로 변환하지 않는다. |
 | 작성 시간 | `opened_at`, `first_response_at`, `submitted_at`, `active_fill_sec`. 벽시계 초 칸은 없음. |
 | provenance | 앱/Room/프로토콜 버전은 씀. Git commit은 비움(주입하지 않음). v17부터 `room_schema_version`은 실제 DB 버전, `configuration_version`은 `eprom-room19-feasibility-v1.1`. |
 | 알람 예약 기록 | v17부터 `scheduled`·`intended`·`dnd_pre_shift`·`dnd_pre_drop`은 같은 목표 알람의 예약 결정이 바뀔 때만 기록한다. OS 재등록은 매번 한다. v16 이하 파일은 화면 복귀마다 같은 행이 반복될 수 있다. |
-| CSV 자유기술 | v17부터 CSV의 `staff_note`·`patient_experience_comment`·`activation_failure_other_text`가 `= + - @`로 시작하면 앞에 `'`를 붙인다. JSON은 원문. |
+| CSV 자유기술 | v17부터 CSV의 `staff_note`·`patient_experience_comment`·`activation_failure_other_text`가 `= + - @`로 시작하면 앞에 `'`를 붙인다. |
 
 ## Export for analysis (LLM)
 
-넣을 순서: `ANALYST_README` → ANALYSIS JSON 하나. 표가 필요하면 `병동/`·`외래/` 환자별 파일.
+넣을 순서: 필요한 해석 안내(`analysis_guide.md`) → 보내기 파일 또는 합본 CSV. 등록번호 칸을 지운 뒤.
 
-넣지 말 것: wide 84열(없음), 목록(예전 RESTRICTED_LINKAGE), 등록번호. 이벤트 전용 CSV는 기기에 만들지 않는다. 정기 방문·비정기 지원·기술 사건은 JSON에도 넣지 않는다.
+넣지 말 것: wide 84열(없음), 등록번호(`patient_registration_number` 칸을 지운 뒤 넣는다), 예전 목록·RESTRICTED_LINKAGE. JSON은 없다. 정기 방문·비정기 지원·기술 사건은 보내지 않는다.
 
 빠진 칸(의도): `satisfaction`, `device_use_frequency`, `free_text`, `window_closed`, `includes_qor15`, `target_hour`, `record_kind`, `activation_screen_failure`, `time_to_complete_sec`, `elapsed_completion_duration_sec`, `submitted_before_alarm`, `additional_instruction_count`, `onboarding_duration_sec`, `patient_experience_completion_status`, `patient_experience_admin_context`, `git_commit`. 이벤트 전용 CSV(`notification_events`/`dnd_history`/`follow_up`/`provenance`)는 기기에 없고 열 사전에도 없음.
 
@@ -58,7 +58,7 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 ## Not measured / operational
 
 - 알림 `posted/shown` ≠ 환자 acknowledgement. 앱은 acknowledgement를 재지 않음.
-- 분석 폴더와 목록이 같은 Downloads에 저장됨. 분석 프롬프트에 목록을 넣지 말 것.
+- 보내기 파일의 모든 행에 등록번호가 있다. 분석 프롬프트에는 등록번호 칸을 지운 표만 넣는다.
 - 정기 연구자 방문은 입원 중 **평일(월–금) 하루 1회**다. 토·일요일 정기 방문은 없다. 주말 포함 문제 대응은 앱 밖 운영로그의 `unscheduled_support`로 남긴다. 앱에 정기 방문·비정기 지원·기술 사건 UI를 다시 넣지 않는다.
 - OEM 배터리·정확한 알람·재부팅 후 세션은 기기 수동 확인. [`device_followups.md`](device_followups.md).
 
@@ -69,19 +69,19 @@ Hermes·분석 LLM·다른 PC의 에이전트는 **이 파일을 연구 계약**
 | | 병동 태블릿 (등록·술후 12시점) | 외래 태블릿 |
 |---|---|---|
 | 수집 | `study_id` + 등록번호 + 시점 PROM | 등록번호 + 병동 Study ID(없음 가능) + 나이/성별/시행일. **그 기기에 병동 등록이 없어도 됨** |
-| ANALYSIS 폴더 | `병동/<study_id>_<기기이름>.csv` 환자 1명당 1개 | `외래/<study_id 또는 ID없음>_<시행일>_<기기이름>.csv` 방문 1건당 1개. `visit_id` + `study_id`, 등록번호 없음 |
-| 목록 | `ward` 줄: `study_id` + 등록번호 + 환자 단위 칸 + 시점 상태 | 이 기기에 병동이 없는 Study ID는 `outpatient_only`, Study ID 없는 방문은 `outpatient_no_study_id` 줄 |
+| 보내기 파일 | 수술전 + 12시점 행(`study_id` + 등록번호 + 시점 칸 + 환자 단위 칸) | 방문마다 `timepoint=outpatient` 행(`visit_id` + `study_id` + 등록번호). 같은 파일 |
 
-같은 환자라도 병동 JSON의 `assessments` 안에 외래가 들어가지 않는다. `outpatient_visits`는 파일 최상위 배열이다.
+병동·외래 태블릿이 달라도 칸은 같다. 합치면 같은 `study_id`의 수술전·병동·외래가 한 표에 모인다.
 
-외래 `study_id`로 병동과 붙인다(2026-11-09부터 외래 방문 정보에서 받음. 앱은 같은 기기 병동 기록과 Study ID·등록번호가 다르면 확인창을 띄움). Study ID가 없거나 그 전 방문은 목록·예전 연결파일의 등록번호로 제한 환경에서만 붙인다. 붙인 뒤 외래 파일의 `age_years`, `sex`는 close-miss 보조 확인용이다. 최종 분석자료에는 등록번호를 제거하고, 앱 밖 비식별 longitudinal ID만 남긴다.
+외래 `study_id`로 병동과 붙인다(2026-11-09부터 외래 방문 정보에서 받음. 앱은 같은 기기 병동 기록과 Study ID·등록번호가 다르면 확인창을 띄움). Study ID가 없거나 그 전 방문은 외래 행의 등록번호로 제한 환경에서만 붙인다. 붙인 뒤 외래 행의 `age_years`, `sex`는 close-miss 보조 확인용이다. 최종 분석자료에는 등록번호를 제거하고, 앱 밖 비식별 longitudinal ID만 남긴다.
 
-**합본 분석:** 태블릿마다 가장 최근 분석 폴더와 목록 하나씩만 모은다(보내기는 매번 전체). 세 목록을 붙여 **등록번호로 Study ID를 더블체크**한 뒤(같은 Study ID에 다른 등록번호, 같은 등록번호에 다른 Study ID가 없는지) 병동·외래 파일을 `study_id`로 묶는다. Study ID는 태블릿 번호대 없이 운영한다(2026-11-09 결정: 새 ID 체계를 더하지 않음). 분석 프롬프트에는 목록을 넣지 않는다. 기기 이름은 기기 설정에서 패드1~패드6 중 하나를 고르며 고른 뒤 잠긴다. 바꿀 때만 관리자 PIN을 다시 받는다(2026-11-09: 직접 입력하던 이름이 제각각이어서). 고른 이름이 폴더·파일 이름에 들어간다.
+**합본 분석:** PC의 `tools/ePROM_합치기.html`(인터넷 없이 브라우저에서 열림)에 받은 파일이 모인 폴더를 고르면 모두 합친다(2026-11-16). 같은 행(병동 = 기기 이름 + Study ID + 시점, 외래 = `visit_id`)은 `exported_at`이 가장 늦은 값을 쓰고, 태블릿에서 지운 환자도 예전 파일에 있으면 남는다. 합본은 같은 칸의 CSV 하나다. 상황판은 연구별로 Study ID마다 수술전·병동 12시점·수술후 외래를 보여 주고, **등록번호로 Study ID를 더블체크**한 경고(같은 Study ID에 다른 등록번호, 같은 등록번호에 다른 Study ID, Study ID 없는 외래)를 띄운다. 연구팀이 확인한 Study ID 수정·중복 삭제는 태블릿을 고치지 않고 같은 폴더의 `ePROM_수정표.csv`에 적어 합칠 때마다 다시 적용한다(2026-11-16). Study ID는 태블릿 번호대 없이 운영한다(2026-11-09 결정: 새 ID 체계를 더하지 않음). 분석 프롬프트에는 등록번호 칸을 지운 표만 넣는다. 기기 이름은 기기 설정에서 패드1~패드6 중 하나를 고르며 고른 뒤 잠긴다. 바꿀 때만 관리자 PIN을 다시 받는다(2026-11-09: 직접 입력하던 이름이 제각각이어서). 고른 이름이 폴더·파일 이름과 파일 안 `device_label` 칸에 들어간다.
 
 그 밖의 운영 함정:
 
 - `study_id` 일련번호는 **기기 안**에서만 유일. 병동 태블릿이 둘이면 둘 다 `Welpass-001`을 만들 수 있다.
-- `device_label`은 기기 설정에서 고른 이름(패드1~패드6, 잠김). JSON 최상위와 목록 각 줄, 폴더·파일 이름에 들어간다. 고르기 전에 보낸 파일은 빈 칸이거나 예전에 직접 입력한 이름이고, 빈 칸이면 파일 이름은 `기기이름없음`.
+- 다음 번호 제안(등록 화면)은 **이 태블릿에서 쓴 가장 큰 번호 + 1**이다(2026-11-16 연구자 결정). 환자 한 명이나 전체 자료를 지워도 Room 22 `issued_study_ids` 기록이 남아 이어진다. 제안만 바꾸며, 지금 DB에 있는 ID만 등록을 막고 예전에 쓴 번호는 직접 고르면 등록된다. 제출 없이 그만둔 등록의 번호는 기록에서 뺀다. 999를 넘으면 지금 비어 있는 가장 작은 번호를 제안한다.
+- `device_label`은 기기 설정에서 고른 이름(패드1~패드6, 잠김). 모든 행과 파일 이름에 들어간다. 고르기 전에 보낸 파일은 빈 칸이거나 예전에 직접 입력한 이름이고, 빈 칸이면 파일 이름은 `기기이름없음`.
 - `docs/sample_clinical_export/`는 **한 DB에 병동 설문과 외래 설문을 같이 넣은 예시**이다. 3대 운영의 합본이 아니다.
 
 ## Spec map

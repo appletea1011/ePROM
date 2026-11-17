@@ -18,9 +18,7 @@ class ExportSchemaTest {
         val namesByFile = AnalysisCatalog.allColumns().groupBy { it.file }.mapValues { (_, docs) ->
             docs.map { it.name }
         }
-        assertEquals(ExportSchema.patientListHeader, namesByFile[AnalysisCatalog.STEM_LIST])
-        assertEquals(ExportSchema.assessmentHeader, namesByFile[AnalysisCatalog.STEM_WARD])
-        assertEquals(ExportSchema.outpatientHeader, namesByFile[AnalysisCatalog.STEM_OUTPATIENT])
+        assertEquals(ExportSchema.exportHeader, namesByFile[AnalysisCatalog.STEM_EXPORT])
     }
 
     @Test
@@ -184,6 +182,5 @@ class ExportSchemaTest {
         assertFalse(csv.contains("patient_experience_completion_status"))
         assertFalse(csv.contains("patient_experience_admin_context"))
         assertTrue(csv.contains("staff_note"))
-        assertTrue(ExportSchema.analystReadme().contains("quiet_hours 는 없습니다"))
     }
 }

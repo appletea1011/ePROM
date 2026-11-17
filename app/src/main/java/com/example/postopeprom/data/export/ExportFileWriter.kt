@@ -12,7 +12,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 분석용 CSV·JSON을 USB(MTP)로 PC에서 열 수 있는 위치에 저장합니다.
+ * 분석용 CSV를 USB(MTP)로 PC에서 열 수 있는 위치에 저장합니다.
  *
  * - API 29+: 공용 **다운로드** 폴더(MediaStore).
  * - API 28: 앱 외부 전용 `Documents` 폴더(MTP에서 `Android/data/<패키지>/files/Documents`).

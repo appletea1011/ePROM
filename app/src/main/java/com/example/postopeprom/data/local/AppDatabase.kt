@@ -14,6 +14,7 @@ import com.example.postopeprom.data.local.dao.SessionDao
 import com.example.postopeprom.data.local.entity.AppSessionEntity
 import com.example.postopeprom.data.local.entity.AssessmentEntity
 import com.example.postopeprom.data.local.entity.FollowUpEventEntity
+import com.example.postopeprom.data.local.entity.IssuedStudyIdEntity
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.NotificationPolicyHistoryEntity
 import com.example.postopeprom.data.local.entity.NotificationPreferencesEntity
@@ -43,9 +44,10 @@ import com.example.postopeprom.data.local.entity.UnscheduledSupportEntity
         UnscheduledSupportEntity::class,
         TechnicalEventEntity::class,
         SurgeryEndHistoryEntity::class,
-        StudyIdHistoryEntity::class
+        StudyIdHistoryEntity::class,
+        IssuedStudyIdEntity::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -61,6 +63,6 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** 보내기 provenance의 room_schema_version. 위 `version`과 같아야 합니다. */
-        const val SCHEMA_VERSION = 21
+        const val SCHEMA_VERSION = 22
     }
 }

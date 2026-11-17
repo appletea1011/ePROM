@@ -7,9 +7,6 @@ import com.example.postopeprom.data.export.CsvExporter
 import com.example.postopeprom.data.export.ExportRecordKind
 import com.example.postopeprom.data.export.ExportSchema
 import com.example.postopeprom.data.export.ExportStatus
-import com.example.postopeprom.data.export.ExportNames
-import com.example.postopeprom.data.export.PatientListExporter
-import com.example.postopeprom.data.export.JsonExporter
 import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.NotificationJobEntity
 import com.example.postopeprom.data.local.entity.PromResponseEntity
@@ -89,37 +86,16 @@ class ClinicalTenPatientExportSampleTest {
         val appVersion = BuildConfig.VERSION_NAME
         val rows = repository.buildExportRows(appVersion)
         val outpatient = repository.listSubmittedOutpatientVisits()
-        val exportedAt = epoch(2026, 9, 11, 15, 0)
         val bundle = CsvExporter(zone).exportBundle(rows, outpatient)
-        val json = JsonExporter(
-            zoneId = zone,
-            appVersion = appVersion,
-            exportedAtEpochMs = exportedAt
-        ).export(rows, outpatient, "샘플패드", repository.loadAnalysisSideDatasets())
+        val exported = CsvExporter(zone).exportAll(
+            rows, outpatient, repository.loadAnalysisSideDatasets(), "샘플패드", epoch(2026, 9, 11, 15, 0), appVersion
+        )
 
         val outDir = sampleExportDir()
-        writeUtf8(File(outDir, "ANALYST_README.md"), ExportSchema.analystReadme())
-        // export_version 19 모양: 목록(등록번호, 제한) + 병동 환자별·외래 방문별 파일.
-        val tag = ExportNames.deviceTag("샘플패드")
-        writeUtf8(
-            File(outDir, "ePROM_목록_샘플패드.csv"),
-            PatientListExporter(zone).export(
-                patients = repository.listAllPatientsForLinkage(),
-                rows = rows,
-                outpatientVisits = outpatient,
-                deviceLabel = "샘플패드",
-                exportedAt = "2026-09-11T15:00:00"
-            )
-        )
-        val perPatient = CsvExporter(zone).exportWardPatientFiles(rows, tag) +
-            CsvExporter(zone).exportOutpatientVisitFiles(outpatient, tag)
-        perPatient.forEach { (path, body) ->
-            writeUtf8(File(outDir, path).apply { parentFile?.mkdirs() }, body)
-        }
-        assertTrue(perPatient.keys.any { it.startsWith("외래/${SID_COMPLETE}_") })
-        assertTrue(perPatient.keys.any { it.startsWith("외래/ID없음_") })
-        assertFalse(perPatient.values.any { it.contains("88000001") })
-        writeUtf8(File(outDir, "postop_eprom_sample_10patients.json"), json)
+        // export_version 20 모양: 태블릿 한 대 = CSV 한 개(수술전·병동·외래). 모든 행에 study_id·등록번호.
+        writeUtf8(File(outDir, "ePROM_샘플패드.csv"), exported)
+        assertTrue(exported.lineSequence().any { it.startsWith("$SID_COMPLETE,88000001,샘플패드,") && it.contains(",outpatient,") })
+        assertTrue(exported.lineSequence().any { it.startsWith(",") && it.contains(",outpatient,") })
         writeUtf8(File(outDir, "data_dictionary.csv"), AnalysisCatalog.dictionaryCsv())
         writeUtf8(File(outDir, "file_map.csv"), AnalysisCatalog.fileMapCsv())
         writeUtf8(File(outDir, "scenarios.txt"), SCENARIOS_TXT)
@@ -232,34 +208,12 @@ class ClinicalTenPatientExportSampleTest {
         assertFalse(bundle.assessments.contains("window_closed"))
         assertFalse(bundle.assessments.contains("qor15_part2_stored_as"))
         assertFalse(bundle.assessments.contains("submitted_before_alarm"))
-        assertTrue(json.contains("\"export_version\": 19"))
-        assertFalse(json.contains("\"routine_visits\""))
-        assertFalse(json.contains("\"unscheduled_support\""))
-        assertFalse(json.contains("\"technical_events\""))
-        assertFalse(json.contains("additional_instruction_count"))
-        assertFalse(json.contains("onboarding_duration_sec"))
         assertFalse(bundle.patients.contains("additional_instruction_count"))
         assertFalse(bundle.patients.contains("onboarding_duration_sec"))
         assertFalse(bundle.patients.contains("patient_experience_completion_status"))
         assertFalse(bundle.patients.contains("patient_experience_admin_context"))
         assertTrue(bundle.patients.contains("staff_note"))
         assertTrue(bundle.patients.contains("patient_experience_comment"))
-        assertFalse(json.contains("\"patient_experience\":"))
-        assertFalse(json.contains("completion_status"))
-        assertFalse(json.contains("administration_context"))
-        assertTrue(json.contains("\"staff_note\""))
-        assertTrue(json.contains("\"patient_experience_comment\""))
-        assertFalse(json.contains("dnd_unalerted_opportunity"))
-        assertTrue(json.contains("full_window_dnd_no_alert"))
-        assertFalse(json.contains("device_use_frequency"))
-        assertFalse(json.contains("quiet_hours"))
-        assertFalse(json.contains("\"actual_at\""))
-        assertFalse(json.contains("first_shown_at"))
-        assertTrue(json.contains("\"outpatient_visits\""))
-        assertTrue(json.contains("\"discontinuation\""))
-        assertTrue(json.contains("\"follow_up_events\""))
-        assertTrue(json.contains("\"notification_events\""))
-        assertFalse(json.contains("part2_stored_as"))
     }
 
     private suspend fun seedCompletePlusOutpatient() {

@@ -8,7 +8,6 @@ import com.example.postopeprom.data.local.entity.AssessmentEntity
 import com.example.postopeprom.data.local.entity.PatientEntity
 import com.example.postopeprom.data.model.AppConstants
 import com.example.postopeprom.domain.AssessmentSnapshot
-import com.example.postopeprom.domain.FinalAssessmentWindow
 import com.example.postopeprom.domain.NotificationLifecycleType
 import com.example.postopeprom.domain.PlannedReminderKind
 import com.example.postopeprom.domain.ReminderDndAligner
@@ -49,17 +48,18 @@ class PatientReminderSynchronizer internal constructor(
             return true
         }
         val staleHours = repository.listTargetHoursForStudy(studyId)
-            .filter { it !in AppConstants.TARGET_HOURS.toSet() }
+            .filter { !AppConstants.isScheduleHour(it) }
         if (staleHours.isNotEmpty()) {
             scheduler.cancelAllRemindersForStudy(studyId, staleHours)
         }
-        repository.syncAssessmentScheduleForStudy(studyId, patient.surgeryEndTimeEpochMs)
+        repository.syncAssessmentScheduleForStudy(studyId, patient.surgeryEndTimeEpochMs, now)
         val cancelHours = (repository.listTargetHoursForStudy(studyId) + AppConstants.TARGET_HOURS).distinct()
         scheduler.cancelAllRemindersForStudy(studyId, cancelHours)
 
         // 마지막 정규 제출 전에는 알림을 껐거나 DND여도 창 종료 시 연결을 해제합니다.
+        // 72h를 받지 못했으면 72h 창 끝에 깨어나 80h 보충 행을 만들고, 해제를 80h 창 끝으로 늦춥니다(2026-11-17).
         val lastHour = AppConstants.TARGET_HOURS.maxOrNull() ?: return true
-        val releaseAt = FinalAssessmentWindow.releaseAtEpochMs(patient.surgeryEndTimeEpochMs) ?: return true
+        val releaseAt = repository.observationReleaseAtEpochMs(studyId, now) ?: return true
         val expiryScheduled = scheduler.schedulePatientSessionExpiry(studyId, lastHour, releaseAt)
         if (!expiryScheduled) {
             db.assessmentDao().getByStudyAndHour(studyId, lastHour)?.let {

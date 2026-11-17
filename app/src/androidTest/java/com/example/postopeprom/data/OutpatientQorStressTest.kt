@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.postopeprom.data.export.CsvExporter
-import com.example.postopeprom.data.export.JsonExporter
 import com.example.postopeprom.data.local.AppDatabase
 import com.example.postopeprom.data.local.entity.PromResponseEntity
 import com.example.postopeprom.data.model.AssessmentStatus
@@ -140,21 +139,14 @@ class OutpatientQorStressTest {
         val csv = CsvExporter(seoul).exportOutpatientVisits(
             repository.listSubmittedOutpatientVisits()
         )
-        val json = JsonExporter(zoneId = seoul, appVersion = "1.39").export(
-            emptyList(),
-            repository.listSubmittedOutpatientVisits(),
-            "외래패드"
-        )
         started.forEach { (reg, visitId) ->
             assertTrue(csv.contains(visitId))
-            assertTrue(json.contains(visitId))
-            assertFalse(csv.contains(reg))
-            assertFalse(json.contains(reg))
+            // export_version 20: 외래 파일에 등록번호가 함께 있습니다.
+            assertTrue(csv.contains(reg))
         }
-        assertFalse(csv.contains("patient_registration_number"))
+        assertTrue(csv.contains("patient_registration_number"))
         assertEquals(16, csv.lineSequence().drop(1).filter { it.isNotBlank() }.count())
         assertFalse(csv.contains("epoch_ms"))
-        assertFalse(json.contains("\"record_kind\""))
     }
 
     @Test
@@ -368,15 +360,18 @@ class OutpatientQorStressTest {
         assertTrue(wardRows.any { it.patient.patientRegistrationNumber == "88880000" })
         assertEquals(1, outpatient.size)
         val bundle = CsvExporter(seoul).exportBundle(wardRows, outpatient)
-        val json = JsonExporter(zoneId = seoul, appVersion = "1.39").export(wardRows, outpatient, "외래패드")
+        val exported = CsvExporter(seoul).exportAll(
+            wardRows, outpatient, com.example.postopeprom.data.export.AnalysisSideDatasets(), "외래패드", 0L, "1.39"
+        )
         assertTrue(bundle.patients.contains("Welpass-080"))
         assertTrue(bundle.assessments.contains("Welpass-080"))
         assertTrue(bundle.outpatientVisits.contains(visitId))
         assertFalse(bundle.patients.contains("88880000"))
         assertFalse(bundle.assessments.contains("88880000"))
-        assertFalse(bundle.outpatientVisits.contains("31585555"))
-        assertFalse(json.contains("88880000"))
-        assertFalse(json.contains("31585555"))
+        // export_version 20: 보내기 파일에는 등록번호가 있습니다(예전 patients·assessments 표에는 없음).
+        assertTrue(bundle.outpatientVisits.contains("31585555"))
+        assertTrue(exported.contains("88880000"))
+        assertTrue(exported.contains("31585555"))
         assertFalse(bundle.patients.contains("patient_registration_number"))
         val outHeader = bundle.outpatientVisits.lineSequence().first().removePrefix("\uFEFF").split(',')
         val outLine = bundle.outpatientVisits.lineSequence().drop(1).first { it.contains(visitId) }.split(',')
@@ -384,8 +379,6 @@ class OutpatientQorStressTest {
         assertEquals("5", outLine[outHeader.indexOf("pain_control_satisfaction_0_10")])
         assertEquals("2", outLine[outHeader.indexOf("usability_global_burden_0_10")])
         assertEquals("4", outLine[outHeader.indexOf("usability_future_use_5")])
-        assertTrue(json.contains("\"patients\""))
-        assertTrue(json.contains("\"outpatient_visits\""))
         assertTrue(wardRows.isNotEmpty())
 
         repository.deleteAllStudyPayloadAndClearSessionLock()
